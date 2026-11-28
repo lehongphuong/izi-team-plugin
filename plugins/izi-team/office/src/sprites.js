@@ -84,6 +84,7 @@
     'qa-mobile': { c: '#22bfb1', C: '#178f85', w: '#dcfffa', p: '#2f3b52', h: '#151515', s: SKIN[1], b: '#202020' },
     'qa-web':    { c: '#8a55d1', C: '#653ca3', w: '#ebe0ff', p: '#2d2d3d', h: '#6b3e1f', s: SKIN[4], b: '#202020' },
     'qa-e2e':    { c: '#8f96a3', C: '#6c7380', w: '#e8eaee', p: '#33384a', h: '#9a6a2a', s: SKIN[2], b: '#202020' },
+    'designer':  { c: '#e0457b', C: '#b2305e', w: '#ffe1ec', p: '#2f2b3d', h: '#2a1a2e', s: SKIN[3], b: '#1a1a1a' },
     'dev':       { c: '#3fa34a', C: '#2c7a35', w: '#3fa34a', p: '#2a3548', h: '#1d1d1d', s: SKIN[0], b: '#ececec' },
     'reviewer':  { c: '#8a2232', C: '#621724', w: '#f3e3e3', p: '#2a2a2a', h: '#d0d0d0', s: SKIN[3], b: '#151515' },
     'devops':    { c: '#e8832a', C: '#b65f15', w: '#ffdcb6', p: '#3a4a6a', h: '#3a2410', s: SKIN[2], b: '#3a2a10' },
@@ -139,8 +140,10 @@
       if (side) { P(3, y(1), 10, 3, c); P(3, y(4), 11, 1, d); } else { P(3, y(1), 10, 3, c); P(2, y(4), 12, 1, d); P(7, y(1), 2, 3, '#fff27a'); }
     }
     if (role === 'pm' && front) { P(7, y(10), 2, 4, '#d02a2a'); }
+    if (role === 'designer') { P(side ? 4 : 3, y(0), side ? 8 : 10, 2, '#2b2b3a'); P(side ? 10 : 11, y(0), 2, 1, '#2b2b3a'); } // mũ nồi
     if (role === 'release' && !back) { P(side ? 5 : 4, y(1), side ? 7 : 8, 2, '#d23b3b'); P(side ? 11 : 11, y(3), 3, 1, '#d23b3b'); } // mũ lưỡi trai
     if (pose === 'stand' || pose === 'walk' || pose === 'clap') {
+      if (role === 'designer' && !back) { P(side ? 10 : 11, y(13), 5, 4, '#f3e2c0'); P(side ? 11 : 12, y(14), 1, 1, '#e33'); P(side ? 13 : 14, y(14), 1, 1, '#36f'); P(side ? 12 : 13, y(15), 1, 1, '#3c3'); } // bảng màu
       if (role === 'qa-mobile' && !back) { P(side ? 10 : 12, y(13), 3, 5, '#111'); P(side ? 11 : 13, y(14), 1, 3, '#5ff'); }
       if (role === 'qa-e2e' && !back) { P(side ? 11 : 12, y(12), 3, 3, '#c90'); P(side ? 12 : 13, y(13), 1, 1, '#bdf'); P(side ? 12 : 13, y(15), 1, 3, '#642'); }
       if (role === 'pm' && !back) { P(side ? 10 : 11, y(12), 4, 6, '#a06a2a'); P(side ? 11 : 12, y(13), 2, 4, '#fff'); }

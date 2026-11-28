@@ -92,7 +92,7 @@ Bắt buộc, không bỏ qua. Với MỖI màn hình đã chụp ở Giai đo�
 - Mobile: màn nhỏ (vd 5", 360×640) và màn lớn/tablet; xoay ngang; dark mode (màu có đổi đúng không hay chữ đen trên nền đen); font hệ thống lớn 1.3× (layout có vỡ không); ngôn ngữ dài hơn nếu app đa ngôn ngữ.
 - Web admin: 1440, 1280, 1024 và thu nhỏ cửa sổ dưới 1024 — sidebar, bảng có cuộn ngang hay vỡ; zoom trình duyệt 125%; bảng nhiều cột với dữ liệu dài (tên 60 ký tự, số tiền 10 chữ số) có vỡ cột không; modal cao hơn màn hình có cuộn được không; favicon, title tab, trạng thái loading nút.
 
-**D. Đánh giá tổng thể thẩm mỹ** (chủ quan nhưng phải có lý do)
+**D. Đánh giá tổng thể thẩm mỹ** (chủ quan nhưng phải có lý do) — app mobile trong `/team` có agent `designer` làm phần này (quy chuẩn, chấm điểm, thiết kế lại trang chủ); QA mobile chỉ cần chụp đủ ảnh mỗi màn và ghi lỗi A–C. Web hoặc khi không có designer thì QA làm mục này.
 - Với mỗi màn, trả lời: "Nếu khách hàng nhìn màn này lần đầu, họ nghĩ đây là app chuyên nghiệp hay app demo?" Nêu 1–3 lý do cụ thể và 1–3 sửa đổi nhỏ nhất tạo khác biệt lớn nhất (vd: thống nhất padding 16, giảm còn 2 cỡ chữ cho body, đổi nút phụ sang outline).
 - Chọn ra 3 màn xấu nhất toàn hệ thống và đề xuất redesign ngắn gọn bằng mô tả bố cục.
 

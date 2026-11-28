@@ -209,6 +209,15 @@ e = work(t + 1, "qa-e2e", [B("mcp__mobile-mcp__mobile_launch_app", "mở app vn.
 new_bug(e + 1, "qa-e2e", "BUG-004", "urgent", "bug", "e2e", "[Bug][E2E][Đơn hàng] Admin duyệt đơn, app tài xế không nhận được", "duyet-don-khong-dong-bo")
 stop(e + 3, "qa-e2e", "DONE", "BUGS: tạo BUG-004")
 
+# ---- Designer: chấm UI trên ảnh QA đã chụp (không giành thiết bị), thiết kế lại trang chủ — chạy song song với qa-e2e ----
+dispatch(m + 9, "designer", "Designer review UI app + thiết kế lại trang chủ", "Làm trên ảnh qa/evidence/screens/mobile/: DESIGN_SYSTEM, DESIGN_REVIEW, spec + mockup trang chủ, bug ui…")
+dd = work(m + 10, "designer", [B("Bash", "ls qa/evidence/screens/mobile"), B("Read", "qa/evidence/screens/mobile/trang-chu.png"), B("Read", "qa/evidence/screens/mobile/dat-don.png"),
+                               B("Grep", "ThemeData"), B("Read", "lib/theme/app_theme.dart"), B("Write", "qa/DESIGN_SYSTEM.md"), B("Write", "qa/DESIGN_REVIEW.md"),
+                               B("Write", "qa/design/home.md"), B("Write", "qa/design/home.html"), B("Write", "bugs/BUG-005-thiet-ke-lai-trang-chu.md"), B("Edit", "qa/BUGS.md", dur=0.5)])
+dd = max(dd, e + 2)
+new_bug(dd, "designer", "BUG-005", "medium", "ui", "mobile", "[UI][Mobile][Trang chủ] Thiết kế lại trang chủ theo qa/design/home.md", "thiet-ke-lai-trang-chu")
+stop(dd + 2, "designer", "DONE", "DID: 9 màn · điểm TB 2.6 · trang chủ 2/5 → spec qa/design/home.md + mockup\nBUGS: tạo BUG-005")
+
 # ---- Bước 3–4: chuyến T1 — 3 dev fix SONG SONG, mỗi dev một worktree ----
 t = e + 10
 pm_tool(t, "Read", "qa/BUGS.md")
@@ -333,7 +342,7 @@ ev(rl + 1.5, ev="fs:release", source="fs")
 stop(rl + 3, "release", "DONE", "NOTES: qa/release/RELEASE_NOTES.md")
 t = max(b, rl) + 8
 state["status"] = "DONE"
-state["log"].append("DONE: 4 bug (2 urgent, 1 high) đã fix; 1 medium còn mở")
+state["log"].append("DONE: 4 bug (2 urgent, 1 high) đã fix; 2 medium còn mở")
 pm_tool(t, "Edit", "qa/STATE.md")
 fs_state(t + 1.5)
 ev(t + 4, ev="Stop")

@@ -150,7 +150,7 @@
     const t = r.task;
     const hist = r.toolHistory.slice(-20).reverse().map(h => '<div class="th"><span class="t">' + fmtT(h.ts) + '</span> ' + E.toolIcon(h.tool) + ' <b>' + esc(E.shortTool(h.tool)) + '</b> ' + esc(h.summary) + (h.ok === false ? ' ❌' : h.ok === null ? ' ⏳' : '') + (h.end ? ' <i>' + E.fmtDur(h.end - h.ts) + '</i>' : '') + '</div>').join('');
     const counts = Object.entries(r.toolCounts).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => esc(E.shortTool(k)) + ' ×' + n).join(' · ');
-    const extra = /^qa-/.test(id) ? '<div>Bug đã tạo: <b>' + r.bugsCreated + '</b></div>' : id === 'dev' ? '<div>Bug đã fix (done): <b>' + r.bugsFixed + '</b></div>' : '';
+    const extra = /^qa-|^designer/.test(id) ? '<div>Bug đã tạo: <b>' + r.bugsCreated + '</b></div>' : id === 'dev' ? '<div>Bug đã fix (done): <b>' + r.bugsFixed + '</b></div>' : '';
     const html = '<h3>' + esc(ROLE_NAME(id)) + ' <small>' + esc(STATE_VI[v.state] || v.state) + (v.blocked ? ' · ❗ kẹt ' + esc(r.blocked.join(', ')) : '') + (v.inferred ? ' · (suy đoán)' : '') + '</small></h3>' +
       (t ? '<div class="task"><b>' + esc(t.desc) + '</b>' + (t.prompt ? '<pre>' + esc(t.prompt.slice(0, 400)) + '</pre>' : '') + '<div>Bắt đầu: ' + (r.startTs ? fmtT(r.startTs) + ' (' + E.fmtDur(eng.now - r.startTs) + ' trước)' : '–') + '</div></div>' : '<div class="muted">Không có việc đang nhận</div>') +
       '<div>Tool hiện tại: <b>' + esc(r.currentTool ? E.toolIcon(r.currentTool) + ' ' + E.shortTool(r.currentTool) + ' — ' + r.currentSummary : '–') + '</b></div>' +

@@ -4,7 +4,7 @@
 
 **Một team phần mềm ảo chạy trong Claude Code — tự test, tự fix, tự deploy, tự test lại, đến khi app sạch bug.**
 
-*A virtual software team for Claude Code: BA → QA → Dev → Reviewer → DevOps → Release, looping until your mobile app + web admin are bug-free.*
+*A virtual software team for Claude Code: BA → QA + Designer → Dev → Reviewer → DevOps → Release, looping until your mobile app + web admin are bug-free.*
 
 [![Claude Code Plugin](https://img.shields.io/badge/Claude%20Code-plugin-5A45FF)](https://code.claude.com/docs/en/plugins)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -35,6 +35,7 @@ Bạn dùng Claude Code làm xong một app mobile + web admin. App chạy, như
           ├─ 🧑‍🔬 qa-mobile   test app trên emulator (mobile-mcp): chức năng · edge case · UI · UX
           ├─ 👩‍💻 qa-web      test web admin trên trình duyệt (playwright): chức năng · phân quyền · UI
           ├─ 🕵️ qa-e2e      luồng chéo mobile ↔ web ↔ DB (khách đặt đơn → admin duyệt → tài xế nhận)
+          ├─ 🎨 designer    chấm giao diện app từng màn, quy chuẩn thiết kế, thiết kế lại trang chủ (spec + mockup), duyệt lại sau khi sửa
           ├─ 👨‍💻 dev         fix theo nguyên nhân gốc; gỡ kẹt cho QA: tạo tài khoản, lấy OTP, seed, mock
           ├─ 🧐 reviewer    đọc diff trước khi deploy: APPROVE / REQUEST_CHANGES
           ├─ 🧑‍🔧 devops      dựng môi trường, deploy server dev, rebuild app, smoke test
@@ -43,18 +44,31 @@ Bạn dùng Claude Code làm xong một app mobile + web admin. App chạy, như
 
 Mỗi vai là một sub agent với context riêng. Điều phối chỉ giữ trạng thái trong `qa/STATE.md` nên không bao giờ "đầy đầu".
 
+## 🎨 Designer — vì sao app phải đẹp chứ không chỉ hết bug
+
+QA bắt được lỗi vỡ layout nhưng không làm app đẹp lên. Designer làm phần đó, cho app mobile:
+
+1. **Quy chuẩn** `qa/DESIGN_SYSTEM.md` — chốt bảng màu (giữ màu thương hiệu sẵn có), thang chữ ≤6 bậc, lưới khoảng cách 4/8, bo góc, nút/ô nhập/card… dựa trên theme có sẵn trong code, kèm file theme gốc phải sửa để áp dụng toàn app một lần.
+2. **Chấm từng màn** `qa/DESIGN_REVIEW.md` (1–5 điểm, "khách nhìn lần đầu nghĩ gì"), chọn 3 màn xấu nhất.
+3. **Thiết kế lại trang chủ** (bắt buộc) + tối đa 3 màn xấu nhất: spec `qa/design/home.md` đủ chi tiết từng section (khoảng cách, màu, chữ, trạng thái rỗng/đang tải) và **mockup `qa/design/home.html`** (khung 390×844, mở bằng trình duyệt để xem đích đến).
+4. Ghi thành bug `ui` với giá trị cụ thể (không có "làm đẹp hơn") → dev sửa theo chuyến như bug khác, ưu tiên theme gốc → trang chủ.
+5. **Duyệt lại** từ ảnh QA chụp sau khi sửa: đạt mới `done`. Vòng lặp chỉ dừng khi trang chủ được duyệt ≥4/5.
+
+Designer làm việc trên ảnh QA đã chụp nên không tranh máy ảo với QA. Báo cáo cuối có điểm giao diện trước → sau.
+
 ## Vòng lặp
 
 ```
 Bước 0   hỏi 1 lần: môi trường + quyền deploy  →  ba ∥ devops ∥ dev chuẩn bị (emulator/simulator chạy nền)
 Bước 1   qa-web ∥ qa-mobile#Android ∥ qa-mobile#iOS  →  qa-e2e khi có thiết bị rảnh
          (ghi bug + bằng chứng vào qa/ NGAY; cái đã pass lưu thành test tự động qa/auto/)
+         designer chấm UI trên ảnh QA vừa chụp (không giành máy ảo) → thiết kế lại trang chủ → bug ui
 Bước 2   QA kẹt gì? → dev (OTP, tài khoản, data) / devops (server) gỡ → giao lại QA tiếp
 Bước 3   lập CHUYẾN fix T1: gom bug urgent/high/medium (mặc định), chia nhóm không đụng file nhau
 Bước 4   tối đa 5 dev fix SONG SONG, mỗi dev một worktree → nhánh fix/BUG-xxx
 Bước 4.5 reviewer duyệt cả chuyến một lượt (kiểm luôn xung đột giữa các nhánh)
 Bước 5   devops ghép tất cả → deploy MỘT lần → build app MỘT lần (nếu có đổi mobile) → in_review
-Bước 6   QA retest MỘT lượt song song → done / reopened (vào chuyến sau)
+Bước 6   QA retest MỘT lượt song song → done / reopened (vào chuyến sau); bug ui của designer: QA chụp ảnh sau sửa, designer duyệt
          ↳ trong lúc chuyến T1 deploy/retest, chuyến T2 đã bắt đầu fix
 Bước 7   còn bug trong mức fix hoặc có bug mới? → quay lại (tối đa 8 vòng)
 Bước 7.5 còn bug ngoài mức fix (vd low)? → hỏi bạn: fix luôn hay dừng build bản phát hành
@@ -185,6 +199,7 @@ Trên trang: click nhân vật → việc đang nhận, 20 tool gần nhất; ho
 | `/team all` | fix tất cả, kể cả Low |
 | `/team plane` | đồng bộ bug lên Plane (cần MCP `plane`) |
 | `/team no-release` | không build bản phát hành cuối |
+| `/team no-design` | không dùng designer (mặc định có designer khi dự án có app mobile) |
 
 Có thể ghép: `/team server-live all no-release`. Đã chạy xong mà muốn fix thêm mức thấp hơn: gõ lại `/team all` — team mở đợt mới trên dữ liệu cũ, không khám phá/test lại từ đầu.
 
@@ -234,7 +249,7 @@ plugins/izi-team/
   skills/team-setup/                 /team-setup
   skills/team-office/                /team-office
   skills/qa-playbook/                checklist + TRACKER.md
-  agents/                            ba · qa-mobile · qa-web · qa-e2e · dev · reviewer · devops · release
+  agents/                            ba · qa-mobile · qa-web · qa-e2e · designer · dev · reviewer · devops · release
   hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
   scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh
   office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/

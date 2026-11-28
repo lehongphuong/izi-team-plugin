@@ -170,8 +170,8 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     '.............DDDD.............', // 8  bàn PM
     '...................DDDDDDDDDD.', // 9  bàn dài DEV 2: dev#2..#5 + reviewer#2 (chỉ có người khi chạy song song)
     'KK.DDD..............c.c.c.c.c.', // 10 kệ tài liệu + bàn BA | ghế DEV 2
-    'KK..c.........................', // 11
-    '..............................', // 12
+    'KK..c...DDD...................', // 11 bàn designer (studio)
+    '.........c....................', // 12 ghế designer
     'MM..FP...............DDD.SSS..', // 13 pantry (máy cà phê, tủ lạnh, cây) | bàn devops + tủ server
     '.hOh......DDD.........c..SSS..', // 14 bàn tròn 2 ghế | bàn release | ghế devops
     'P..........c.....X............', // 15 ghế release, thùng hàng cạnh cửa
@@ -201,6 +201,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     'dev#4':       { seat: [24, 10], face: 'up', visit: [25, 11], visitFace: 'up', desk: [23, 9, 3], name: 'Dev 4' },
     'dev#5':       { seat: [26, 10], face: 'up', visit: [27, 11], visitFace: 'up', desk: [25, 9, 3], name: 'Dev 5' },
     'reviewer#2':  { seat: [28, 10], face: 'up', visit: [29, 11], visitFace: 'up', desk: [27, 9, 3], name: 'Reviewer 2' },
+    'designer':    { seat: [9, 12], face: 'up', visit: [10, 12], visitFace: 'left', desk: [8, 11, 3], name: 'Designer' },
     'guest':     { seat: [17, 12], face: 'down', visit: [18, 12], visitFace: 'left', desk: null, name: 'Khách' },
   };
   const SPOTS = {
@@ -223,13 +224,14 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     { x: 19, y: 2, w: 9, h: 4, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV', lx: 19.3, ly: 5.4 },
     { x: 11, y: 7, w: 8, h: 3, kind: 'rug', c: '#8a3b3b', c2: '#c9a24a', label: '', lx: 0, ly: 0 },
     { x: 18, y: 9, w: 12, h: 2, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV 2', lx: 18.2, ly: 9.3 },
+    { x: 7, y: 10, w: 5, h: 3, kind: 'carpet', c: '#a8577a', c2: '#9a4d6f', label: 'STUDIO', lx: 7.2, ly: 10.2 },
     { x: 0, y: 9, w: 7, h: 4, kind: 'carpet', c: '#8a6a4a', c2: '#7d5f42', label: 'LIBRARY', lx: 2.3, ly: 9.3 },
     { x: 19, y: 12, w: 11, h: 4, kind: 'metal', c: '#7d8796', c2: '#6f7988', label: 'OPS', lx: 19.3, ly: 12.2 },
     { x: 0, y: 13, w: 6, h: 3, kind: 'tiles', c: '#e9dcc4', c2: '#d8c7a8', label: 'PANTRY', lx: 1.4, ly: 15.5 },
     { x: 9, y: 13, w: 6, h: 3, kind: 'carpet', c: '#a08a4a', c2: '#937e42', label: 'SHIP', lx: 12.6, ly: 15.4 },
   ];
   // vùng sáng đèn trần (tâm, bán kính theo ô)
-  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [21, 9.5, 4], [26, 9.5, 4], [15.5, 3.5, 4], [2.5, 14, 4], [12, 14.5, 4], [23, 14, 5]];
+  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [9.5, 11.5, 4], [21, 9.5, 4], [26, 9.5, 4], [15.5, 3.5, 4], [2.5, 14, 4], [12, 14.5, 4], [23, 14, 5]];
   const TRAYS = { dev: [23, 3], reviewer: [23, 3], devops: [23, 13] };
   G.MAP = { ROWS, W, H, TILE, walkable, ROLES, SPOTS, KANBAN, CLOCK, TRAYS, WINDOWS, ZONES, LAMPS };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
@@ -239,7 +241,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 // Không phụ thuộc DOM: chạy được trong trình duyệt và trong node (test).
 // Luật ghép: xem office/FIELDS.md.
 (function (G) {
-  const TEAM = ['pm', 'ba', 'qa-mobile', 'qa-web', 'qa-e2e', 'dev', 'reviewer', 'devops', 'release'];
+  const TEAM = ['pm', 'ba', 'qa-mobile', 'qa-web', 'qa-e2e', 'designer', 'dev', 'reviewer', 'devops', 'release'];
   // nhân vật phụ cho lượt chạy song song cùng vai (chuyến fix nhiều dev, 2 qa-mobile Android ∥ iOS, 2 reviewer…)
   const SLOTS = { 'dev': ['dev#2', 'dev#3', 'dev#4', 'dev#5'], 'qa-mobile': ['qa-mobile#2'], 'qa-web': ['qa-web#2'], 'reviewer': ['reviewer#2'] };
   const EXTRA = [].concat.apply([], Object.keys(SLOTS).map(k => SLOTS[k]));
@@ -330,7 +332,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       if (m) {
         let body = '', j = i + 1;
         for (; j < lines.length && !/^\s*#{1,4}\s/.test(lines[j]); j++) body += lines[j] + '\n';
-        const who = (body.match(/\b(qa-mobile|qa-web|qa-e2e|ba|dev|devops|reviewer|release)\s*:/) || [])[1] || null;
+        const who = (body.match(/\b(qa-mobile|qa-web|qa-e2e|designer|ba|dev|devops|reviewer|release)\s*:/) || [])[1] || null;
         out.set(m[1], { id: m[1], by: who, text: m[2].replace(/[—–-]\s*RESOLVED\s*$/i, '').trim(), resolved: /RESOLVED/i.test(m[2]) || /^\s*-\s*RESOLVED/mi.test(body), raw: body });
       }
     }
@@ -851,6 +853,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     'qa-mobile': { c: '#22bfb1', C: '#178f85', w: '#dcfffa', p: '#2f3b52', h: '#151515', s: SKIN[1], b: '#202020' },
     'qa-web':    { c: '#8a55d1', C: '#653ca3', w: '#ebe0ff', p: '#2d2d3d', h: '#6b3e1f', s: SKIN[4], b: '#202020' },
     'qa-e2e':    { c: '#8f96a3', C: '#6c7380', w: '#e8eaee', p: '#33384a', h: '#9a6a2a', s: SKIN[2], b: '#202020' },
+    'designer':  { c: '#e0457b', C: '#b2305e', w: '#ffe1ec', p: '#2f2b3d', h: '#2a1a2e', s: SKIN[3], b: '#1a1a1a' },
     'dev':       { c: '#3fa34a', C: '#2c7a35', w: '#3fa34a', p: '#2a3548', h: '#1d1d1d', s: SKIN[0], b: '#ececec' },
     'reviewer':  { c: '#8a2232', C: '#621724', w: '#f3e3e3', p: '#2a2a2a', h: '#d0d0d0', s: SKIN[3], b: '#151515' },
     'devops':    { c: '#e8832a', C: '#b65f15', w: '#ffdcb6', p: '#3a4a6a', h: '#3a2410', s: SKIN[2], b: '#3a2a10' },
@@ -906,8 +909,10 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       if (side) { P(3, y(1), 10, 3, c); P(3, y(4), 11, 1, d); } else { P(3, y(1), 10, 3, c); P(2, y(4), 12, 1, d); P(7, y(1), 2, 3, '#fff27a'); }
     }
     if (role === 'pm' && front) { P(7, y(10), 2, 4, '#d02a2a'); }
+    if (role === 'designer') { P(side ? 4 : 3, y(0), side ? 8 : 10, 2, '#2b2b3a'); P(side ? 10 : 11, y(0), 2, 1, '#2b2b3a'); } // mũ nồi
     if (role === 'release' && !back) { P(side ? 5 : 4, y(1), side ? 7 : 8, 2, '#d23b3b'); P(side ? 11 : 11, y(3), 3, 1, '#d23b3b'); } // mũ lưỡi trai
     if (pose === 'stand' || pose === 'walk' || pose === 'clap') {
+      if (role === 'designer' && !back) { P(side ? 10 : 11, y(13), 5, 4, '#f3e2c0'); P(side ? 11 : 12, y(14), 1, 1, '#e33'); P(side ? 13 : 14, y(14), 1, 1, '#36f'); P(side ? 12 : 13, y(15), 1, 1, '#3c3'); } // bảng màu
       if (role === 'qa-mobile' && !back) { P(side ? 10 : 12, y(13), 3, 5, '#111'); P(side ? 11 : 13, y(14), 1, 3, '#5ff'); }
       if (role === 'qa-e2e' && !back) { P(side ? 11 : 12, y(12), 3, 3, '#c90'); P(side ? 12 : 13, y(13), 1, 1, '#bdf'); P(side ? 12 : 13, y(15), 1, 3, '#642'); }
       if (role === 'pm' && !back) { P(side ? 10 : 11, y(12), 4, 6, '#a06a2a'); P(side ? 11 : 12, y(13), 2, 4, '#fff'); }
@@ -1539,7 +1544,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   const M = G.MAP, S = G.Sprites, TILE = M.TILE, LW = M.W * TILE, LH = M.H * TILE;
   const PRI = { urgent: '#e33b3b', high: '#f08a24', medium: '#e9c932', low: '#9aa0a8' };
   const COL = { open: 0, reopened: 0, in_progress: 1, cannot_reproduce: 1, in_review: 2, done: 3, wontfix: 3 };
-  const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual' };
+  const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual', 'designer': 'wide' };
 
   function Renderer(canvas, engine, director) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
@@ -1930,7 +1935,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 
   // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
   UI.prototype.version = function () {
-    const page = '0.3.3', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const page = '0.4.0', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
     const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
     let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
     if (team && base && team !== base) {
@@ -2004,7 +2009,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const t = r.task;
     const hist = r.toolHistory.slice(-20).reverse().map(h => '<div class="th"><span class="t">' + fmtT(h.ts) + '</span> ' + E.toolIcon(h.tool) + ' <b>' + esc(E.shortTool(h.tool)) + '</b> ' + esc(h.summary) + (h.ok === false ? ' ❌' : h.ok === null ? ' ⏳' : '') + (h.end ? ' <i>' + E.fmtDur(h.end - h.ts) + '</i>' : '') + '</div>').join('');
     const counts = Object.entries(r.toolCounts).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => esc(E.shortTool(k)) + ' ×' + n).join(' · ');
-    const extra = /^qa-/.test(id) ? '<div>Bug đã tạo: <b>' + r.bugsCreated + '</b></div>' : id === 'dev' ? '<div>Bug đã fix (done): <b>' + r.bugsFixed + '</b></div>' : '';
+    const extra = /^qa-|^designer/.test(id) ? '<div>Bug đã tạo: <b>' + r.bugsCreated + '</b></div>' : id === 'dev' ? '<div>Bug đã fix (done): <b>' + r.bugsFixed + '</b></div>' : '';
     const html = '<h3>' + esc(ROLE_NAME(id)) + ' <small>' + esc(STATE_VI[v.state] || v.state) + (v.blocked ? ' · ❗ kẹt ' + esc(r.blocked.join(', ')) : '') + (v.inferred ? ' · (suy đoán)' : '') + '</small></h3>' +
       (t ? '<div class="task"><b>' + esc(t.desc) + '</b>' + (t.prompt ? '<pre>' + esc(t.prompt.slice(0, 400)) + '</pre>' : '') + '<div>Bắt đầu: ' + (r.startTs ? fmtT(r.startTs) + ' (' + E.fmtDur(eng.now - r.startTs) + ' trước)' : '–') + '</div></div>' : '<div class="muted">Không có việc đang nhận</div>') +
       '<div>Tool hiện tại: <b>' + esc(r.currentTool ? E.toolIcon(r.currentTool) + ' ' + E.shortTool(r.currentTool) + ' — ' + r.currentSummary : '–') + '</b></div>' +

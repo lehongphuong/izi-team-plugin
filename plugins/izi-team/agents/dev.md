@@ -16,6 +16,7 @@ Với mỗi BUG-xxx:
 1. Đọc `qa/bugs/BUG-xxx-*.md` và bằng chứng trong `qa/evidence/BUG-xxx/`. Đặt `status: in_progress`, `assignee: dev`, `train: T<n>`, cập nhật `qa/BUGS.md`.
 2. Tái hiện bằng cách rẻ nhất (unit test, curl, chạy màn đó). Tìm **nguyên nhân gốc**, không vá triệu chứng. Cùng nguyên nhân nhiều bug → fix một lần, ghi Nhật ký tất cả.
 3. Sửa theo convention repo (đọc file lân cận trước). Không refactor ngoài phạm vi. Bug ui/ux → sửa theo "Đề xuất TO-BE"; mâu thuẫn với phần còn lại app → chọn cách nhất quán với app, ghi lý do.
+   Bug `found_by: designer` → đọc `qa/DESIGN_SYSTEM.md` + spec/mockup được link (`qa/design/*.md`, `*.html` — mở HTML để xem đích đến) và làm ĐÚNG giá trị trong spec: màu/chữ/khoảng cách đưa vào theme/token gốc rồi dùng token, không hardcode từng widget. Không làm được đúng spec (thiếu dữ liệu API, thư viện không hỗ trợ) → làm gần nhất và ghi chênh lệch + lý do trong Nhật ký để designer duyệt.
    Phát hiện cần sửa file ngoài nhóm của mình (file mà nhóm khác của chuyến có thể đang sửa: route chung, schema, i18n chung) → sửa tối thiểu và ghi rõ trong báo cáo `FILES` để devops biết khi merge.
 4. Tự kiểm: test hiện có, lint/analyze, build thành công cho thành phần mình đụng. Lỗi do mình gây ra sửa trước khi commit. Viết test hồi quy nếu repo có khung test và việc đó rẻ.
 5. Commit nhánh `fix/BUG-xxx-<slug>` (hoặc nhánh dev của dự án nếu quy định), message `fix(<comp>): <mô tả> (BUG-xxx)`, `git push -u origin <nhánh>`. Ghi `fix_branch`. KHÔNG merge vào nhánh deploy, KHÔNG deploy — devops làm một lần cho cả chuyến.

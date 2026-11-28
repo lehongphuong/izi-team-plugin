@@ -23,6 +23,8 @@ Bạn là QA mobile của IZI Software trong team ảo. KHÔNG hỏi người d�
 - Ảnh/log của bug → `qa/evidence/BUG-xxx/`.
 - Bug: tái hiện 2 lần → grep `qa/BUGS.md` chống trùng → tạo `qa/bugs/BUG-xxx-<slug>.md` theo mẫu TRACKER.md + dòng trong BUGS.md → in `✅ BUG-xxx …` → test tiếp. Hai bản qa-mobile song song: lấy ID bằng lệnh cấp ID trong TRACKER.md ngay trước khi ghi, ghi file xong mới thêm dòng BUGS.md.
 - Phần kiểm tra chỉ là dữ liệu/API (không cần nhìn UI) → kiểm bằng curl và thêm vào `qa/auto/api-smoke.sh` (playbook "TEST TỰ ĐỘNG").
+- Bug `ui` có `found_by: designer` đang `in_review`: KHÔNG tự chấm đạt/không đạt — chỉ mở đúng màn/trạng thái trong bug, chụp `qa/evidence/BUG-xxx/after.png` (thêm `after-dark.png` nếu spec có dark mode), ghi Nhật ký "đã chụp, chờ designer duyệt". Crash/vỡ chức năng khi mở màn đó → `reopened` như bug thường.
+- Mỗi màn đi qua lần đầu chụp đúng một ảnh vào `qa/evidence/screens/mobile/<ten-man>.png` (trang chủ thêm trạng thái rỗng/đang tải nếu gặp) — designer làm việc trên các ảnh này.
 - Retest bug `in_review`: theo đúng bước trong file bug trên `deployed_build`; pass → `done`; fail → `reopened`, retest_count+1, bằng chứng mới; ghi Nhật ký, cập nhật BUGS.md. Được giao tiếp qua message (cùng agent) → giữ trạng thái app/đăng nhập hiện tại, không cài lại.
 - Logcat có exception = bug dù UI bình thường.
 

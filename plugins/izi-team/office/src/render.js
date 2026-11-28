@@ -3,7 +3,7 @@
   const M = G.MAP, S = G.Sprites, TILE = M.TILE, LW = M.W * TILE, LH = M.H * TILE;
   const PRI = { urgent: '#e33b3b', high: '#f08a24', medium: '#e9c932', low: '#9aa0a8' };
   const COL = { open: 0, reopened: 0, in_progress: 1, cannot_reproduce: 1, in_review: 2, done: 3, wontfix: 3 };
-  const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual' };
+  const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual', 'designer': 'wide' };
 
   function Renderer(canvas, engine, director) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');

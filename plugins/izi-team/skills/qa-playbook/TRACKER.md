@@ -24,6 +24,9 @@ qa/
   office/                  # events.jsonl + index.html của văn phòng theo dõi
   PROJECT_CONTEXT.md  TEST_PLAN.md  TEST_ACCOUNTS.md  TEST_CASES.md  ENV.md
   UI_REVIEW.md  UX_REVIEW.md  FINAL_REPORT.md
+  DESIGN_SYSTEM.md         # designer: quy chuẩn màu/chữ/khoảng cách/thành phần + file theme gốc
+  DESIGN_REVIEW.md         # designer: điểm từng màn trước → sau
+  design/    home.md  home.html  <man>.md  <man>.html   # spec + mockup HTML 390×844 màn thiết kế lại
 ```
 
 ## Cấp ID
@@ -44,7 +47,7 @@ component: mobile | web | api | e2e
 screen: Đăng ký
 priority: urgent | high | medium | low
 status: open | in_progress | in_review | done | reopened | wontfix | cannot_reproduce
-found_by: qa-mobile
+found_by: qa-mobile             # qa-mobile | qa-web | qa-e2e | designer | dev | reviewer | devops
 found_at: 2026-11-28 11:40
 build: <branch@sha đang test>
 assignee: -                    # dev ghi tên mình khi nhận

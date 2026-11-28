@@ -1,6 +1,6 @@
 ---
 name: team-office
-description: Mở "văn phòng" pixel-art theo dõi team ảo izi-team — nhân vật PM, BA, QA, Dev, Reviewer, DevOps, Release đi lại/làm việc theo đúng sự kiện thật của Claude Code (tool đang dùng, giao việc, nộp báo cáo, blocker, bug lên Kanban, deploy), kèm vòng/bước và số bug. Dùng khi người dùng muốn xem team đang chạy tới đâu, xem lại phiên (replay), xem demo, hoặc gõ /team-office.
+description: Mở "văn phòng" pixel-art theo dõi team ảo izi-team — nhân vật PM, BA, QA, Designer, Dev, Reviewer, DevOps, Release đi lại/làm việc theo đúng sự kiện thật của Claude Code (tool đang dùng, giao việc, nộp báo cáo, blocker, bug lên Kanban, deploy), kèm vòng/bước và số bug. Dùng khi người dùng muốn xem team đang chạy tới đâu, xem lại phiên (replay), xem demo, hoặc gõ /team-office.
 ---
 
 Chạy `bash "$CLAUDE_PLUGIN_ROOT/scripts/office.sh" <lệnh>` trong thư mục dự án (nơi có `qa/`). Mặc định `<lệnh>` là `start`.
