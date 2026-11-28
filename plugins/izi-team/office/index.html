@@ -58,7 +58,7 @@ aside h4{margin:0 0 6px;font-size:11px;letter-spacing:1px;color:var(--muted)}
 </head>
 <body>
 <header>
-  <h1>🏢 IZI TEAM OFFICE</h1>
+  <h1>🏢 IZI TEAM OFFICE <span id="proj" style="color:#9ad1ff"></span></h1>
   <span class="pill"><span class="live"></span>live · cập nhật <b id="clock">–</b></span>
   <span class="pill">ENV <b id="env">?</b></span>
   <span class="pill">Vòng <b id="round">0</b> · Bước <b id="step">–</b></span>
@@ -113,6 +113,7 @@ async function poll(){
     }
     seen=lines.length;
   }catch{}
+  try{const m=await (await fetch('meta.json?'+Date.now())).json();if(m.project){document.getElementById('proj').textContent='· '+m.project;document.title=m.project+' – IZI Team Office';}}catch{}
   try{
     const st=await (await fetch('../STATE.md?'+Date.now())).text();
     document.getElementById('board').textContent=st.slice(0,1800);

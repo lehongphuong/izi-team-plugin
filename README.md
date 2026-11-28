@@ -1,82 +1,208 @@
-# izi-team — Claude Code plugin: team ảo tự test · fix · deploy · retest
+<div align="center">
 
-Một plugin cho Claude Code biến phiên làm việc thành một team đầy đủ vai:
+# 🏢 izi-team
+
+**Một team phần mềm ảo chạy trong Claude Code — tự test, tự fix, tự deploy, tự test lại, đến khi app sạch bug.**
+
+*A virtual software team for Claude Code: BA → QA → Dev → Reviewer → DevOps → Release, looping until your mobile app + web admin are bug-free.*
+
+[![Claude Code Plugin](https://img.shields.io/badge/Claude%20Code-plugin-5A45FF)](https://code.claude.com/docs/en/plugins)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Made by IZI Software](https://img.shields.io/badge/made%20by-IZI%20Software-ff6b35)](https://izisoft.io)
+
+<img src="docs/office.png" alt="IZI Team Office — văn phòng theo dõi team ảo" width="900">
+
+</div>
+
+---
+
+## Vấn đề nó giải quyết
+
+Bạn dùng Claude Code làm xong một app mobile + web admin. App chạy, nhưng:
+
+- nhiều bug, luồng đi không hợp lý vì **không có BA/QA** ngồi test như người thật;
+- bảo Claude "test đi" thì nó chạy được một lúc rồi **dừng** — hết context, hoặc kẹt OTP/tài khoản rồi quay sang hỏi bạn;
+- mỗi lần fix xong lại phải tự deploy, tự test lại, tự nhắc nó tiếp.
+
+`izi-team` biến một phiên Claude Code thành **một team đủ vai**, có người điều phối, có quy trình, có bug tracker, và quan trọng nhất: **không dừng giữa chừng**.
+
+## Team gồm ai
 
 ```
-/team
- └─ điều phối (PM) ── chỉ giao việc, đọc báo cáo ngắn, giữ vòng lặp
-     ├─ ba          khám phá hệ thống, test plan, phân xử nghiệp vụ, báo cáo cuối
-     ├─ qa-mobile   test app trên emulator (mobile-mcp): chức năng + UI + UX
-     ├─ qa-web      test web admin trên trình duyệt (playwright): chức năng + phân quyền + UI
-     ├─ qa-e2e      luồng chéo mobile ↔ web, xác nhận DB
-     ├─ dev         fix bug theo nguyên nhân gốc; gỡ blocker cho QA (OTP, tài khoản, seed, mock)
-     ├─ reviewer    đọc diff trước khi deploy: APPROVE / REQUEST_CHANGES
-     ├─ devops      dựng môi trường, deploy server dev, rebuild app, smoke test
-     └─ release     build APK/AAB/TestFlight/web + RELEASE_NOTES khi sạch bug
+/team  ─ ĐIỀU PHỐI (PM) — chỉ giao việc, đọc báo cáo ≤20 dòng, giữ vòng lặp
+          │
+          ├─ 🧑‍🏫 ba          khám phá hệ thống, viết test plan & luồng e2e, phân xử nghiệp vụ, báo cáo cuối
+          ├─ 🧑‍🔬 qa-mobile   test app trên emulator (mobile-mcp): chức năng · edge case · UI · UX
+          ├─ 👩‍💻 qa-web      test web admin trên trình duyệt (playwright): chức năng · phân quyền · UI
+          ├─ 🕵️ qa-e2e      luồng chéo mobile ↔ web ↔ DB (khách đặt đơn → admin duyệt → tài xế nhận)
+          ├─ 👨‍💻 dev         fix theo nguyên nhân gốc; gỡ kẹt cho QA: tạo tài khoản, lấy OTP, seed, mock
+          ├─ 🧐 reviewer    đọc diff trước khi deploy: APPROVE / REQUEST_CHANGES
+          ├─ 🧑‍🔧 devops      dựng môi trường, deploy server dev, rebuild app, smoke test
+          └─ 🚀 release     build APK/AAB/TestFlight/web + RELEASE_NOTES khi sạch bug
 ```
 
-Bug, screenshot, log, review, bản build đều nằm trong thư mục **`qa/`** của repo — không cần Jira/Plane (Plane là tùy chọn).
+Mỗi vai là một sub agent với context riêng. Điều phối chỉ giữ trạng thái trong `qa/STATE.md` nên không bao giờ "đầy đầu".
 
-## Cài
+## Vòng lặp
 
-```bash
-# 1. Thêm marketplace & cài plugin (trong Claude Code)
+```
+Bước 0   hỏi 1 câu: môi trường local / server-new / server-live  →  ba ∥ devops ∥ dev chuẩn bị
+Bước 1   qa-mobile ∥ qa-web  →  qa-e2e                       (ghi bug + bằng chứng vào qa/ NGAY)
+Bước 2   QA kẹt gì? → dev (OTP, tài khoản, data) / devops (server) gỡ → giao lại QA tiếp
+Bước 3   gom bug urgent/high từ qa/BUGS.md
+Bước 4   dev fix (≤3 bug/lượt, song song nếu độc lập) → nhánh fix/BUG-xxx
+Bước 4.5 reviewer đọc diff → APPROVE hay trả lại dev
+Bước 5   devops deploy + rebuild app → bug sang in_review
+Bước 6   QA retest → done / reopened
+Bước 7   còn urgent/high hoặc có bug mới? → quay lại Bước 1 (tối đa 8 vòng)
+Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → release build bản gửi khách
+```
+
+## Cài đặt (5 phút)
+
+**Yêu cầu:** [Claude Code](https://code.claude.com) · Node ≥ 18 · Android Studio (có `adb` + 1 máy ảo) hoặc Xcode · dự án của bạn chạy được theo README của nó.
+
+**1. Cài plugin** — gõ trong Claude Code:
+```
 /plugin marketplace add lehongphuong/izi-team-plugin
 /plugin install izi-team@izisoft
-
-# 2. Mở Claude Code ở THƯ MỤC CHA chứa các repo của dự án (mobile + web + backend), rồi:
-/team-setup      # ghi allowlist quyền, tạo qa/, kiểm tra adb/emulator/node
-/team            # bắt đầu vòng lặp
 ```
-MCP `mobile-mcp` và `playwright` đi kèm plugin (`.mcp.json`). Cần sẵn: Node ≥ 18, Android SDK (`adb`, 1 AVD) hoặc Xcode, và backend/web chạy được theo README của dự án.
+Plugin mang theo sẵn 2 MCP: `mobile-mcp` (điều khiển emulator) và `playwright` (điều khiển trình duyệt). Không cần cài thêm.
 
-## Chế độ môi trường (hỏi 1 lần khi bắt đầu, hoặc truyền thẳng)
-| Chế độ | Khi nào | Quyền |
+**2. Mở Claude Code ở thư mục cha chứa các repo của dự án** (mobile + web + backend nằm cạnh nhau là tốt nhất):
+```
+my-project/
+  mobile-app/      ← Flutter / React Native / native
+  web-admin/       ← React / Vue / Next…
+  backend/         ← API + DB (hoặc chỉ cần URL dev trong .env)
+```
+```bash
+cd my-project && claude
+```
+
+**3. Chuẩn bị một lần cho dự án:**
+```
+/team-setup
+```
+Nó ghi `.claude/settings.local.json` (allowlist lệnh để không bị hỏi quyền), tạo thư mục `qa/`, kiểm tra adb/emulator/node.
+
+**4. Chạy:**
+```
+/team
+```
+Nó sẽ hỏi đúng một câu về môi trường (xem bên dưới), bật trang văn phòng theo dõi, rồi tự chạy tới khi xong.
+
+## Chế độ môi trường — câu hỏi duy nhất
+
+| Trả lời | Khi nào dùng | Team được làm gì |
 |---|---|---|
-| `local` | backend/DB local hoặc staging riêng | toàn quyền |
-| `server-new` | server chính nhưng dự án mới, chưa có user thật | toàn quyền |
-| `server-live` | server chính của dự án đang chạy | chỉ tạo dữ liệu có tiền tố `ZQA_`, ghi `qa/TEST_DATA_MANIFEST.md`, không chạm dữ liệu thật, backup trước deploy, migration chỉ thêm, **tự dọn dữ liệu test khi xong** |
+| `local` | backend/DB chạy local hoặc staging riêng | toàn quyền |
+| `server-new` | dùng thẳng server chính, nhưng dự án **mới**, chưa có người dùng thật | toàn quyền thêm/sửa/xóa, migration, deploy thẳng |
+| `server-live` | server chính của dự án **đang chạy** có người dùng thật | vẫn test & tạo dữ liệu, nhưng: mọi dữ liệu test mang tiền tố **`ZQA_`** và được ghi vào `qa/TEST_DATA_MANIFEST.md`; không sửa/xóa dữ liệu thật; backup DB trước deploy; migration chỉ được thêm; không gửi SMS/push/email thật; **tự dọn sạch dữ liệu test khi xong** |
 
-## Tham số
-`/team` · `/team server-live` · `/team mobile` · `/team web` · `/team medium` (fix cả Medium) · `/team plane` (đồng bộ lên Plane) · `/team no-release` · `/team "luồng đặt đơn và duyệt đơn"`
+Truyền thẳng để khỏi hỏi: `/team server-live`.
 
-## 🏢 Văn phòng theo dõi (`/team-office`)
-Trang web hoạt hình tại `http://localhost:7777/office/` hiển thị từng vai đang làm gì (bong bóng việc, đồng hồ, số lượt), vòng/bước hiện tại, số bug và nhật ký — dữ liệu lấy từ hooks `SubagentStart/Stop` + `qa/STATE.md` + `qa/BUGS.md`, tự cập nhật mỗi 2 giây. `/team` tự bật khi bắt đầu; tắt bằng `/team-office stop`.
+## Bug tracker nằm ngay trong repo
 
-![office](docs/office.png)
+Không cần Jira/Plane. Mọi thứ trong thư mục `qa/`:
 
-## Thư mục qa/ sinh ra
 ```
-qa/STATE.md        trạng thái vòng lặp (resume được)     qa/BUGS.md       bảng tổng bug
-qa/bugs/BUG-001-*.md  chi tiết từng bug                    qa/evidence/BUG-001/  ảnh, log, request
-qa/evidence/screens/{mobile,web}/  ảnh review UI mọi màn    qa/reviews/      kết quả review diff
-qa/BLOCKERS.md     QA kẹt gì → dev/devops gỡ              qa/release/      APK/AAB/web + RELEASE_NOTES
-qa/PROJECT_CONTEXT.md TEST_PLAN.md TEST_ACCOUNTS.md TEST_CASES.md ENV.md UI_REVIEW.md UX_REVIEW.md FINAL_REPORT.md
+qa/
+  BUGS.md                    bảng tổng — 1 dòng/bug (ID, priority, type, status, assignee)
+  bugs/BUG-001-<slug>.md     chi tiết: bước tái hiện, kết quả, gợi ý nguyên nhân file:line, nhật ký ai làm gì
+  evidence/BUG-001/          screenshot đánh số, logcat, request/response
+  evidence/screens/          ảnh review UI của MỌI màn mobile & web
+  reviews/BUG-001.md         kết quả reviewer đọc diff
+  BLOCKERS.md                QA đang kẹt gì → dev/devops gỡ
+  STATE.md                   trạng thái vòng lặp — phiên bị ngắt, gõ /team là chạy tiếp
+  TEST_DATA_MANIFEST.md      (server-live) mọi bản ghi test đã tạo, để dọn
+  release/                   APK/AAB/web build + RELEASE_NOTES.md
+  PROJECT_CONTEXT.md · TEST_PLAN.md · TEST_ACCOUNTS.md · TEST_CASES.md · UI_REVIEW.md · UX_REVIEW.md · FINAL_REPORT.md
 ```
-Xem quy định đầy đủ trong `skills/qa-playbook/TRACKER.md`.
+
+Bug được ghi **ngay khi bắt được** (tái hiện 2 lần, có screenshot mới được tạo), không dồn cuối. Muốn đẩy thêm lên Plane: `/team plane`.
+
+## 🏢 Văn phòng theo dõi
+
+`/team` tự mở `http://localhost:7777/office/` — một trang hoạt hình: mỗi vai một bàn, ai đang làm thì màn hình sáng và có bong bóng ghi đang làm gì, ai rảnh thì ngủ; bên phải là bảng trạng thái, đếm bug và nhật ký. Dữ liệu lấy từ hooks `SubagentStart/Stop` của Claude Code + `qa/STATE.md` + `qa/BUGS.md`, tự cập nhật mỗi 2 giây.
+
+**Chạy nhiều dự án cùng lúc?** Mỗi dự án tự lấy một cổng riêng (7777, 7778, …) và tên dự án hiện trên tiêu đề trang.
+
+```
+/team-office          bật cho dự án hiện tại (in link)
+/team-office list     liệt kê tất cả dự án đang có văn phòng + link
+/team-office lobby    mở một trang tổng hợp link tới mọi văn phòng
+/team-office stop     tắt
+```
+
+## Tham số `/team`
+
+| | |
+|---|---|
+| `/team` | toàn hệ thống |
+| `/team mobile` · `/team web` | chỉ một thành phần |
+| `/team "luồng đặt đơn và duyệt đơn"` | chỉ một phạm vi luồng (vẫn test xuyên hệ thống) |
+| `/team local` · `server-new` · `server-live` | chọn môi trường, bỏ qua câu hỏi |
+| `/team medium` | fix cả bug Medium (mặc định chỉ Urgent/High) |
+| `/team plane` | đồng bộ bug lên Plane (cần MCP `plane`) |
+| `/team no-release` | không build bản phát hành cuối |
+
+Có thể ghép: `/team server-live medium no-release`.
 
 ## Vì sao nó không dừng giữa chừng
-- **Kẹt ≠ dừng**: QA ghi `qa/BLOCKERS.md`, test phần khác; điều phối giao dev/devops gỡ, rồi giao lại QA.
-- **Không hỏi quyền**: `/team-setup` ghi allowlist vào `.claude/settings.local.json`.
-- **Stop hook**: `scripts/keep-going.sh` chặn kết thúc phiên khi `qa/STATE.md` chưa `STATUS: DONE`/`NEED_HUMAN` (trần 200 lần, chỉnh bằng `TEAM_MAX_CONTINUES`).
-- **Context không phình**: việc nặng ở sub agent; điều phối chỉ giữ STATE + báo cáo ≤20 dòng.
 
-## Khi nào nó hỏi người thật
-Backend là production; repo không có thông tin server/DB/deploy; dịch vụ ngoài thật không mock được; 1 bug retest fail 3 lần; quá 8 vòng. Lúc đó `qa/STATE.md` ghi `STATUS: NEED_HUMAN` + lý do.
+| Trước đây | Bây giờ |
+|---|---|
+| Kẹt OTP / tài khoản → quay sang hỏi bạn | QA ghi vào `qa/BLOCKERS.md`, test phần khác; điều phối giao `dev` vào server gỡ, rồi giao lại QA |
+| Hỏi quyền mỗi lệnh | `/team-setup` ghi allowlist |
+| Một phiên làm hết → đầy context → tóm tắt rồi nghỉ | việc nặng ở sub agent; điều phối chỉ đọc báo cáo ≤20 dòng |
+| Claude "thấy xong rồi" và kết thúc lượt | Stop hook chặn khi `qa/STATE.md` chưa `STATUS: DONE` |
+| Phiên bị ngắt | `/team` đọc `qa/STATE.md` và chạy tiếp |
 
-## Cảnh báo
-Agent `dev` và `devops` có quyền SSH/DB/deploy theo thông tin trong repo. Hàng rào thật là `.env` của bạn: chỉ để thông tin dev/staging trong repo mà team chạy. Prompt có cấm chạm production nhưng không thay được phân quyền thật.
+**Nó chỉ dừng hỏi người thật khi:** chưa chọn được môi trường; repo không có thông tin server/DB/deploy; dịch vụ ngoài thật (thanh toán, SMS) không mock được và chặn luồng chính; một bug retest fail 3 lần; quá 8 vòng. Khi đó `qa/STATE.md` ghi `STATUS: NEED_HUMAN` kèm lý do.
 
-## Tuỳ chỉnh
-- Model từng vai: thêm `model: sonnet` / `model: opus` vào frontmatter `agents/*.md` (gợi ý: qa-* sonnet, dev/ba/reviewer opus).
-- Checklist test: `skills/qa-playbook/SKILL.md`. Quy định bug: `skills/qa-playbook/TRACKER.md`.
-- Số vòng / số bug mỗi lượt: `skills/team/SKILL.md`.
+## ⚠️ Nên biết trước khi bật
 
-## Phát triển local
+- Agent `dev` và `devops` **có quyền SSH/DB/deploy** theo đúng thông tin trong `.env`/docs của repo. Prompt có cấm chạm dữ liệu thật, nhưng hàng rào thật là của bạn: chỉ để thông tin dev/staging trong repo mà team chạy; với `server-live` hãy đảm bảo đã có backup độc lập.
+- Mỗi vòng đầy đủ là 6–10 lượt sub agent. Để tiết kiệm, thêm `model: sonnet` vào frontmatter các file `agents/qa-*.md`; giữ `opus` cho `dev`, `ba`, `reviewer`.
+- Luồng cần OTP thật: nên để backend dev có OTP cố định (vd `000000` khi `APP_ENV != production`) — `dev` sẽ tự tìm/bật nếu code hỗ trợ.
+
+## Tuỳ biến
+
+| Muốn đổi | Sửa ở |
+|---|---|
+| Checklist test (chức năng, UI, UX) | `plugins/izi-team/skills/qa-playbook/SKILL.md` |
+| Quy định bug, tiền tố dữ liệu test, cách dọn | `plugins/izi-team/skills/qa-playbook/TRACKER.md` |
+| Quy trình, số vòng, số bug mỗi lượt | `plugins/izi-team/skills/team/SKILL.md` |
+| Hành vi từng vai, model | `plugins/izi-team/agents/*.md` |
+| Giao diện văn phòng | `plugins/izi-team/office/index.html` |
+
+Phát triển local không cần cài:
 ```bash
 git clone https://github.com/lehongphuong/izi-team-plugin && cd izi-team-plugin
 claude plugin validate .
-# dùng thử không cần cài:
 claude --plugin-dir ./plugins/izi-team
 ```
-MIT © IZI Software
+
+## Cấu trúc repo
+
+```
+.claude-plugin/marketplace.json      ← để /plugin marketplace add
+plugins/izi-team/
+  .claude-plugin/plugin.json
+  .mcp.json                          mobile-mcp + playwright
+  skills/team/                       /team — điều phối
+  skills/team-setup/                 /team-setup
+  skills/team-office/                /team-office
+  skills/qa-playbook/                checklist + TRACKER.md
+  agents/                            ba · qa-mobile · qa-web · qa-e2e · dev · reviewer · devops · release
+  hooks/hooks.json                   Stop (giữ vòng lặp) + SubagentStart/Stop (văn phòng)
+  scripts/                           keep-going.sh · log-event.sh · office.sh
+  office/index.html                  trang văn phòng
+```
+
+## Đóng góp
+
+Issue và PR đều hoan nghênh — đặc biệt là checklist test cho framework/ngành khác, và bản dịch tiếng Anh của playbook.
+
+MIT © [IZI Software](https://izisoft.io) · Đà Nẵng, Việt Nam
