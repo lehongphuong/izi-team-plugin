@@ -17,11 +17,20 @@ def main():
     try: d = json.loads(raw or "{}")
     except Exception: return
     if not isinstance(d, dict): return
-    cwd = d.get("cwd") or os.getcwd()
-    qa = os.path.join(cwd, "qa")
-    if not os.path.isdir(qa):
-        qa = os.path.join(os.getcwd(), "qa")
-        if not os.path.isdir(qa): return
+    # tìm qa/ của dự án: CLAUDE_PROJECT_DIR (gốc dự án) → cwd của hook → đi ngược lên thư mục cha
+    # (sub agent chạy trong git worktree .claude/worktrees/agent-x có cwd không chứa qa/)
+    qa = None
+    for base in (os.environ.get("CLAUDE_PROJECT_DIR"), d.get("cwd"), os.getcwd()):
+        p = base
+        for _ in range(8):
+            if not p: break
+            if os.path.isdir(os.path.join(p, "qa", "office")) or os.path.isfile(os.path.join(p, "qa", "STATE.md")):
+                qa = os.path.join(p, "qa"); break
+            np = os.path.dirname(p)
+            if np == p: break
+            p = np
+        if qa: break
+    if not qa: return
     od = os.path.join(qa, "office")
     if not os.path.isdir(od):
         try: os.makedirs(od)
@@ -78,6 +87,11 @@ def main():
             if ti.get("prompt"): out["prompt"] = str(ti.get("prompt"))[:400]
     sm = summary()
     if sm: out["summary"] = sm
+    if tool and tool not in ("Read", "Grep", "Glob"):
+        import re
+        blob = " ".join(str(ti.get(k, "")) for k in ("command", "file_path", "content", "new_string"))[:20000]
+        tc = sorted(set(("qa/" + a) if a else b for a, b in re.findall(r"\b(?:qa/)?((?:STATE|BUGS|BLOCKERS)\.md)|(BUG-\d+)", blob)))[:12]
+        if tc: out["touch"] = tc
     if ev in ("PostToolUse", "PostToolUseFailure"):
         ok = ev != "PostToolUseFailure"
         if isinstance(tr, dict):

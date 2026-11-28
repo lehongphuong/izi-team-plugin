@@ -77,7 +77,7 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
   // tool không có aid nhưng phiên khác → guest (không gán PM)
   eng.ingest({ v: 2, sid: 'S', ts: 141, ev: 'UserPromptSubmit' });
   eng.ingest({ v: 2, sid: 'OTHER', tp: 'y', ts: 142, ev: 'PreToolUse', tool: 'Bash', summary: 'pwd' });
-  ok(eng.roles.guest.toolHistory.length === 1 && eng.roles.pm.toolHistory.length === 0, 'phiên lạ → guest');
+  ok(eng.roles.guest.toolHistory.length === 0 && eng.roles.pm.toolHistory.length === 0 && eng.ignored === 1, 'phiên lạ (chưa phân loại) → bỏ qua, không gán PM/khách');
   // SubagentStop không aid → vai working lâu nhất có phiếu mở, inferred
   eng.ingest({ v: 2, sid: 'S', ts: 150, ev: 'SubagentStop' });
   ok(eng.roles.dev.state === 'reporting' && eng.roles.dev.inferred, 'Stop không aid → suy đoán dev');
@@ -96,6 +96,36 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
   ok(eng.roles.ba.state === 'reporting', 'Agent đồng bộ: Post → reporting');
   eng.ingest({ ...b, ts: 60.1, ev: 'SubagentStop', aid: 'B', atype: 'izi-team:ba' });
   ok(eng.log.filter(l => l.icon === '📝' && l.role === 'ba').length === 1, 'không báo cáo 2 lần');
+}
+// 7. dữ liệu thật p142: một phiên Claude khác (restyle bằng general-purpose) giao việc TRƯỚC phiên /team
+{
+  const eng = new Engine();
+  const X = (o) => eng.ingest(Object.assign({ v: 2 }, o));
+  X({ ts: 1, ev: 'PreToolUse', sid: 'OTHER', tool: 'Agent', tuid: 'o1', sub: 'general-purpose', desc: 'Restyle screens' });
+  X({ ts: 1.1, ev: 'PostToolUse', sid: 'OTHER', tool: 'Agent', tuid: 'o1', sub: 'general-purpose', r_status: 'async_launched', r_agentId: 'G1' });
+  X({ ts: 1.2, ev: 'SubagentStart', sid: 'OTHER', aid: 'G1', atype: 'general-purpose' });
+  X({ ts: 2, ev: 'SubagentStop', sid: 'OTHER2', aid: 'Z9' });                         // phiên thứ 3, không atype
+  X({ ts: 3, ev: 'PreToolUse', sid: 'TEAM', tool: 'Agent', tuid: 't1', sub: 'izi-team:reviewer', desc: 'Review BUG-040' });
+  X({ ts: 3.1, ev: 'PostToolUse', sid: 'TEAM', tool: 'Agent', tuid: 't1', sub: 'izi-team:reviewer', r_status: 'async_launched', r_agentId: 'R1' });
+  X({ ts: 4, ev: 'PreToolUse', sid: 'TEAM', tool: 'Agent', tuid: 't2', sub: 'izi-team:reviewer', desc: 'Review BUG-013/015' });
+  X({ ts: 4.1, ev: 'PostToolUse', sid: 'TEAM', tool: 'Agent', tuid: 't2', sub: 'izi-team:reviewer', r_status: 'async_launched', r_agentId: 'R2' });
+  // dev chạy trong worktree: hook mất Start/Stop, transcript vẫn có
+  X({ ts: 5, ev: 'PreToolUse', sid: 'TEAM', tool: 'Agent', tuid: 't3', sub: 'izi-team:dev', desc: 'Dev fix BUG-040' });
+  X({ ts: 5.1, ev: 'PostToolUse', sid: 'TEAM', tool: 'Agent', tuid: 't3', sub: 'izi-team:dev', r_status: 'async_launched', r_agentId: 'D1' });
+  X({ ts: 5.2, ev: 'tx:agent', source: 'tx', sid: 'TEAM', aid: 'D1', atype: 'izi-team:dev', tuid: 't3', desc: 'Dev fix BUG-040', finished: false });
+  X({ ts: 6, ev: 'PreToolUse', source: 'tx', sid: 'TEAM', aid: 'D1', atype: 'izi-team:dev', tool: 'Bash', tuid: 'x1', summary: 'git fetch' });
+  X({ ts: 6, ev: 'PreToolUse', sid: 'TEAM', aid: 'D1', atype: 'izi-team:dev', tool: 'Bash', tuid: 'x1', summary: 'git fetch' });   // bản trùng từ hook
+  eng.tick(7);
+  ok(eng.roles.guest.active.length === 0 && eng.log.every(l => !/Restyle/.test(l.text)), 'phiên khác không hiện thành khách/PM');
+  ok(eng.roles.reviewer.active.length === 2 && eng.view('reviewer').state === 'assigned', '2 reviewer song song');
+  ok(eng.roles.dev.state === 'working' && eng.roles.dev.toolCounts.Bash === 1 && eng.roles.dev.task.desc === 'Dev fix BUG-040', 'dev từ transcript, khử trùng hook');
+  X({ ts: 8, ev: 'SubagentStop', sid: 'TEAM', aid: 'R1', atype: 'izi-team:reviewer' });
+  eng.tick(20);
+  ok(eng.view('reviewer').state === 'assigned' && eng.roles.reviewer.task.desc === 'Review BUG-013/015', 'reviewer xong 1 lượt, còn lượt kia');
+  X({ ts: 21, ev: 'tx:agent', source: 'tx', sid: 'TEAM', aid: 'D1', atype: 'izi-team:dev', tuid: 't3', finished: true });
+  eng.tick(30);
+  ok(eng.roles.dev.state === 'idle', 'dev xong theo transcript');
+  ok(!eng.log.some(l => l.inferred), 'không suy đoán');
 }
 // 6. parser blocker 2 dạng
 {

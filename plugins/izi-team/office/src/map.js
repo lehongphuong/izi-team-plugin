@@ -2,7 +2,7 @@
 // Ký hiệu:
 //   W tường   . sàn   d cửa ra vào (đi được)   D bàn làm việc   T khay giấy (trên bàn)
 //   c ghế làm việc (đi được, là chỗ ngồi)       B bảng trắng PM  K kệ tài liệu
-//   S tủ server  M máy cà phê  O bàn tròn pantry  h ghế pantry (đi được)  P cây cảnh  X thùng hàng
+//   S tủ server  M máy cà phê  F tủ lạnh  O bàn tròn pantry  h ghế pantry (đi được)  P cây cảnh  X thùng hàng
 // Kanban + đồng hồ treo trên tường (hàng 0–1), vẽ riêng.
 (function (G) {
   const ROWS = [
@@ -19,7 +19,7 @@
     'KK.DDD........................', // 10 kệ tài liệu + bàn BA
     'KK..c.........................', // 11
     '..............................', // 12
-    'MM...P...............DDD.SSS..', // 13 pantry | bàn devops + tủ server
+    'MM..FP...............DDD.SSS..', // 13 pantry (máy cà phê, tủ lạnh, cây) | bàn devops + tủ server
     '.hOh......DDD.........c..SSS..', // 14 bàn tròn 2 ghế | bàn release | ghế devops
     'P..........c.....X............', // 15 ghế release, thùng hàng cạnh cửa
     'WWWWWWWWWWWWWWddWWWWWWWWWWWWWW', // 16 cửa ra
@@ -55,7 +55,20 @@
     humanSign: [15, 15],                                    // PM cầm biển "Cần người" ở cửa
   };
   const KANBAN = { x: 7 * TILE, y: 2, w: 14 * TILE, h: 29 };   // khung px trên tường
-  const CLOCK = { x: 25 * TILE + 8, y: 15, r: 9 };
+  const CLOCK = { x: 26 * TILE + 8, y: 15, r: 9 };
+  const WINDOWS = [{ x: 2 * TILE, y: 4, w: 3 * TILE, h: 22 }, { x: 22 * TILE, y: 4, w: 3 * TILE, h: 22 }];
+  // khu vực (thảm/sàn riêng + nhãn) — chỉ trang trí, không ảnh hưởng va chạm
+  const ZONES = [
+    { x: 0, y: 2, w: 12, h: 4, kind: 'carpet', c: '#5f7fa8', c2: '#56759c', label: 'QA LAB', lx: 0.3, ly: 5.4 },
+    { x: 19, y: 2, w: 9, h: 4, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV', lx: 19.3, ly: 5.4 },
+    { x: 11, y: 7, w: 8, h: 3, kind: 'rug', c: '#8a3b3b', c2: '#c9a24a', label: '', lx: 0, ly: 0 },
+    { x: 0, y: 9, w: 7, h: 4, kind: 'carpet', c: '#8a6a4a', c2: '#7d5f42', label: 'LIBRARY', lx: 2.3, ly: 9.3 },
+    { x: 19, y: 12, w: 11, h: 4, kind: 'metal', c: '#7d8796', c2: '#6f7988', label: 'OPS', lx: 19.3, ly: 12.2 },
+    { x: 0, y: 13, w: 6, h: 3, kind: 'tiles', c: '#e9dcc4', c2: '#d8c7a8', label: 'PANTRY', lx: 1.4, ly: 15.5 },
+    { x: 9, y: 13, w: 6, h: 3, kind: 'carpet', c: '#a08a4a', c2: '#937e42', label: 'SHIP', lx: 12.6, ly: 15.4 },
+  ];
+  // vùng sáng đèn trần (tâm, bán kính theo ô)
+  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [2.5, 14, 4], [12, 14.5, 4], [23, 14, 5]];
   const TRAYS = { dev: [23, 3], reviewer: [23, 3], devops: [23, 13] };
-  G.MAP = { ROWS, W, H, TILE, walkable, ROLES, SPOTS, KANBAN, CLOCK, TRAYS };
+  G.MAP = { ROWS, W, H, TILE, walkable, ROLES, SPOTS, KANBAN, CLOCK, TRAYS, WINDOWS, ZONES, LAMPS };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));

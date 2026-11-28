@@ -12,8 +12,8 @@
     for (let c = 0; c < 32768; c++) if (hist[c]) top.push(c);
     top.sort((a, b) => hist[b] - hist[a]);
     const pal = new Uint8Array(256 * 3); pal.set(PAL.subarray(0, 216 * 3));
-    top.slice(0, 40).forEach((c, k) => { const i = (216 + k) * 3; pal[i] = ((c >> 10) & 31) * 8 + 4; pal[i + 1] = ((c >> 5) & 31) * 8 + 4; pal[i + 2] = (c & 31) * 8 + 4; });
-    const n = 216 + Math.min(40, top.length), lut = new Uint8Array(32768);
+    top.slice(0, 39).forEach((c, k) => { const i = (216 + k) * 3; pal[i] = ((c >> 10) & 31) * 8 + 4; pal[i + 1] = ((c >> 5) & 31) * 8 + 4; pal[i + 2] = (c & 31) * 8 + 4; });
+    const n = 216 + Math.min(39, top.length), lut = new Uint8Array(32768);
     for (let c = 0; c < 32768; c++) {
       const r = ((c >> 10) & 31) * 8 + 4, g = ((c >> 5) & 31) * 8 + 4, b = (c & 31) * 8 + 4;
       let best = 0, bd = 1e9;
@@ -51,6 +51,8 @@
     out.push(0);
   }
   // frames: [{idx: Uint8Array(w*h), delay: centisecond}]
+  // Khung sau chỉ mã hoá hình chữ nhật bao vùng thay đổi; điểm không đổi = màu trong suốt 255 (disposal "giữ nguyên").
+  const TR = 255;
   function encode(w, h, frames, P) {
     const pal = P ? P.pal : PAL;
     const out = [];
@@ -59,10 +61,20 @@
     str('GIF89a'); u16(w); u16(h); out.push(0xf7, 0, 0);
     for (let i = 0; i < pal.length; i++) out.push(pal[i]);
     out.push(0x21, 0xff, 11); str('NETSCAPE2.0'); out.push(3, 1, 0, 0, 0);   // lặp vô hạn
+    let prev = null;
     for (const f of frames) {
-      out.push(0x21, 0xf9, 4, 0); u16(f.delay || 10); out.push(0, 0);
-      out.push(0x2c); u16(0); u16(0); u16(w); u16(h); out.push(0);
-      lzw(f.idx, out);
+      let x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1, px = f.idx;
+      if (prev) {
+        x0 = w; y0 = h; x1 = -1; y1 = -1;
+        for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) if (f.idx[o + x] !== prev[o + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+        if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1; px = new Uint8Array(cw * ch);
+        for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = (y + y0) * w + x + x0; px[y * cw + x] = f.idx[i] === prev[i] ? TR : f.idx[i]; }
+      }
+      out.push(0x21, 0xf9, 4, prev ? 0x05 : 0x04); u16(f.delay || 10); out.push(TR, 0);
+      out.push(0x2c); u16(x0); u16(y0); u16(x1 - x0 + 1); u16(y1 - y0 + 1); out.push(0);
+      lzw(px, out);
+      prev = f.idx;
     }
     out.push(0x3b);
     return new Uint8Array(out);

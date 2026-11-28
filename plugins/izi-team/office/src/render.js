@@ -46,7 +46,7 @@
       ids.sort();
       ids.forEach((id, i) => {
         const row = Math.floor(i / per); if (row > 3) { this.overflow[ci]++; return; }
-        out.set(id, { x: K.x + ci * cw + 2 + (i % per) * 6, y: K.y + 7 + row * 5.5, col: ci });
+        out.set(id, { x: K.x + ci * cw + 2 + (i % per) * 6, y: K.y + 9 + row * 5, col: ci });
       });
     });
     return out;
@@ -63,48 +63,81 @@
     for (const id of this.cards.keys()) if (!L.has(id)) this.cards.delete(id);
   };
 
+  // loại nội dung màn hình theo tool đang dùng
+  function screenMode(eng, id, on, a) {
+    const r = eng.roles[id], v = eng.view(id);
+    if (!on) return a.atHome() && (v.state === 'idle' || v.state === 'reporting') ? 'idle' : 'off';
+    const tool = eng.now - r.toolTs < 25 ? r.currentTool : '';
+    if (tool === 'Bash') return 'term';
+    if (/playwright/.test(tool)) return 'web';
+    if (/mobile-mcp/.test(tool)) return 'mobile';
+    if (/^(Read|Write|Edit|MultiEdit|Grep|Glob|NotebookEdit)$/.test(tool)) return 'code';
+    return 'think';
+  }
   Renderer.prototype.draw = function (dt, t) {
     const ctx = this.ctx, eng = this.engine, D = this.director;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.bg, 0, 0);
+    const date = G.app && G.app.mode === 'replay' ? new Date(eng.now * 1000) : new Date();
+    const sky = S.drawWindows(ctx, M, t, date);
+    S.drawSunbeams(ctx, M, sky);
     // màn hình các bàn
+    const glows = [];
     for (const id of G.Events.TEAM) {
       const R = M.ROLES[id]; if (!R.desk) continue;
       const v = eng.view(id), a = D.actors[id];
       const on = (v.state === 'working' || v.state === 'thinking' || v.state === 'assigned') && a.atHome();
-      const cx = (R.desk[0] + R.desk[2] / 2) * TILE, top = R.desk[1] * TILE + (id === 'pm' ? 6 : 1);
-      if (id === 'pm') { S.R(ctx, cx - 6, top + 2, 12, 6, '#2b2f3a'); S.R(ctx, cx - 5, top + 3, 10, 4, on || v.state === 'dispatching' ? '#9fd8ff' : '#404858'); S.R(ctx, cx + 8, top + 2, 6, 7, '#fff'); S.R(ctx, cx + 9, top + 3, 4, 1, '#99a'); continue; }
-      S.drawMonitor(ctx, cx, top + 2, on, t + id.length, MONITOR[id]);
-      if (id === 'qa-mobile') {   // điện thoại trên bàn: sáng khi đang chụp/thao tác màn hình
-        const r = eng.roles[id], lit = on && /mobile-mcp/.test(r.currentTool) && eng.now - r.toolTs < 4;
-        S.R(ctx, cx + 9, top + 1, 5, 8, '#111'); S.R(ctx, cx + 10, top + 2, 3, 6, lit ? (Math.sin(t * 12) > 0 ? '#fff' : '#7ff') : '#233');
+      const cx = (R.desk[0] + R.desk[2] / 2) * TILE, top = R.desk[1] * TILE;
+      if (id === 'pm') {
+        const pmOn = v.state === 'working' || v.state === 'dispatching' || v.state === 'reading';
+        S.R(ctx, cx - 9, top + 4, 14, 7, '#2b2f3a'); S.R(ctx, cx - 8, top + 5, 12, 5, pmOn ? '#9fd8ff' : '#3a4152'); S.R(ctx, cx - 10, top + 11, 16, 1, '#8a8f9a');
+        S.R(ctx, cx + 9, top + 4, 7, 8, '#fff'); S.R(ctx, cx + 10, top + 5, 5, 1, '#99a'); S.R(ctx, cx + 10, top + 7, 4, 1, '#99a');
+        S.R(ctx, cx - 18, top + 5, 4, 5, '#f4f4f4'); S.R(ctx, cx - 17, top + 6, 2, 1, '#6b3b1b');
+        if (pmOn) glows.push([cx - 2, top + 8, 14]);
+        continue;
       }
-      if (v.error) S.R(ctx, cx - 1, top - 14, 3, 3, '#f33');
+      const mode = screenMode(eng, id, on, a);
+      S.drawMonitor(ctx, cx, top + 11, mode, t + id.length, MONITOR[id]);
+      if (on) glows.push([cx, top + 6, 16]);
+      if (id === 'qa-mobile') {
+        const r = eng.roles[id], lit = on && /mobile-mcp/.test(r.currentTool) && eng.now - r.toolTs < 4;
+        S.R(ctx, cx + 12, top + 3, 5, 8, '#111'); S.R(ctx, cx + 13, top + 4, 3, 6, lit ? (Math.sin(t * 12) > 0 ? '#fff' : '#7ff') : '#233');
+      }
+      if (v.error) S.R(ctx, cx - 1, top - 12, 3, 3, '#f33');
     }
-    // khay giấy dev/reviewer: số phiếu đang chờ
-    const pend = eng.roles.dev.pending.length + eng.roles.reviewer.pending.length;
-    for (let i = 0; i < Math.min(4, pend); i++) S.R(ctx, M.TRAYS.dev[0] * TILE + 4, M.TRAYS.dev[1] * TILE + 6 - i * 2, 8, 2, i % 2 ? '#eee' : '#fff');
+    // khay giấy dev/reviewer: số lượt song song đang chờ
+    const pend = Math.max(0, eng.roles.dev.active.length - 1) + Math.max(0, eng.roles.reviewer.active.length - 1);
+    for (let i = 0; i < Math.min(4, pend); i++) S.R(ctx, M.TRAYS.dev[0] * TILE + 4, M.TRAYS.dev[1] * TILE + 4 - i * 2, 8, 2, i % 2 ? '#eee' : '#fff');
     // tủ server
-    S.drawServerLights(ctx, 25 * TILE, 13 * TILE + 2, eng.serverLight(), t);
-    if (this.flashT.server > 0) { ctx.fillStyle = 'rgba(80,255,140,' + (this.flashT.server * 0.5) + ')'; ctx.fillRect(25 * TILE, 12 * TILE + 6, 48, 30); this.flashT.server -= dt; }
-    // bảng trắng: vài dòng giả chữ (chữ thật ở lớp DOM)
+    const light = eng.serverLight();
+    S.drawServerLights(ctx, 25 * TILE, 13 * TILE + 13, light, t);
+    if (light !== 'green') glows.push([25 * TILE + 24, 13 * TILE, 28, light === 'red' ? 'rgba(255,60,60,.35)' : 'rgba(255,210,30,.3)']);
+    if (this.flashT.server > 0) { ctx.fillStyle = 'rgba(80,255,140,' + (this.flashT.server * 0.5) + ')'; ctx.fillRect(25 * TILE, 12 * TILE + 4, 48, 34); this.flashT.server -= dt; }
+    // hơi cà phê
+    this.steamT = (this.steamT || 0) - dt;
+    if (this.steamT <= 0) { this.steamT = 0.35; this.parts.push({ k: 'steam', x: 7 + Math.random() * 3, y: 13 * TILE - 16, t: 0, d: 1.6 }); }
     const bx = 12 * TILE, by = 6 * TILE;
-    if (this.flashT.board > 0) { const f = this.flashT.board; S.R(ctx, bx, by, 96, 14 * f, '#fffbe0'); this.flashT.board -= dt * 1.5; }
-    S.drawClock(ctx, M.CLOCK, new Date());
+    if (this.flashT.board > 0) { const f = this.flashT.board; S.R(ctx, bx, by - 2, 96, 15 * f, '#fffbe0'); this.flashT.board -= dt * 1.5; }
+    S.drawClock(ctx, M.CLOCK, date);
     // Kanban
     this.updateCards(dt);
     for (const [id, c] of this.cards) {
       if (this.flying.has(id)) continue;
       const sx = c.shake > 0 ? Math.round(Math.sin(c.shake * 60) * 1.5) : 0, g = c.pop > 0 ? 1 : 0;
+      S.R(ctx, Math.round(c.x + sx) - g + 1, Math.round(c.y) - g + 1, 5 + g * 2, 4 + g * 2, 'rgba(0,0,0,.25)');
       S.R(ctx, Math.round(c.x + sx) - g, Math.round(c.y) - g, 5 + g * 2, 4 + g * 2, PRI[c.pri] || PRI.low);
+      S.R(ctx, Math.round(c.x + sx) + 2, Math.round(c.y) - g, 1, 1, '#fff');
       if (this.hoverCard === id) { ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(c.x) - 0.5, Math.round(c.y) - 0.5, 6, 5); }
     }
-    // nhân vật (sắp theo y)
-    const list = G.Events.ALL.map(id => D.actors[id]).filter(a => !a.hidden).sort((p, q) => p.fy - q.fy);
-    for (const a of list) this.drawActor(ctx, a, t);
+    // nhân vật + lưng ghế (sắp theo y để che đúng chiều sâu)
+    const list = G.Events.ALL.map(id => D.actors[id]).filter(a => !a.hidden).map(a => ({ y: a.fy, a }));
+    for (const [cx, cy] of CHAIRS_UP) list.push({ y: cy + 0.6, chair: [cx, cy] });
+    list.sort((p, q) => p.y - q.y);
+    for (const it of list) { if (it.a) this.drawActor(ctx, it.a, t); else S.chairBack(ctx, it.chair[0] * TILE, it.chair[1] * TILE); }
     // hạt
     this.parts = this.parts.filter(p => {
       p.t += dt;
+      if (p.k === 'steam') { const k = p.t / p.d; ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * (1 - k)) + ')'; ctx.fillRect(Math.round(p.x + Math.sin(p.t * 4) * 1.5), Math.round(p.y - p.t * 9), 2, 2); return p.t < p.d; }
       if (p.k === 'conf') {
         p.x += p.vx * dt; p.y += p.vy * dt; if (!p.nograv) p.vy += 160 * dt;
         S.R(ctx, Math.round(p.x), Math.round(p.y), 2, 2, p.c); return p.t < p.d;
@@ -116,21 +149,31 @@
       if (k >= 1) { p.done && p.done(); return false; }
       return true;
     });
-    // NEED_HUMAN: đèn trần vàng
+    // ánh sáng: tối theo giờ thật + giao diện, đèn trần, màn hình hắt sáng
+    const night = Math.round(sky.night * 20) / 20, key = night + '|' + this.theme;
+    if (this.lightKey !== key) { this.lightKey = key; this.lightCv = S.lighting(M, night, this.theme === 'dark'); }
+    ctx.drawImage(this.lightCv, 0, 0);
+    if (night > 0.2 || this.theme === 'dark') {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [gx, gy, r, c] of glows) S.glow(ctx, gx, gy, r, c || 'rgba(120,190,255,.22)');
+      ctx.globalCompositeOperation = 'source-over';
+    }
     const st = eng.fs.state;
     if (st && st.status === 'NEED_HUMAN') { ctx.fillStyle = 'rgba(255,200,0,' + (0.10 + 0.05 * Math.sin(t * 3)) + ')'; ctx.fillRect(0, 0, LW, LH); }
-    if (this.theme === 'dark') { ctx.fillStyle = 'rgba(10,10,40,.18)'; ctx.fillRect(0, 0, LW, LH); }
   };
+  const CHAIRS_UP = [];
+  for (const id in M.ROLES) { const R = M.ROLES[id]; if (R.face === 'up' && M.ROWS[R.seat[1]][R.seat[0]] === 'c') CHAIRS_UP.push(R.seat); }
   Renderer.prototype.drawActor = function (ctx, a, t) {
     let pose = a.pose, frame = a.frame;
     if (pose === 'walk') { /* frame từ step */ } else if (pose === 'type' || pose === 'clap') frame = a.frame % 2; else frame = 0;
     const seated = (pose === 'sit' || pose === 'type' || pose === 'sleep') && a.atHome();
     if (!seated && (pose === 'sit' || pose === 'type')) pose = 'stand';
-    const dy = seated ? (a.dir === 'up' ? -4 : 3) : 0;
-    const img = S.sprite(a.id, a.dir, frame, pose);
+    const dy = seated ? (a.dir === 'up' ? -1 : 3) : 0;
+    const blink = (a.dir === 'down' || a.dir === 'left' || a.dir === 'right') && pose !== 'sleep' && ((t + a.id.length * 0.7) % 4.2) < 0.13;
+    const img = S.sprite(a.id, a.dir, frame, pose, blink);
     const x = Math.round(a.fx * TILE), y = Math.round(a.fy * TILE - 8 + dy);
-    // bóng
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + 3, Math.round(a.fy * TILE) + 13, 10, 2);
+    // bóng đổ
+    if (!seated) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x + 4, Math.round(a.fy * TILE) + 14, 8, 2); ctx.fillRect(x + 3, Math.round(a.fy * TILE) + 14.5, 10, 1); }
     ctx.drawImage(img, x, y);
     a.screen = { x: x + 8, y };
     // đồ cầm tay

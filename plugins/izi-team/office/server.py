@@ -19,6 +19,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.expanduser("~/.izi-team/offices.tsv")
 MAX_TEXT = 64 * 1024
+SERVER_VERSION = 3   # tăng khi đổi server: office.sh start sẽ tự thay server cũ đang chạy
 
 
 def append_event(qa, obj):
@@ -40,9 +41,254 @@ def pid_alive(pid):
         return False
 
 
+# ---------------- tóm tắt tool (giống scripts/log-event.sh) ----------------
+def _s(v, n=80):
+    if v is None:
+        return ""
+    v = " ".join(str(v).split())
+    return v if len(v) <= n else v[:n - 1] + "…"
+
+
+def _base(p):
+    parts = str(p or "").rstrip("/").split("/")
+    return "/".join(parts[-2:]) if len(parts) > 1 else (parts[0] if parts else "")
+
+
+MOBILE_ACT = {"click_on_screen_at_coordinates": "tap", "double_tap_on_screen": "double-tap", "long_press_on_screen_at_coordinates": "long-press",
+              "swipe_on_screen": "swipe", "take_screenshot": "screenshot", "save_screenshot": "screenshot", "type_keys": "type",
+              "list_elements_on_screen": "đọc màn hình", "launch_app": "mở app", "press_button": "nút"}
+
+
+def summarize(tool, ti):
+    ti = ti if isinstance(ti, dict) else {}
+    if tool == "Bash":
+        return _s(ti.get("command"))
+    if tool in ("Read", "Write", "Edit", "MultiEdit", "NotebookEdit"):
+        return _s(_base(ti.get("file_path") or ti.get("notebook_path")))
+    if tool in ("Grep", "Glob"):
+        return _s(ti.get("pattern"))
+    if tool in ("Agent", "Task"):
+        return _s(ti.get("description"))
+    if tool == "WebFetch":
+        return _s(ti.get("url"))
+    if tool == "WebSearch":
+        return _s(ti.get("query"))
+    if tool == "Skill":
+        return _s(ti.get("skill"))
+    if "mobile-mcp__" in tool:
+        a = tool.split("__")[-1].replace("mobile_", "")
+        a = MOBILE_ACT.get(a, a)
+        x = ti.get("text") or ti.get("button") or ti.get("packageName") or ti.get("direction") or ""
+        if not x and "x" in ti and "y" in ti:
+            x = "%s,%s" % (ti.get("x"), ti.get("y"))
+        return _s((a + " " + str(x)).strip())
+    if "playwright__" in tool:
+        a = tool.split("__")[-1].replace("browser_", "")
+        x = ti.get("url") or ti.get("element") or ti.get("selector") or ti.get("ref") or ti.get("text") or ""
+        return _s((a + " " + str(x)).strip())
+    for v in ti.values():
+        if isinstance(v, str) and v:
+            return _s(v)
+    return ""
+
+
+def touches(tool, ti):
+    """File điều phối qa/ mà lời gọi tool chạm vào (đọc cả lệnh Bash đầy đủ, không chỉ 80 ký tự tóm tắt)."""
+    if tool in ("Read", "Grep", "Glob") or not isinstance(ti, dict):
+        return []
+    blob = " ".join(str(ti.get(k, "")) for k in ("command", "file_path", "content", "new_string"))[:20000]
+    out = sorted(set(("qa/" + a) if a else b for a, b in re.findall(r"\b(?:qa/)?((?:STATE|BUGS|BLOCKERS)\.md)|(BUG-\d+)", blob)))
+    return out[:12]
+
+
+def iso_ts(s):
+    try:
+        from datetime import datetime
+        return datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=__import__("datetime").timezone.utc).timestamp() + (float("0" + s[19:23]) if s[19:20] == "." else 0)
+    except Exception:
+        return time.time()
+
+
+# ---------------- transcript sub agent ----------------
+class Transcripts:
+    """Đọc ~/.claude/projects/<dự án>/<phiên>/subagents/agent-*.{meta.json,jsonl} và transcript phiên chính của phiên team.
+    Nguồn này không phụ thuộc hook: vẫn đúng khi sub agent chạy trong git worktree (hook không thấy qa/) hoặc phiên
+    Claude mở trước khi cập nhật plugin (cấu hình hook cũ). Phát: tx:agent (bắt đầu/kết thúc) + PreToolUse/PostToolUse (source tx)."""
+
+    def __init__(self, qa, emit, proj=None):
+        self.qa, self.emit = qa, emit
+        proj = proj or os.path.dirname(os.path.abspath(qa))
+        root = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+        self.base = os.path.join(root, "projects", re.sub(r"[^A-Za-z0-9]", "-", proj))
+        self.agents = {}   # aid -> dict(off, started, finished, sid, atype, desc, tuid, last_ts, last_text, tools)
+        self.mains = {}    # sid -> dict(off, tools)
+        self.t_start = time.time()
+        self.recorded = set()
+
+    def load_recorded(self, path):
+        try:
+            with open(path, "rb") as f:
+                for raw in f:
+                    if b'"tx:agent"' in raw:
+                        try:
+                            e = json.loads(raw)
+                            self.recorded.add((e.get("aid"), bool(e.get("finished"))))
+                        except Exception:
+                            pass
+        except Exception:
+            pass
+
+    def scan(self):
+        if not os.path.isdir(self.base):
+            return
+        now = time.time()
+        for sid in os.listdir(self.base):
+            sd = os.path.join(self.base, sid, "subagents")
+            if not os.path.isdir(sd):
+                continue
+            try:
+                if now - os.path.getmtime(sd) > 6 * 3600 and not any(a["sid"] == sid and not a["finished"] for a in self.agents.values()):
+                    continue
+            except Exception:
+                continue
+            team = False
+            for fn in os.listdir(sd):
+                m = re.match(r"agent-([A-Za-z0-9]+)\.meta\.json$", fn)
+                if not m:
+                    continue
+                aid = m.group(1)
+                a = self.agents.get(aid)
+                mp = os.path.join(sd, fn)
+                try:
+                    mt = os.path.getmtime(mp)
+                except Exception:
+                    continue
+                if a is None or mt != a["mt"]:
+                    try:
+                        with open(mp) as f:
+                            meta = json.load(f)
+                    except Exception:
+                        continue
+                    if a is None:
+                        a = self.agents[aid] = {"sid": sid, "off": None, "started": False, "finished": False, "tools": {}, "last_ts": 0, "first_ts": 0, "last_text": ""}
+                    a.update({"mt": mt, "atype": meta.get("agentType", ""), "desc": meta.get("description", ""), "tuid": meta.get("toolUseId", ""), "meta_finished": bool(meta.get("finished"))})
+                if str(a["atype"]).startswith("izi-team:"):
+                    team = True
+                self.tail_agent(aid, a, os.path.join(sd, "agent-%s.jsonl" % aid))
+            if team:
+                self.tail_main(sid, os.path.join(self.base, sid + ".jsonl"))
+
+    def lines(self, path, st):
+        try:
+            size = os.path.getsize(path)
+        except Exception:
+            return []
+        if st["off"] is None:
+            st["off"] = 0
+        if size < st["off"]:
+            st["off"] = 0
+        if size == st["off"]:
+            return []
+        with open(path, "rb") as f:
+            f.seek(st["off"])
+            data = f.read(16 * 1024 * 1024)
+        cut = data.rfind(b"\n") + 1
+        st["off"] += cut
+        out = []
+        for raw in data[:cut].splitlines():
+            try:
+                out.append(json.loads(raw))
+            except Exception:
+                pass
+        return out
+
+    def tail_agent(self, aid, a, path):
+        # agent đã xử lý trọn ở lần chạy server trước → bỏ qua (không ghi lặp vào events.jsonl)
+        if a["off"] is None and (aid, True) in self.recorded:
+            a["started"] = a["finished"] = True
+            try:
+                a["off"] = os.path.getsize(path)
+            except Exception:
+                a["off"] = 0
+            return
+        backfill = a["off"] is None
+        buf = []
+        for e in self.lines(path, a):
+            ts = iso_ts(e.get("timestamp") or "")
+            if e.get("timestamp"):
+                a["first_ts"] = a["first_ts"] or ts
+                a["last_ts"] = ts
+            self.parse(e, ts, a["tools"], {"aid": aid, "atype": a["atype"], "sid": a["sid"]}, a, True, buf)
+        if not a["started"]:
+            a["started"] = True
+            if (aid, False) not in self.recorded:
+                self.emit({"ev": "tx:agent", "ts": round(a["first_ts"] or time.time(), 3), "aid": aid, "atype": a["atype"], "sid": a["sid"], "tuid": a["tuid"],
+                           "desc": _s(a["desc"], 120), "finished": False, "backfill": backfill})
+        for ev in buf:
+            self.emit(ev)
+        if a["meta_finished"] and not a["finished"]:
+            a["finished"] = True
+            self.emit({"ev": "tx:agent", "ts": round(a["last_ts"] or time.time(), 3), "aid": aid, "atype": a["atype"], "sid": a["sid"], "tuid": a["tuid"],
+                       "desc": _s(a["desc"], 120), "finished": True, "start": round(a["first_ts"], 3), "msg": a["last_text"][:600]})
+
+    def tail_main(self, sid, path):
+        st = self.mains.get(sid)
+        if st is None:
+            st = self.mains[sid] = {"off": None, "tools": {}}
+            try:
+                st["off"] = os.path.getsize(path)   # phiên chính: chỉ đọc phần mới (file có thể rất lớn)
+            except Exception:
+                return
+        for e in self.lines(path, st):
+            if e.get("isSidechain"):
+                continue
+            self.parse(e, iso_ts(e.get("timestamp") or ""), st["tools"], {"sid": sid}, None, True, None)
+
+    def parse(self, e, ts, tools, who, agent, emit, buf=None):
+        out = buf.append if buf is not None else self.emit
+        msg = e.get("message") or {}
+        content = msg.get("content")
+        if not isinstance(content, list):
+            return
+        for c in content:
+            if not isinstance(c, dict):
+                continue
+            if c.get("type") == "text" and agent is not None and msg.get("role") == "assistant":
+                agent["last_text"] = c.get("text") or ""
+            if c.get("type") == "tool_use":
+                name, ti, tid = c.get("name") or "", c.get("input") or {}, c.get("id") or ""
+                tools[tid] = (name, ti)
+                if len(tools) > 400:
+                    tools.pop(next(iter(tools)))
+                if not emit:
+                    continue
+                ev = dict(who, ev="PreToolUse", ts=round(ts, 3), tool=name, tuid=tid, summary=summarize(name, ti), source="tx")
+                tc = touches(name, ti)
+                if tc:
+                    ev["touch"] = tc
+                if name in ("Agent", "Task"):
+                    ev.update({"sub": ti.get("subagent_type", ""), "desc": _s(ti.get("description"), 120), "bg": bool(ti.get("run_in_background")), "prompt": str(ti.get("prompt") or "")[:400]})
+                out(ev)
+            elif c.get("type") == "tool_result" and emit:
+                tid = c.get("tool_use_id") or ""
+                name, ti = tools.get(tid, ("", {}))
+                ev = dict(who, ev="PostToolUse", ts=round(ts, 3), tool=name, tuid=tid, summary=summarize(name, ti), ok=not c.get("is_error"), source="tx")
+                if name in ("Agent", "Task"):
+                    txt = c.get("content")
+                    txt = " ".join(x.get("text", "") for x in txt if isinstance(x, dict)) if isinstance(txt, list) else str(txt or "")
+                    m = re.search(r"agentId:\s*([A-Za-z0-9]+)", txt)
+                    if m:
+                        ev["r_agentId"] = m.group(1)
+                    ev["sub"] = ti.get("subagent_type", "")
+                    ev["r_text"] = _s(txt, 160)
+                out(ev)
+
+
 # ---------------- watcher ----------------
 class Watcher(threading.Thread):
     """Theo dõi file qa/ và ghi sự kiện fs:* — một watcher cho mỗi dự án (khóa bằng qa/office/.watcher.pid)."""
+
+    TX_PROJECT = None   # ghi đè thư mục dự án để đọc transcript (dùng khi thử trên bản sao qa/)
 
     def __init__(self, qa, interval=2.0):
         super().__init__(daemon=True)
@@ -98,12 +344,26 @@ class Watcher(threading.Thread):
         while not self.own_lock():
             time.sleep(5)
         self.seen = self.last_fs_texts()
+        self.tx = Transcripts(self.qa, self.emit_tx, Watcher.TX_PROJECT)
+        self.tx.load_recorded(os.path.join(self.qa, "office", "events.jsonl"))
+        n = 0
         while True:
             try:
-                self.scan()
+                self.tx.scan()          # transcript: mỗi 1 s
             except Exception:
                 pass
-            time.sleep(self.interval)
+            if n % 2 == 0:
+                try:
+                    self.scan()         # file qa/: mỗi 2 s
+                except Exception:
+                    pass
+            n += 1
+            time.sleep(1.0)
+
+    def emit_tx(self, obj):
+        obj.setdefault("v", 2)
+        obj.setdefault("source", "tx")
+        append_event(self.qa, obj)
 
     def emit(self, obj):
         obj.update({"v": 2, "ts": round(time.time(), 3), "source": "fs"})
@@ -390,7 +650,9 @@ def main():
     ap.add_argument("--demo")
     ap.add_argument("--project", default="")
     ap.add_argument("--no-watch", action="store_true")
+    ap.add_argument("--tx-project", help="đọc transcript Claude Code của thư mục dự án này (mặc định: cha của --qa)")
     a = ap.parse_args()
+    Watcher.TX_PROJECT = a.tx_project
     if a.hub:
         Handler.hub = Hub()
         # hub chạy watcher cho dự án nào chưa có watcher (khóa .watcher.pid ngăn trùng)
@@ -409,7 +671,7 @@ def main():
         os.makedirs(os.path.join(qa, "office"), exist_ok=True)
         Handler.root = qa
         Handler.meta = {"project": a.project or os.path.basename(os.path.dirname(qa)), "dir": os.path.dirname(qa), "port": a.port,
-                        "watcher": not a.no_watch, "mode": "demo" if a.demo else "live", "v": 2}
+                        "watcher": not a.no_watch, "mode": "demo" if a.demo else "live", "v": 2, "sv": SERVER_VERSION}
         if a.demo:
             DemoFeeder(qa, a.demo).start()
         elif not a.no_watch:

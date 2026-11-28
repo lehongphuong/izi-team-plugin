@@ -1,9 +1,27 @@
 # Trường dữ liệu hook & luật ghép danh tính
 
-> Trạng thái kiểm chứng: **chưa chạy được bước bắt buộc "chạy `/team` 5 phút với `IZI_OFFICE_RAW=1`"** trong phiên phát triển này
-> (môi trường không cho chạy một phiên Claude Code phụ). Bảng dưới ghép từ (1) tài liệu hooks chính thức
-> (code.claude.com/docs/en/hooks) và (2) log thật của dự án p142 ghi bằng hook v1 (chỉ có một phần trường).
-> Cột "Đã thấy thật" ghi rõ nguồn. Việc cần làm khi có phiên thật: xem mục **Cách kiểm chứng** ở cuối và sửa bảng này.
+> Kiểm chứng trên phiên `/team` thật (dự án p142, 2026-11-28, ~40 sub agent): xem mục **Phát hiện từ dữ liệu thật**.
+> Bảng trường bên dưới ghép từ tài liệu hooks chính thức + log thật.
+
+## Phát hiện từ dữ liệu thật (quan trọng)
+
+1. **Nhiều phiên Claude cùng một dự án ghi chung `events.jsonl`** (vd. một tab khác đang restyle UI bằng `general-purpose`).
+   Bản đầu coi phiên gặp đầu tiên là "PM" → toàn bộ lệnh giao việc của `/team` thật bị coi là "Khách". → Nay phân loại theo phiên:
+   phiên đã giao việc cho `izi-team:*` là phiên team; phiên khác bị bỏ qua.
+2. **Dev chạy trong git worktree** (`meta.json`: `spawnedWithWorktree: true`, cwd = `<dự án>/.claude/worktrees/agent-<id>`) → hook tìm `qa/` theo cwd
+   không thấy → mất cả SubagentStart/Stop/tool của dev. → Hook nay tìm theo `CLAUDE_PROJECT_DIR` rồi đi ngược lên thư mục cha.
+3. **Cấu hình hook được nạp lúc mở phiên**: phiên mở trước khi cập nhật plugin vẫn dùng matcher cũ (`Agent`) dù script đã mới → không có sự kiện tool nào.
+4. **`SubagentStop` không phải lúc nào cũng là kết thúc**: thấy `SubagentStop` rồi `SubagentStart` lại cùng `agent_id` trong cùng mili giây (agent nền dừng lượt rồi chạy tiếp).
+   Chỉ `finished: true` trong `meta.json` của transcript mới là kết thúc hẳn.
+5. **Nguồn chắc chắn nhất: transcript của Claude Code** — `~/.claude/projects/<đường-dẫn-dự-án đổi ký tự lạ thành ->/<session_id>/subagents/`:
+   `agent-<id>.meta.json` = `{agentType, description, toolUseId (= tool_use_id của lệnh Agent), worktreePath, spawnedWithWorktree, finished?}`
+   (`finished` vắng mặt khi đang chạy) và `agent-<id>.jsonl` (mỗi dòng có `timestamp`, `cwd`, `agentId`, `message.content[]` với `tool_use {id,name,input}` / `tool_result {tool_use_id,is_error}`).
+   Transcript phiên chính: `<session_id>.jsonl` cùng cấu trúc. Server đọc các file này (`Transcripts` trong `server.py`) và ghi
+   `tx:agent` (bắt đầu/kết thúc) + `PreToolUse/PostToolUse` (`source:"tx"`) — đúng cả khi hook hỏng/thiếu. Trang khử trùng hook ↔ transcript theo `tool_use_id`.
+6. Đối chiếu với Agent map của Claude Code sau khi sửa: thời lượng từng lượt khớp tới giây (QA e2e vòng 1 34p42s ↔ 34m40s, Build mobile 4p14s ↔ 4m14s,
+   Dev fix BUG-040 5p25s ↔ 5m25s, Review BUG-040 1p48s ↔ 1m48s…), tập agent đang chạy trên trang = tập `meta.json` chưa `finished`.
+
+Chưa kiểm chứng (cần một phiên mở SAU khi cập nhật plugin): `PreToolUse` bên trong sub agent có `agent_id` hay không. Không ảnh hưởng nữa vì transcript đã có đủ.
 
 ## Trường đầu vào hook (stdin JSON)
 
@@ -35,8 +53,12 @@ Sự kiện suy diễn từ file (server ghi, `source:"fs"`): `fs:change {file, 
    Nền (`r_status` chứa async/launch/queued/background, hoặc `bg:true`, hoặc đến < 2 s sau Pre kèm agentId) → phiếu chuyển `running`, **không** kết thúc.
    Đồng bộ (`completed`) → kết thúc như SubagentStop; SubagentStop đến sau đó bị bỏ qua (không báo cáo 2 lần).
 3. `SubagentStart` → vai = `agent_type` (bỏ tiền tố); nếu `aid` đã biết từ bước 2 thì dùng luôn; ghép phiếu gần nhất chưa ghép cùng vai, không có `agent_type` → phiếu gần nhất chưa ghép trong 5 s.
-4. Sự kiện tool khác: `aid` (→ bảng aid, hoặc `atype`) → `tp` đã gắn với vai → `sid` đã gắn với vai → không `aid` và `sid` là phiên chính (hoặc chưa biết) → **PM** → còn lại → **guest** (nhân vật "Khách" mờ). Agent ngoài team (Explore, general-purpose…) cũng là guest.
-5. `SubagentStop` → vai theo `aid`; không biết → theo `atype`; vẫn không → vai đang working lâu nhất có phiếu mở, gắn `inferred:true` (tag "(suy đoán)").
+4. Sự kiện tool khác: `aid` (→ bảng aid, hoặc `atype`) → không `aid` và phiên là phiên team → **PM**; phiên chưa phân loại mà chạm `qa/STATE|BUGS|BLOCKERS.md` → phiên team.
+   Phiên khác → bỏ qua. Agent ngoài team do phiên team gọi (Explore, general-purpose…) → **guest** ("Khách").
+5. `SubagentStop` → vai theo `aid`; không biết → theo `atype`; vẫn không: nếu đã có transcript → bỏ qua (aid lạ là của phiên khác), chưa có → vai có lượt mở lâu nhất, gắn `inferred:true`.
+   Tool mới của agent sau `SubagentStop` → mở lại lượt đó. `tx:agent finished` → đóng hẳn.
+5b. Một vai có thể chạy **nhiều lượt song song** (vd. 2 reviewer, 2 dev): `role.active[]`; vai chỉ về nghỉ khi mọi lượt đã xong.
+5c. Có transcript mà phiếu giao việc không ghép được agent nào sau 3 phút → phiếu ma (log v1 thiếu tool_use_id), bỏ.
 6. File `qa/`: bug mới → người tạo = `found_by` trong `bugs/BUG-xxx*.md` → vai QA vừa Edit `BUGS.md` (≤ 90 s) → theo `comp`. Đổi trạng thái bug → vai đã sửa `BUGS.md` trong 90 s; nhiều vai song song → vai đã sửa file của chính bug đó → vai theo quy trình nếu nằm trong số đó → còn mơ hồ thì ghi theo quy trình **kèm cờ suy đoán**.
    Nội dung có sẵn lúc server bắt đầu theo dõi (`init:true`) không sinh "bug mới".
 

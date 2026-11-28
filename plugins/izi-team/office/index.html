@@ -150,7 +150,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 // Ký hiệu:
 //   W tường   . sàn   d cửa ra vào (đi được)   D bàn làm việc   T khay giấy (trên bàn)
 //   c ghế làm việc (đi được, là chỗ ngồi)       B bảng trắng PM  K kệ tài liệu
-//   S tủ server  M máy cà phê  O bàn tròn pantry  h ghế pantry (đi được)  P cây cảnh  X thùng hàng
+//   S tủ server  M máy cà phê  F tủ lạnh  O bàn tròn pantry  h ghế pantry (đi được)  P cây cảnh  X thùng hàng
 // Kanban + đồng hồ treo trên tường (hàng 0–1), vẽ riêng.
 (function (G) {
   const ROWS = [
@@ -167,7 +167,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     'KK.DDD........................', // 10 kệ tài liệu + bàn BA
     'KK..c.........................', // 11
     '..............................', // 12
-    'MM...P...............DDD.SSS..', // 13 pantry | bàn devops + tủ server
+    'MM..FP...............DDD.SSS..', // 13 pantry (máy cà phê, tủ lạnh, cây) | bàn devops + tủ server
     '.hOh......DDD.........c..SSS..', // 14 bàn tròn 2 ghế | bàn release | ghế devops
     'P..........c.....X............', // 15 ghế release, thùng hàng cạnh cửa
     'WWWWWWWWWWWWWWddWWWWWWWWWWWWWW', // 16 cửa ra
@@ -203,9 +203,22 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     humanSign: [15, 15],                                    // PM cầm biển "Cần người" ở cửa
   };
   const KANBAN = { x: 7 * TILE, y: 2, w: 14 * TILE, h: 29 };   // khung px trên tường
-  const CLOCK = { x: 25 * TILE + 8, y: 15, r: 9 };
+  const CLOCK = { x: 26 * TILE + 8, y: 15, r: 9 };
+  const WINDOWS = [{ x: 2 * TILE, y: 4, w: 3 * TILE, h: 22 }, { x: 22 * TILE, y: 4, w: 3 * TILE, h: 22 }];
+  // khu vực (thảm/sàn riêng + nhãn) — chỉ trang trí, không ảnh hưởng va chạm
+  const ZONES = [
+    { x: 0, y: 2, w: 12, h: 4, kind: 'carpet', c: '#5f7fa8', c2: '#56759c', label: 'QA LAB', lx: 0.3, ly: 5.4 },
+    { x: 19, y: 2, w: 9, h: 4, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV', lx: 19.3, ly: 5.4 },
+    { x: 11, y: 7, w: 8, h: 3, kind: 'rug', c: '#8a3b3b', c2: '#c9a24a', label: '', lx: 0, ly: 0 },
+    { x: 0, y: 9, w: 7, h: 4, kind: 'carpet', c: '#8a6a4a', c2: '#7d5f42', label: 'LIBRARY', lx: 2.3, ly: 9.3 },
+    { x: 19, y: 12, w: 11, h: 4, kind: 'metal', c: '#7d8796', c2: '#6f7988', label: 'OPS', lx: 19.3, ly: 12.2 },
+    { x: 0, y: 13, w: 6, h: 3, kind: 'tiles', c: '#e9dcc4', c2: '#d8c7a8', label: 'PANTRY', lx: 1.4, ly: 15.5 },
+    { x: 9, y: 13, w: 6, h: 3, kind: 'carpet', c: '#a08a4a', c2: '#937e42', label: 'SHIP', lx: 12.6, ly: 15.4 },
+  ];
+  // vùng sáng đèn trần (tâm, bán kính theo ô)
+  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [2.5, 14, 4], [12, 14.5, 4], [23, 14, 5]];
   const TRAYS = { dev: [23, 3], reviewer: [23, 3], devops: [23, 13] };
-  G.MAP = { ROWS, W, H, TILE, walkable, ROLES, SPOTS, KANBAN, CLOCK, TRAYS };
+  G.MAP = { ROWS, W, H, TILE, walkable, ROLES, SPOTS, KANBAN, CLOCK, TRAYS, WINDOWS, ZONES, LAMPS };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
 
 // ==== src/events.js ====
@@ -310,18 +323,21 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   Engine.prototype.reset = function () {
     this.roles = {};
     for (const id of ALL) this.roles[id] = {
-      id, state: 'idle', idleSince: 0, task: null, pending: [], currentTool: '', currentSummary: '', toolTs: 0, lastToolTs: 0,
+      id, state: 'idle', idleSince: 0, task: null, active: [], currentTool: '', currentSummary: '', toolTs: 0, lastToolTs: 0,
       toolHistory: [], toolCounts: {}, runs: 0, lastError: 0, inferred: false, stopTs: 0, startTs: 0, bugsCreated: 0, bugsFixed: 0, blocked: [], report: '',
     };
     this.tickets = [];
-    this.aidRole = new Map(); this.tpRole = new Map(); this.sidRole = new Map();
-    this.mainSid = ''; this.now = 0; this.t0 = 0;
+    this.aidRole = new Map();          // agent_id → vai | IGNORE
+    this.sess = new Map();             // session_id → 'team' | 'other'
+    this.seen = new Map();             // khử trùng hook ↔ transcript theo tool_use_id
+    this.now = 0; this.t0 = 0;
     this.pm = { lastDispatch: 0, lastRead: 0, lastTool: 0 };
     this.fs = { state: null, bugs: new Map(), blockers: new Map(), bugmeta: {}, reviews: {}, released: false, haveState: false, haveBugs: false, haveBlk: false };
     this.stepTimes = {}; this.log = []; this.server = { deployTs: 0, failTs: 0 };
     this.lastEditor = { role: null, ts: 0 }; this.editors = {};
-    this.count = 0; this.unknownCount = 0;
+    this.count = 0; this.unknownCount = 0; this.ignored = 0; this.otherSessions = new Set();
   };
+  const IGNORE = '#ignore';
   Engine.prototype.addLog = function (ts, role, icon, text, extra) {
     this.log.push(Object.assign({ ts, role, icon, text }, extra || {}));
     if (this.log.length > 300) this.log.splice(0, this.log.length - 300);
@@ -330,10 +346,15 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 
   // chuẩn hóa sự kiện v1 (bản cũ) → v2
   function upgrade(e) {
-    if (e.v === 2) return e;
+    if (e.v === 2 || !e.event) return e;
     return { v: 1, ts: e.ts, ev: e.event, tool: e.tool, sub: e.agent, atype: e.event && e.event.indexOf('Subagent') === 0 ? e.agent : '', desc: e.desc, prompt: e.prompt,
       aid: e.event && e.event.indexOf('Subagent') === 0 ? e.agent_id : '', r_agentId: e.event === 'PostToolUse' ? e.agent_id : '', sid: '', tp: '' };
   }
+  // phiên: '' (log v1, chỉ ghi việc của team) coi là team; phiên đã giao việc cho izi-team:* là team;
+  // phiên chỉ giao việc cho agent ngoài team (vd. general-purpose ở một tab Claude khác) là 'other' → bỏ qua.
+  Engine.prototype.kind = function (sid) { return !sid ? 'team' : (this.sess.get(sid) || ''); };
+  Engine.prototype.markTeam = function (sid) { if (sid && this.sess.get(sid) !== 'team') { this.sess.set(sid, 'team'); this.otherSessions.delete(sid); } };
+  Engine.prototype.markOther = function (sid) { if (sid && !this.sess.get(sid)) { this.sess.set(sid, 'other'); this.otherSessions.add(sid); } };
 
   Engine.prototype.ingest = function (e) {
     if (!e || typeof e.ts !== 'number') return;
@@ -343,36 +364,39 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     this.count++;
     const ev = e.ev || '';
     if (ev.indexOf('fs:') === 0) return this.ingestFs(e);
-    if (ev === 'SessionStart' || ev === 'UserPromptSubmit') { if (e.sid && !e.aid) this.mainSid = e.sid; if (ev === 'UserPromptSubmit') this.addLog(e.ts, 'pm', '💬', 'Người dùng gửi yêu cầu'); return; }
-    if (ev === 'Stop') { if (!e.aid) this.addLog(e.ts, 'pm', '⏸', 'Phiên chính dừng lượt'); return; }
+    if (ev === 'tx:agent') return this.onTxAgent(e);
+    if (ev === 'SessionStart' || ev === 'UserPromptSubmit') { if (ev === 'UserPromptSubmit' && this.kind(e.sid) === 'team') this.addLog(e.ts, 'pm', '💬', 'Người dùng gửi yêu cầu'); return; }
+    if (ev === 'Stop') return;
     if (ev === 'SubagentStart') return this.onSubStart(e);
     if (ev === 'SubagentStop') return this.onSubStop(e);
     if (ev === 'PreToolUse' || ev === 'PostToolUse' || ev === 'PostToolUseFailure') {
+      // cùng một lời gọi tool có thể đến từ hook và từ transcript → chỉ xử lý một lần
+      if (e.tuid) { const k = (ev === 'PreToolUse' ? 'P' : 'R') + e.tuid; if (this.seen.has(k)) return; this.seen.set(k, e.ts); if (this.seen.size > 6000) { let n = 0; for (const key of this.seen.keys()) { this.seen.delete(key); if (++n > 2000) break; } } }
       const isAgent = e.tool === 'Agent' || e.tool === 'Task';
+      if (isAgent && !e.aid) return ev === 'PreToolUse' ? this.onDispatch(e) : this.onAgentPost(e);
       const owner = this.ownerOf(e);
-      if (isAgent && owner === 'pm') return ev === 'PreToolUse' ? this.onDispatch(e) : this.onAgentPost(e);
+      if (!owner) { this.ignored++; return; }
       return this.onTool(owner, e);
     }
   };
 
-  // Ai sở hữu một sự kiện tool? aid → tp → sid khác phiên chính → (không aid, cùng phiên chính) PM → không rõ: guest
+  // Ai sở hữu một sự kiện tool? aid → vai (đã ghép) / agent_type; không aid → PM nếu là phiên team; còn lại null (bỏ qua)
   Engine.prototype.ownerOf = function (e) {
     if (e.aid) {
-      if (this.aidRole.has(e.aid)) return this.aidRole.get(e.aid);
+      if (this.aidRole.has(e.aid)) { const r = this.aidRole.get(e.aid); return r === IGNORE ? null : r; }
       const r = normRole(e.atype);
-      const role = r || 'guest';
-      this.aidRole.set(e.aid, role);
-      if (r) this.matchTicket(e.aid, r, e.ts);
-      return role;
+      if (r) { this.markTeam(e.sid); this.aidRole.set(e.aid, r); this.matchTicket(e.aid, r, e.ts); return r; }
+      if (this.kind(e.sid) === 'team') { this.aidRole.set(e.aid, 'guest'); return 'guest'; }
+      this.unknownCount++;
+      return null;
     }
-    if (e.tp && this.tpRole.has(e.tp)) return this.tpRole.get(e.tp);
-    if (e.sid && this.sidRole.has(e.sid)) return this.sidRole.get(e.sid);
-    if (!e.sid || !this.mainSid || e.sid === this.mainSid) { if (e.sid && !this.mainSid) this.mainSid = e.sid; return 'pm'; }
-    this.unknownCount++;
-    return 'guest';
+    const k = this.kind(e.sid);
+    if (k === 'team') return 'pm';
+    // phiên chưa phân loại: chạm file điều phối của /team → là phiên team
+    if (!k && /qa\/(STATE|BUGS|BLOCKERS)\.md|izi-team:team/.test((e.summary || '') + ' ' + (e.touch || []).join(' '))) { this.markTeam(e.sid); return 'pm'; }
+    return null;
   };
   Engine.prototype.matchTicket = function (aid, role, ts) {
-    // phiếu gần nhất chưa ghép cùng vai; không có vai → phiếu gần nhất chưa ghép trong 5 s
     let best = null;
     for (const t of this.tickets) {
       if (t.aid || t.status === 'closed') continue;
@@ -382,86 +406,135 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     return best;
   };
   Engine.prototype.onDispatch = function (e) {
-    const role = normRole(e.sub) || 'guest';
+    let role = normRole(e.sub);
+    if (role) this.markTeam(e.sid);
+    else if (this.kind(e.sid) === 'team') role = 'guest';
+    else { this.markOther(e.sid); this.ignored++; return; }
+    if (e.tuid && this.ticketBy(e.tuid)) return;
     const t = { tuid: e.tuid || ('t' + this.count), role, sub: e.sub || '', desc: e.desc || e.summary || '', prompt: e.prompt || '', ts: e.ts, bg: !!e.bg, status: 'open', aid: '' };
-    this.tickets.push(t); if (this.tickets.length > 200) this.tickets.splice(0, this.tickets.length - 200);
+    this.addTicket(t);
     this.pm.lastDispatch = e.ts;
     const r = this.roles[role];
-    const busy = r.state === 'working' || r.state === 'assigned';
-    if (busy) r.pending.push(t); else this.assign(r, t, e.ts);
+    const busy = r.active.length > 0;
+    this.assign(r, t, e.ts);
     this.addLog(e.ts, 'pm', '📋', 'Giao việc → ' + (role === 'guest' ? (e.sub || 'agent khác') : role) + ': ' + t.desc + (t.bg ? ' (nền)' : ''));
     this.act('dispatch', { role, ticket: t, busy });
   };
+  Engine.prototype.addTicket = function (t) { this.tickets.push(t); if (this.tickets.length > 300) this.tickets.splice(0, this.tickets.length - 300); };
+  // một vai có thể chạy nhiều lượt song song (vd. 2 reviewer) → r.active
   Engine.prototype.assign = function (r, t, ts) {
-    r.task = t; r.state = 'assigned'; r.startTs = ts; r.runs++; r.inferred = false; r.report = '';
-    r.currentTool = ''; r.currentSummary = ''; r.toolTs = 0;
+    if (r.active.indexOf(t) >= 0) return;
+    const fresh = r.active.length === 0;
+    r.active.push(t); r.task = t; r.runs++;
+    if (fresh || r.state === 'reporting' || r.state === 'idle' || r.state === 'sleeping') {
+      r.state = 'assigned'; r.startTs = t.ts || ts; r.inferred = false; r.report = '';
+      r.currentTool = ''; r.currentSummary = ''; r.toolTs = 0;
+    }
   };
   Engine.prototype.ticketBy = function (tuid) { for (let i = this.tickets.length - 1; i >= 0; i--) if (this.tickets[i].tuid === tuid) return this.tickets[i]; return null; };
   Engine.prototype.onAgentPost = function (e) {
     let t = (e.tuid && this.ticketBy(e.tuid)) || null;
-    if (!t) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (x.role === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
-    const role = (t && t.role) || normRole(e.sub) || 'guest';
+    if (!t && !e.sid) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (x.role === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
+    if (!t) { if (e.r_agentId && this.kind(e.sid) !== 'team') this.aidRole.set(e.r_agentId, IGNORE); return; }
     const aid = e.r_agentId || '';
-    if (aid && !this.aidRole.has(aid)) this.aidRole.set(aid, role);
-    if (t && aid && !t.aid) t.aid = aid;
-    const fast = t ? (e.ts - t.ts) < T.BG_FAST : false;
-    const bg = /async|launch|queued|background|running/i.test((e.r_status || '') + ' ' + (e.r_text || '')) || (t && t.bg) || (fast && aid && !(e.r_status === 'completed'));
-    if (bg) { if (t && t.status !== 'closed') t.status = 'running'; this.addLog(e.ts, role, '🚀', 'chạy nền'); return; }
-    // chạy đồng bộ: Post đến khi agent đã xong → kết thúc như SubagentStop (nếu Stop chưa đến)
-    const r = this.roles[role];
-    if (t && t.status === 'closed') return;
-    if (t) t.status = 'closed';
-    if (r.task && (!t || r.task === t) && r.state !== 'reporting') this.finish(r, e.ts, false, '');
+    if (aid) { this.aidRole.set(aid, t.role); if (!t.aid) t.aid = aid; }
+    const fast = (e.ts - t.ts) < T.BG_FAST;
+    const bg = /async|launch|queued|background|running/i.test((e.r_status || '') + ' ' + (e.r_text || '')) || t.bg || (fast && aid && e.r_status !== 'completed');
+    if (bg) { if (t.status !== 'closed') t.status = 'running'; return; }
+    // chạy đồng bộ: Post đến khi agent đã xong → kết thúc (SubagentStop đến sau bị bỏ qua)
+    if (t.status !== 'closed') this.finish(this.roles[t.role], t, e.ts, false, '');
   };
   Engine.prototype.onSubStart = function (e) {
-    let role = normRole(e.atype);
-    let t = null;
-    if (e.aid && this.aidRole.has(e.aid)) { role = this.aidRole.get(e.aid); t = this.tickets.find(x => x.aid === e.aid) || null; }
-    if (!t) t = this.matchTicket(e.aid, role, e.ts);
-    if (!role) role = t ? t.role : 'guest';
+    let role = e.aid && this.aidRole.get(e.aid);
+    if (role === IGNORE) return;
+    if (!role) {
+      role = normRole(e.atype);
+      if (role) this.markTeam(e.sid);
+      else if (this.kind(e.sid) === 'team') role = 'guest';
+      else { if (e.aid) this.aidRole.set(e.aid, IGNORE); this.ignored++; return; }
+    }
+    let t = this.tickets.find(x => x.aid === e.aid) || this.matchTicket(e.aid, role, e.ts);
     if (e.aid) this.aidRole.set(e.aid, role);
-    if (e.tp && e.sid !== this.mainSid && e.tp.indexOf('agent-') >= 0) this.tpRole.set(e.tp, role);
     const r = this.roles[role];
-    if (t && r.task !== t && r.state !== 'working') this.assign(r, t, t.ts);
-    else if (!r.task) { this.assign(r, { tuid: '', role, desc: '(không có phiếu giao việc)', prompt: '', ts: e.ts, status: 'matched', aid: e.aid }, e.ts); r.inferred = !t; }
-    this.addLog(e.ts, role, '▶', 'bắt đầu' + (t ? ': ' + t.desc : ''), { inferred: !t && !normRole(e.atype) });
+    if (!t) { t = { tuid: '', role, desc: e.desc || '(phiếu giao việc chưa ghi nhận)', prompt: '', ts: e.ts, status: 'running', aid: e.aid }; this.addTicket(t); }
+    // SubagentStop rồi SubagentStart lại cùng agent_id (agent dừng một lượt rồi chạy tiếp) → mở lại lượt đó
+    const resumed = t.status === 'closed';
+    if (resumed) { t.status = 'running'; t.end = 0; }
+    this.assign(r, t, e.ts);
+    if (resumed) r.state = 'working';
+    this.addLog(e.ts, role, '▶', (resumed ? 'chạy tiếp: ' : 'bắt đầu: ') + t.desc);
   };
   Engine.prototype.onSubStop = function (e) {
     let role = e.aid && this.aidRole.get(e.aid);
+    if (role === IGNORE) return;
     let inferred = false;
     if (!role) role = normRole(e.atype);
     if (!role) {
-      // không biết aid: vai đang working lâu nhất có phiếu còn mở
+      // có transcript thì mọi agent của team đều đã biết aid → aid lạ là của phiên/agent khác
+      if (this.kind(e.sid) !== 'team' || this.txSeen) { this.ignored++; return; }
+      // phiên team, không biết aid: vai có lượt mở lâu nhất
       let best = null;
-      for (const id of TEAM) { const r = this.roles[id]; if (id !== 'pm' && (r.state === 'working' || r.state === 'assigned') && r.task && r.task.status !== 'closed') if (!best || r.startTs < best.startTs) best = r; }
-      if (!best) { this.addLog(e.ts, 'guest', '⏹', 'SubagentStop không xác định được vai', { inferred: true }); return; }
+      for (const id of TEAM) { const r = this.roles[id]; if (id !== 'pm' && r.active.length) if (!best || r.active[0].ts < best.active[0].ts) best = r; }
+      if (!best) return;
       role = best.id; inferred = true;
     }
     const r = this.roles[role];
-    const t = (e.aid && this.tickets.find(x => x.aid === e.aid)) || r.task;
-    if (t && t.status === 'closed' && r.state !== 'working' && r.state !== 'assigned') return;   // đã kết thúc bởi PostToolUse đồng bộ
-    if (t) t.status = 'closed';
-    this.finish(r, e.ts, inferred, e.msg || '');
+    const t = (e.aid && this.tickets.find(x => x.aid === e.aid)) || (inferred ? r.active[0] : null);
+    if (t && t.status === 'closed') return;
+    this.finish(r, t, e.ts, inferred, e.msg || '');
   };
-  Engine.prototype.finish = function (r, ts, inferred, msg) {
-    r.state = 'reporting'; r.stopTs = ts; r.inferred = inferred; r.report = msg || '';
+  // sự kiện từ transcript sub agent (server đọc ~/.claude/projects/…/subagents/agent-*.meta.json): nguồn chắc chắn nhất
+  Engine.prototype.onTxAgent = function (e) {
+    let role = normRole(e.atype);
+    if (role) this.markTeam(e.sid);
+    else if (this.kind(e.sid) === 'team') role = 'guest';
+    else { this.aidRole.set(e.aid, IGNORE); return; }
+    this.aidRole.set(e.aid, role);
+    let t = this.tickets.find(x => x.aid === e.aid) || (e.tuid && this.ticketBy(e.tuid)) || null;
+    // phiếu chưa có aid (log v1 / hook thiếu tool_use_id): cùng vai + cùng mô tả, hoặc giao trong vòng 10 s
+    if (!t) for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (!x.aid && x.status !== 'closed' && x.role === role && ((e.desc && x.desc === e.desc) || Math.abs(x.ts - e.ts) < 10)) { t = x; t.aid = e.aid; break; } }
+    this.txSeen = true;
+    if (!e.finished) {
+      if (!t) { t = { tuid: e.tuid || '', role, sub: e.atype, desc: e.desc || '', prompt: '', ts: e.ts, bg: true, status: 'running', aid: e.aid }; this.addTicket(t); this.addLog(e.ts, role, '▶', 'bắt đầu: ' + t.desc); }
+      t.aid = e.aid; if (!t.desc && e.desc) t.desc = e.desc;
+      if (t.status === 'closed' && !t.end) t.status = 'running';
+      if (t.status !== 'closed') { if (t.status === 'open') t.status = 'running'; this.assign(this.roles[role], t, e.ts); }
+    } else {
+      if (!t) return;                               // lượt cũ đã xong từ trước khi theo dõi: không phát lại báo cáo
+      t.txFinished = true;
+      if (t.status === 'closed') return;
+      this.finish(this.roles[role], t, e.ts, false, e.msg || '');
+    }
+  };
+  Engine.prototype.finish = function (r, t, ts, inferred, msg) {
+    if (t) { t.status = 'closed'; t.end = ts; }
+    const i = t ? r.active.indexOf(t) : 0;
+    if (i >= 0 && r.active.length) r.active.splice(i, 1);
+    r.stopTs = ts; r.report = msg || r.report;
     this.pm.lastRead = ts;
-    const dur = r.startTs ? ts - r.startTs : 0;
-    const st = (msg.match(/STATUS:\s*(\w+)/) || [])[1] || '';
-    this.addLog(ts, r.id, '📝', 'nộp báo cáo' + (st ? ' (' + st + ')' : '') + ' sau ' + fmtDur(dur), { inferred });
+    const dur = t && t.ts ? ts - t.ts : (r.startTs ? ts - r.startTs : 0);
+    const st = ((msg || '').match(/STATUS:\s*(\w+)/) || [])[1] || '';
+    if (r.active.length) { r.task = r.active[r.active.length - 1]; }       // còn lượt khác đang chạy → vẫn làm việc
+    else { r.state = 'reporting'; r.inferred = inferred; }
+    this.addLog(ts, r.id, '📝', 'nộp báo cáo' + (t && t.desc ? ' «' + t.desc + '»' : '') + (st ? ' (' + st + ')' : '') + ' sau ' + fmtDur(dur), { inferred });
     this.act('report', { role: r.id, inferred, status: st });
   };
   Engine.prototype.onTool = function (role, e) {
     const r = this.roles[role];
     const pre = e.ev === 'PreToolUse';
     if (role === 'pm') this.pm.lastTool = e.ts;
-    if (role !== 'pm') {
-      const was = r.state;
-      if (was === 'idle' || was === 'sleeping' || was === 'reporting') {
-        if (was === 'reporting') return this.trackTool(r, e, pre);   // sự kiện trễ sau Stop: chỉ ghi lại
-        if (!r.task) { r.task = { desc: '(không thấy phiếu giao việc)', prompt: '', ts: e.ts }; r.startTs = e.ts; r.inferred = true; }
+    else {
+      // SubagentStop của hook không phải lúc nào cũng là kết thúc (agent nền dừng lượt rồi chạy tiếp):
+      // còn tool mới của chính agent đó → mở lại lượt; chỉ transcript (meta finished) mới đóng hẳn
+      const own = e.aid ? this.tickets.find(x => x.aid === e.aid) : null;
+      if (own && own.status === 'closed' && !own.txFinished && e.ts > (own.end || 0)) { own.status = 'running'; own.end = 0; this.assign(r, own, e.ts); }
+      else if (own && own.status === 'closed') return this.trackTool(r, e, pre);   // sự kiện trễ của lượt đã xong hẳn
+      if (r.state === 'reporting' && !r.active.length) return this.trackTool(r, e, pre);
+      if (!r.active.length) {
+        const t = { tuid: '', role, desc: '(phiếu giao việc chưa ghi nhận)', prompt: '', ts: e.ts, status: 'running', aid: e.aid || '' };
+        this.addTicket(t); this.assign(r, t, e.ts); r.inferred = true;
       }
-      if (was !== 'working') { r.state = 'working'; this.act('firstTool', { role }); }
+      if (r.state !== 'working') { r.state = 'working'; this.act('firstTool', { role }); }
     }
     this.trackTool(r, e, pre);
     if (role === 'devops' && pre && /deploy|build|docker|pm2|ssh|rsync|scp|systemctl|nginx/i.test(e.summary || '')) { this.server.deployTs = e.ts; this.act('deploy', { role }); }
@@ -472,10 +545,12 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       r.toolCounts[e.tool] = (r.toolCounts[e.tool] || 0) + 1;
       r.toolHistory.push({ ts: e.ts, tool: e.tool, summary: e.summary || '', ok: null, tuid: e.tuid });
       if (r.toolHistory.length > 50) r.toolHistory.shift();
-      if (/^(Write|Edit|MultiEdit)$/.test(e.tool) && /BUGS\.md|BUG-\d+/.test(e.summary || '')) {
+      // ai vừa sửa BUGS.md / file bug (kể cả qua Bash sed): dùng để biết ai đổi trạng thái bug
+      const touched = (e.touch || []).join(' ') + ' ' + (/^(Write|Edit|MultiEdit|Bash)$/.test(e.tool) ? (e.summary || '') : '');
+      if (/BUGS\.md|BUG-\d+/.test(touched) && (!/^(Read|Grep|Glob)$/.test(e.tool))) {
         this.lastEditor = { role: r.id, ts: e.ts };
         const ed = this.editors[r.id] || (this.editors[r.id] = { ts: 0, bugs: {} });
-        ed.ts = e.ts; const m = (e.summary || '').match(/BUG-\d+/); if (m) ed.bugs[m[0]] = e.ts;
+        ed.ts = e.ts; const ids = touched.match(/BUG-\d+/g) || []; for (const id of ids) ed.bugs[id] = e.ts;
       }
     } else {
       for (let i = r.toolHistory.length - 1; i >= 0; i--) { const h = r.toolHistory[i]; if (h.ok === null && (!e.tuid || h.tuid === e.tuid)) { h.ok = e.ok !== false; h.end = e.ts; break; } }
@@ -485,7 +560,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
         if (r.id === 'devops' && e.ts - this.server.deployTs < 120) { this.server.failTs = e.ts; this.act('deployFail', { role: 'devops' }); }
       }
     }
-    r.lastToolTs = e.ts;
+    r.lastToolTs = Math.max(r.lastToolTs, e.ts);
   };
 
   // ---------- sự kiện suy diễn từ file (ev "fs:*", source fs) ----------
@@ -579,13 +654,15 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     for (const id of ALL) {
       if (id === 'pm') continue;
       const r = this.roles[id];
-      if (r.state === 'reporting' && now - r.stopTs >= T.REPORT) {
+      if (r.state === 'reporting' && now - r.stopTs >= T.REPORT && !r.active.length) {
         r.state = 'idle'; r.idleSince = now; r.task = null; r.currentTool = ''; r.currentSummary = '';
-        const nx = r.pending.shift(); if (nx && nx.status !== 'closed') this.assign(r, nx, now);
       }
       if (r.state === 'idle' && r.idleSince && now - r.idleSince > T.SLEEP) r.state = 'sleeping';
       if (r.state === 'idle' && !r.idleSince) r.idleSince = now;
-      if (r.state === 'working' || r.state === 'assigned') anyBusy = true;
+      if (this.txSeen && r.active.length) {
+        for (const x of r.active.slice()) if (!x.aid && now - x.ts > 180) { x.status = 'closed'; x.end = now; r.active.splice(r.active.indexOf(x), 1); if (!r.active.length) { r.state = 'idle'; r.idleSince = now; r.task = null; } else r.task = r.active[r.active.length - 1]; }
+      }
+      if (r.active.length) anyBusy = true;
     }
     const pm = this.roles.pm, st = this.fs.state;
     let s = 'idle';
@@ -602,6 +679,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const r = this.roles[id], now = this.now;
     let s = r.state;
     if (s === 'working' && now - r.lastToolTs > T.THINK) s = 'thinking';
+    if (s === 'reporting' && r.active.length) s = 'working';
     return { state: s, blocked: r.blocked.length > 0, error: now - r.lastError < T.ERR, inferred: r.inferred };
   };
   Engine.prototype.serverLight = function () {
@@ -627,35 +705,34 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
 
 // ==== src/sprites.js ====
-// sprites.js — nhân vật 16×24 từ một template pixel chung + bảng màu/phụ kiện theo vai; đồ đạc vẽ bằng code.
+// sprites.js — nhân vật 16×24 từ một template pixel chung + bảng màu/phụ kiện theo vai; đồ đạc, ánh sáng, cửa sổ vẽ bằng code.
 (function (G) {
   const SW = 16, SH = 24;
-  // Ký hiệu template: . trong suốt · k viền · h tóc · s da · e mắt · m miệng · c áo · C bóng áo/tay áo · w cổ áo · p quần · b giày
+  // Ký hiệu template: . trong suốt · k viền · h tóc · H tóc sáng · s da · S da tối · e mắt · m miệng · c áo · C bóng áo/tay áo · w cổ áo · p quần · b giày
   const HEAD_FRONT = [
     '................', '................',
-    '....kkkkkkkk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khsssssshk...',
-    '...ksessssesk...', '...kssssssssk...', '....kssmmssk....', '.....kssssk.....',
+    '....kkkkkkkk....', '...khHHhhhhhk...', '...khhhhhhhhk...', '...khsssssshk...',
+    '...ksessssesk...', '...kSssssssSk...', '....kssmmssk....', '.....kSSSSk.....',
   ];
   const HEAD_BACK = [
     '................', '................',
-    '....kkkkkkkk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhhhhhk...',
-    '...khhhhhhhhk...', '...khhhhhhhhk...', '....khhhhhhk....', '.....kssssk.....',
+    '....kkkkkkkk....', '...khHHhhhhhk...', '...khHhhhhhhk...', '...khhhhhhhhk...',
+    '...khhhhhhhhk...', '...khhhhhhhhk...', '....khhhhhhk....', '.....kSSSSk.....',
   ];
   const HEAD_SIDE = [
     '................', '................',
-    '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhsssk....',
-    '...khhhssesk....', '...khhsssssk....', '....khsssmk.....', '.....kssk.......',
+    '.....kkkkkk.....', '....khHHhhhk....', '...khhhhhhhhk...', '...khhhhsssk....',
+    '...khhhssesk....', '...khhSssssk....', '....khsssmk.....', '.....kSSk.......',
   ];
-  const BODY_FRONT = ['....kcwwwwck....', '...kcccccccck...', '..kCcccccccccCk.', '..kCcccccccccCk.', '..kCcccccccccCk.', '..kscccccccccsk.'];
-  const BODY_BACK = ['....kcccccck....', '...kcccccccck...', '..kCcccccccccCk.', '..kCcccccccccCk.', '..kCcccccccccCk.', '..kscccccccccsk.'];
-  const BODY_SIDE = ['....kcccck......', '....kcccccck....', '....kcCCccck....', '....kcCCccck....', '....kcCCccck....', '....kcssccck....'];
-  // chân: 7 hàng (16–22), hàng 23 trống
+  const BODY_FRONT = ['....kcwwwwck....', '...kcccccccck...', '..kCccccccccCCk.'.replace('ccccccccc', 'cccccccc'), '..kCccccccccCCk.'.replace('ccccccccc', 'cccccccc'), '..kCccccccccCCk.'.replace('ccccccccc', 'cccccccc'), '..kscccccccccsk.'];
+  const BODY_BACK = ['....kcccccck....', '...kcccccccck...', '..kCcccccccccCk.', '..kCcccccccccCk.', '..kCCcccccccCCk.', '..kscccccccccsk.'];
+  const BODY_SIDE = ['....kcccck......', '....kcccccck....', '....kcCCccCk....', '....kcCCccCk....', '....kcCCccCk....', '....kcssccCk....'];
   function legsFront(liftL, liftR) {
     const rows = [];
     for (let y = 16; y <= 22; y++) {
       const row = '................'.split('');
       const put = (x0, lift) => {
-        const end = 22 - lift;            // hàng viền dưới cùng
+        const end = 22 - lift;
         if (y > end) return;
         const ch = y === end ? 'k' : (y === end - 1 ? 'b' : 'p');
         row[x0] = 'k'; row[x0 + 4] = 'k';
@@ -669,14 +746,13 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     return rows;
   }
   function legsSide(f) {
-    // f: 0 đứng, 1 bước trước, 2 đứng, 3 bước sau
     const R = [];
     for (let y = 16; y <= 22; y++) {
       const row = '................'.split('');
       if (y <= 17 || f === 0 || f === 2) {
         for (let x = 4; x <= 11; x++) row[x] = (x === 4 || x === 11) ? 'k' : (y >= 21 ? (y === 22 ? 'k' : 'b') : 'p');
       } else {
-        const a = f === 1 ? 2 : 6, b = f === 1 ? 7 : 3;   // 2 chân tách nhau
+        const a = f === 1 ? 2 : 6, b = f === 1 ? 7 : 3;
         for (const x0 of [a, b]) { row[x0] = 'k'; row[x0 + 4] = 'k'; for (let x = x0 + 1; x < x0 + 4; x++) row[x] = y === 22 ? 'k' : (y === 21 ? 'b' : 'p'); }
       }
       R.push(row.join(''));
@@ -684,18 +760,19 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     R.push('................');
     return R;
   }
-  // dir: down|up|left|right ; frame 0..3 ; pose: stand|walk|sit|type|sleep|hold|kneel|clap|cheer
-  function template(dir, frame, pose) {
+  function template(dir, frame, pose, blink) {
     let head, body, legs;
     const side = dir === 'left' || dir === 'right';
     if (dir === 'down') { head = HEAD_FRONT; body = BODY_FRONT; }
     else if (dir === 'up') { head = HEAD_BACK; body = BODY_BACK; }
     else { head = HEAD_SIDE; body = BODY_SIDE; }
+    if (blink) head = head.map(r => r.replace(/e/g, 'S'));
     if (pose === 'walk') legs = side ? legsSide(frame) : legsFront(frame === 1 ? 1 : 0, frame === 3 ? 1 : 0);
     else legs = side ? legsSide(0) : legsFront(0, 0);
     let rows = head.concat(body, legs);
+    if (pose === 'walk' && (frame === 1 || frame === 3)) rows = ['................'].concat(rows.slice(0, 23));   // nhún khi bước
     if (pose === 'sit' || pose === 'type' || pose === 'sleep') {
-      rows = rows.map((r, y) => (y >= 18 ? '................' : r));      // chân khuất sau ghế/bàn
+      rows = rows.map((r, y) => (y >= 18 ? '................' : r));
       if (pose === 'type' && frame % 2 === 1) rows = liftHands(rows);
       if (pose === 'sleep') rows = ['................', '................', '................'].concat(rows.slice(0, 21));
     }
@@ -709,32 +786,34 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 
   const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#f5d0a9', '#d9a066'];
   const PAL = {
-    'pm':        { c: '#24407a', C: '#182d58', w: '#e9edf5', p: '#2b2d3a', h: '#2b1d14', s: SKIN[0], b: '#141414' },
-    'ba':        { c: '#8a5a2b', C: '#6a431e', w: '#e8d7bd', p: '#3b3a48', h: '#4a2f1b', s: SKIN[3], b: '#2a1a10' },
-    'qa-mobile': { c: '#1fb5a8', C: '#168a80', w: '#d8fff9', p: '#2f3b52', h: '#151515', s: SKIN[1], b: '#202020' },
-    'qa-web':    { c: '#7d4bc2', C: '#5d3696', w: '#e6d9ff', p: '#2d2d3d', h: '#6b3e1f', s: SKIN[4], b: '#202020' },
-    'qa-e2e':    { c: '#8a8f99', C: '#6a6f79', w: '#e5e7ea', p: '#33384a', h: '#9a6a2a', s: SKIN[2], b: '#202020' },
-    'dev':       { c: '#3c9a3c', C: '#2c752c', w: '#3c9a3c', p: '#2a3548', h: '#1d1d1d', s: SKIN[0], b: '#e8e8e8' },
-    'reviewer':  { c: '#7a1f2b', C: '#5a1520', w: '#f0e0e0', p: '#2a2a2a', h: '#cfcfcf', s: SKIN[3], b: '#151515' },
-    'devops':    { c: '#e07b24', C: '#b35e14', w: '#ffd9b0', p: '#3a4a6a', h: '#3a2410', s: SKIN[2], b: '#3a2a10' },
-    'release':   { c: '#e8c547', C: '#bd9e2e', w: '#fff4c2', p: '#3a3a52', h: '#b8461f', s: SKIN[1], b: '#202020' },
+    'pm':        { c: '#2a4a8a', C: '#1b3166', w: '#eef2f8', p: '#2b2d3a', h: '#2b1d14', s: SKIN[0], b: '#141414' },
+    'ba':        { c: '#9a6532', C: '#764a22', w: '#efe0c6', p: '#3b3a48', h: '#4a2f1b', s: SKIN[3], b: '#2a1a10' },
+    'qa-mobile': { c: '#22bfb1', C: '#178f85', w: '#dcfffa', p: '#2f3b52', h: '#151515', s: SKIN[1], b: '#202020' },
+    'qa-web':    { c: '#8a55d1', C: '#653ca3', w: '#ebe0ff', p: '#2d2d3d', h: '#6b3e1f', s: SKIN[4], b: '#202020' },
+    'qa-e2e':    { c: '#8f96a3', C: '#6c7380', w: '#e8eaee', p: '#33384a', h: '#9a6a2a', s: SKIN[2], b: '#202020' },
+    'dev':       { c: '#3fa34a', C: '#2c7a35', w: '#3fa34a', p: '#2a3548', h: '#1d1d1d', s: SKIN[0], b: '#ececec' },
+    'reviewer':  { c: '#8a2232', C: '#621724', w: '#f3e3e3', p: '#2a2a2a', h: '#d0d0d0', s: SKIN[3], b: '#151515' },
+    'devops':    { c: '#e8832a', C: '#b65f15', w: '#ffdcb6', p: '#3a4a6a', h: '#3a2410', s: SKIN[2], b: '#3a2a10' },
+    'release':   { c: '#efcb4a', C: '#c3a030', w: '#fff6c8', p: '#3a3a52', h: '#b8461f', s: SKIN[1], b: '#202020' },
     'guest':     { c: '#9aa3b5', C: '#7c8598', w: '#dfe3ea', p: '#5a6274', h: '#6a6a6a', s: '#d9d0c4', b: '#444' },
   };
-  const OUT = '#141018';
+  const OUT = '#2a1f2e';
   const cache = new Map();
   function hex(c) { const n = parseInt(c.slice(1), 16); return c.length === 4 ? [((n >> 8) & 15) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-  function sprite(role, dir, frame, pose) {
-    const key = role + '|' + dir + '|' + frame + '|' + pose;
+  function shade(c, f) { const [r, g, b] = hex(c); const k = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)))); return 'rgb(' + k(r) + ',' + k(g) + ',' + k(b) + ')'; }
+  function sprite(role, dir, frame, pose, blink) {
+    const key = role + '|' + dir + '|' + frame + '|' + pose + '|' + (blink ? 1 : 0);
     let cv = cache.get(key);
     if (cv) return cv;
-    const rows = template(dir, frame, pose);
+    const rows = template(dir, frame, pose, blink);
     const pal = PAL[role] || PAL.guest;
     cv = document.createElement('canvas'); cv.width = SW; cv.height = SH;
     const ctx = cv.getContext('2d'), img = ctx.createImageData(SW, SH);
-    const map = { k: OUT, h: pal.h, s: pal.s, e: '#1a1020', m: '#a0524a', c: pal.c, C: pal.C, w: pal.w, p: pal.p, b: pal.b };
+    const map = { k: OUT, h: pal.h, H: shade(pal.h, 0.35), s: pal.s, S: shade(pal.s, -0.18), e: '#1a1020', m: '#a0524a', c: pal.c, C: pal.C, w: pal.w, p: pal.p, b: pal.b };
+    const rgb = {}; for (const k in map) rgb[k] = /^rgb/.test(map[k]) ? map[k].match(/\d+/g).map(Number) : hex(map[k]);
     for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
-      const ch = rows[y][x]; if (ch === '.' || !map[ch]) continue;
-      const [r, g, b] = hex(map[ch]); const i = (y * SW + x) * 4;
+      const ch = rows[y][x]; if (ch === '.' || !rgb[ch]) continue;
+      const [r, g, b] = rgb[ch]; const i = (y * SW + x) * 4;
       img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = role === 'guest' ? 150 : 255;
     }
     ctx.putImageData(img, 0, 0);
@@ -742,7 +821,6 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     cache.set(key, cv);
     return cv;
   }
-  // phụ kiện theo vai (vẽ đè lên template)
   function accessory(ctx, role, dir, pose) {
     const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(dir === 'left' ? SW - x - w : x, y, w, h); };
     const off = pose === 'sleep' ? 3 : (pose === 'kneel' ? 4 : 0);
@@ -752,90 +830,283 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     if (role === 'ba' && side) { P(8, y(6), 4, 1, '#222'); }
     if (role === 'reviewer' && front) { P(4, y(5), 3, 3, '#222'); P(9, y(5), 3, 3, '#222'); P(5, y(6), 1, 1, '#cde'); P(10, y(6), 1, 1, '#cde'); }
     if (role === 'reviewer' && side) { P(9, y(5), 3, 3, '#222'); P(10, y(6), 1, 1, '#cde'); }
-    if (role === 'dev') { // tai nghe
-      if (front || back) { P(3, y(2), 10, 1, '#222'); P(2, y(5), 2, 3, '#d33'); P(12, y(5), 2, 3, '#d33'); }
-      else { P(5, y(2), 6, 1, '#222'); P(6, y(5), 3, 3, '#d33'); }
+    if (role === 'dev') {
+      if (front || back) { P(3, y(2), 10, 1, '#222'); P(2, y(5), 2, 3, '#e04040'); P(12, y(5), 2, 3, '#e04040'); }
+      else { P(5, y(2), 6, 1, '#222'); P(6, y(5), 3, 3, '#e04040'); }
     }
-    if (role === 'devops') { // mũ cứng
+    if (role === 'devops') {
       const c = '#ffd21f', d = '#c9a10e';
       if (side) { P(3, y(1), 10, 3, c); P(3, y(4), 11, 1, d); } else { P(3, y(1), 10, 3, c); P(2, y(4), 12, 1, d); P(7, y(1), 2, 3, '#fff27a'); }
     }
-    if (role === 'pm' && front) { P(7, y(10), 2, 4, '#c22'); } // cà vạt
+    if (role === 'pm' && front) { P(7, y(10), 2, 4, '#d02a2a'); }
+    if (role === 'release' && !back) { P(side ? 5 : 4, y(1), side ? 7 : 8, 2, '#d23b3b'); P(side ? 11 : 11, y(3), 3, 1, '#d23b3b'); } // mũ lưỡi trai
     if (pose === 'stand' || pose === 'walk' || pose === 'clap') {
-      if (role === 'qa-mobile' && !back) { P(side ? 10 : 12, y(13), 3, 5, '#111'); P(side ? 11 : 13, y(14), 1, 3, '#5ff'); } // điện thoại
-      if (role === 'qa-e2e' && !back) { P(side ? 11 : 12, y(12), 3, 3, '#c90'); P(side ? 12 : 13, y(13), 1, 1, '#bdf'); P(side ? 12 : 13, y(15), 1, 3, '#642'); } // kính lúp
-      if (role === 'pm' && !back) { P(side ? 10 : 11, y(12), 4, 6, '#a06a2a'); P(side ? 11 : 12, y(13), 2, 4, '#fff'); } // bảng kẹp
-      if (role === 'release' && front) { P(4, y(12), 8, 6, '#b5793a'); P(4, y(14), 8, 1, '#8a5a2a'); } // hộp
+      if (role === 'qa-mobile' && !back) { P(side ? 10 : 12, y(13), 3, 5, '#111'); P(side ? 11 : 13, y(14), 1, 3, '#5ff'); }
+      if (role === 'qa-e2e' && !back) { P(side ? 11 : 12, y(12), 3, 3, '#c90'); P(side ? 12 : 13, y(13), 1, 1, '#bdf'); P(side ? 12 : 13, y(15), 1, 3, '#642'); }
+      if (role === 'pm' && !back) { P(side ? 10 : 11, y(12), 4, 6, '#a06a2a'); P(side ? 11 : 12, y(13), 2, 4, '#fff'); }
     }
   }
 
-  // ---------- đồ đạc ----------
+  // ---------- tiện ích vẽ ----------
   function R(ctx, x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+  function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+  // font pixel 3×5 cho nhãn khu vực / Kanban
+  const FONT = {
+    A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100',
+    G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111',
+    M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101',
+    S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101',
+    Y: '101101010010010', Z: '111001010100111', ' ': '000000000000000',
+  };
+  function text(ctx, s, x, y, c) {
+    ctx.fillStyle = c;
+    for (const ch of s.toUpperCase()) { const g = FONT[ch] || FONT[' ']; for (let i = 0; i < 15; i++) if (g[i] === '1') ctx.fillRect(x + (i % 3), y + ((i / 3) | 0), 1, 1); x += 4; }
+  }
+
+  // ---------- nền tĩnh ----------
   function drawBackground(ctx, M, theme) {
-    const T = M.TILE, dark = theme === 'dark';
-    const floorA = dark ? '#3a3448' : '#c9a77c', floorB = dark ? '#342f42' : '#bf9c70';
+    const T = M.TILE, dark = theme === 'dark', W = M.W * T, H = M.H * T;
+    // sàn gỗ: ván ngang 4 px, mối nối so le, vân gỗ
+    const woodA = dark ? [74, 58, 52] : [196, 154, 108], woodB = dark ? [66, 51, 46] : [184, 142, 98];
+    for (let y = 2 * T; y < 16 * T; y += 4) {
+      const row = y / 4, seam = (row * 7) % 16;
+      for (let x = 0; x < W + 16; x += 16) {
+        const v = hash(x + seam, row), base = v > 0.5 ? woodA : woodB, j = (v - 0.5) * 14;
+        R(ctx, x - seam, y, 16, 4, 'rgb(' + (base[0] + j | 0) + ',' + (base[1] + j | 0) + ',' + (base[2] + j | 0) + ')');
+        R(ctx, x - seam, y, 1, 4, 'rgba(0,0,0,.18)');
+        if (v > 0.7) R(ctx, x - seam + 4 + (v * 8 | 0), y + 1, 3, 1, 'rgba(0,0,0,.08)');
+      }
+      R(ctx, 0, y + 3, W, 1, 'rgba(0,0,0,.10)');
+    }
+    // khu vực: thảm / gạch / sàn kim loại
+    for (const Z of M.ZONES) {
+      const x = Z.x * T, y = Z.y * T, w = Z.w * T, h = Z.h * T;
+      const c = dark ? shade(Z.c, -0.45) : Z.c, c2 = dark ? shade(Z.c2, -0.45) : Z.c2;
+      if (Z.kind === 'carpet') {
+        R(ctx, x + 2, y + 2, w - 4, h - 4, c);
+        for (let yy = y + 4; yy < y + h - 4; yy += 4) for (let xx = x + 4 + ((yy / 4) % 2) * 2; xx < x + w - 4; xx += 4) R(ctx, xx, yy, 1, 1, c2);
+        ctx.strokeStyle = shade(Z.c, dark ? -0.6 : -0.25); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+      } else if (Z.kind === 'rug') {
+        R(ctx, x + 2, y + 2, w - 4, h - 4, c); ctx.strokeStyle = c2; ctx.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
+        for (let xx = x + 8; xx < x + w - 8; xx += 6) R(ctx, xx, y + 8, 2, 2, c2), R(ctx, xx + 3, y + h - 10, 2, 2, c2);
+        for (let xx = x + 2; xx < x + w - 2; xx += 2) R(ctx, xx, y + 1, 1, 1, c2), R(ctx, xx, y + h - 2, 1, 1, c2);
+      } else if (Z.kind === 'metal') {
+        for (let yy = y; yy < y + h; yy += 8) for (let xx = x; xx < x + w; xx += 8) { R(ctx, xx, yy, 8, 8, (xx / 8 + yy / 8) % 2 ? c : c2); R(ctx, xx, yy, 8, 1, 'rgba(255,255,255,.12)'); R(ctx, xx + 1, yy + 1, 1, 1, 'rgba(0,0,0,.25)'); R(ctx, xx + 6, yy + 6, 1, 1, 'rgba(0,0,0,.25)'); }
+      } else if (Z.kind === 'tiles') {
+        for (let yy = y; yy < y + h; yy += 8) for (let xx = x; xx < x + w; xx += 8) { R(ctx, xx, yy, 8, 8, (xx / 8 + yy / 8) % 2 ? c : c2); R(ctx, xx, yy, 8, 1, 'rgba(0,0,0,.06)'); }
+      }
+      if (Z.label) text(ctx, Z.label, Z.lx * T, Z.ly * T, dark ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.55)');
+    }
+    // tường trên: giấy dán tường sọc + ốp gỗ + chỉ chân tường
+    const wall = dark ? '#3c4566' : '#a9bcd3', wall2 = dark ? '#36405f' : '#9fb3cb', pan = dark ? '#4d3a2c' : '#8a6040', pan2 = dark ? '#5c4534' : '#9d6f4a';
+    for (let x = 0; x < W; x += 6) R(ctx, x, 0, 6, 22, (x / 6) % 2 ? wall : wall2);
+    R(ctx, 0, 0, W, 2, dark ? '#262c42' : '#e8eef6');
+    R(ctx, 0, 22, W, 8, pan); for (let x = 0; x < W; x += 12) R(ctx, x, 23, 11, 6, pan2);
+    R(ctx, 0, 22, W, 1, dark ? '#6b5240' : '#b98a5e'); R(ctx, 0, 30, W, 2, dark ? '#20232f' : '#5a3d28');
+    // bóng tường đổ xuống sàn
+    const g = ctx.createLinearGradient(0, 32, 0, 40); g.addColorStop(0, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 32, W, 8);
+    // tường dưới + cửa
+    R(ctx, 0, 16 * T, W, T, dark ? '#2a3048' : '#7d90a8'); R(ctx, 0, 16 * T, W, 3, dark ? '#4a5372' : '#c4d2e2');
+    R(ctx, 14 * T - 2, 16 * T, 2 * T + 4, T, dark ? '#3b2a1c' : '#5a3d24');
+    R(ctx, 14 * T, 16 * T + 2, 2 * T, T - 2, dark ? '#6a4a2e' : '#a8743f'); R(ctx, 15 * T - 1, 16 * T + 2, 2, T - 2, '#3a2414');
+    for (const dx of [6, 22]) R(ctx, 14 * T + dx, 16 * T + 4, 4, 8, 'rgba(0,0,0,.15)');
+    R(ctx, 14 * T + 11, 16 * T + 8, 2, 2, '#e5c04a'); R(ctx, 15 * T + 3, 16 * T + 8, 2, 2, '#e5c04a');
+    R(ctx, 14 * T + 2, 15 * T + 10, 2 * T - 4, 5, dark ? '#3b4a3b' : '#5d7a5d'); // thảm chùi chân
+    // khung cửa sổ (kính vẽ động)
+    for (const w of M.WINDOWS) { R(ctx, w.x - 2, w.y - 2, w.w + 4, w.h + 4, dark ? '#d8dde8' : '#f4f6fa'); R(ctx, w.x - 2, w.y + w.h + 1, w.w + 4, 2, '#9aa4b4'); }
+    // poster
+    R(ctx, 28 * T - 4, 5, 22, 17, '#2b2f3a'); R(ctx, 28 * T - 3, 6, 20, 15, '#f3efe3');
+    for (let i = 0; i < 4; i++) R(ctx, 28 * T + i * 4, 18 - (i * 3 + 2), 3, i * 3 + 2, ['#e86a6a', '#f0a040', '#5aa0e0', '#5ac07a'][i]);
+    R(ctx, 6 * T, 7, 12, 15, '#2b2f3a'); R(ctx, 6 * T + 1, 8, 10, 13, '#ffd34d'); text(ctx, 'QA', 6 * T + 3, 11, '#2b2f3a');
+    // bóng đồ đạc rồi đồ đạc
+    const shadowRuns = [];
     for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) {
       const ch = M.ROWS[y][x];
-      if (ch === 'W') {
-        R(ctx, x * T, y * T, T, T, dark ? '#4b5372' : '#9fb3c8');
-        if (y === 1 || y === 16) R(ctx, x * T, y * T + (y === 1 ? 13 : 0), T, 3, dark ? '#2d3247' : '#6f8399');
-        continue;
-      }
-      R(ctx, x * T, y * T, T, T, (x + y) % 2 ? floorA : floorB);
-      R(ctx, x * T, y * T + 15, T, 1, 'rgba(0,0,0,.06)');
+      if ('DTBKSMFOPX'.indexOf(ch) >= 0) shadowRuns.push([x, y]);
     }
-    // thảm pantry
-    R(ctx, 0, 13 * T + 4, 5 * T, 3 * T - 4, dark ? '#3e5a4a' : '#8fbf9a');
-    for (let i = 0; i < 5 * T; i += 4) R(ctx, i, 13 * T + 4, 2, 1, dark ? '#4e6e5a' : '#a5d1af');
-    // cửa
-    R(ctx, 14 * T, 16 * T, 2 * T, T, dark ? '#5a3c24' : '#8b5a2b'); R(ctx, 14 * T + 15, 16 * T + 2, 2, 12, '#3a2414'); R(ctx, 14 * T + 4, 16 * T + 7, 2, 2, '#e5c04a'); R(ctx, 15 * T + 10, 16 * T + 7, 2, 2, '#e5c04a');
-    // cửa sổ trên tường
-    for (const wx of [2, 23]) { R(ctx, wx * T, 4, 3 * T, 22, '#5a6a80'); R(ctx, wx * T + 2, 6, 3 * T - 4, 18, dark ? '#1c2a4a' : '#bfe3ff'); R(ctx, wx * T + 23, 6, 2, 18, '#5a6a80'); }
+    ctx.fillStyle = 'rgba(0,0,0,.16)';
+    for (const [x, y] of shadowRuns) ctx.fillRect(x * T + 2, y * T + 4, T, T - 1);
+    // bàn làm việc: gộp các ô D/T liền nhau thành một bàn
+    for (let y = 0; y < M.H; y++) {
+      let x = 0;
+      while (x < M.W) {
+        if ('DT'.indexOf(M.ROWS[y][x]) < 0) { x++; continue; }
+        let x2 = x; while (x2 + 1 < M.W && 'DT'.indexOf(M.ROWS[y][x2 + 1]) >= 0) x2++;
+        desk(ctx, x * T, y * T, (x2 - x + 1) * T, dark, y === 8);
+        for (let k = x; k <= x2; k++) if (M.ROWS[y][k] === 'T') tray(ctx, k * T, y * T);
+        x = x2 + 1;
+      }
+    }
     for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) {
       const ch = M.ROWS[y][x], px = x * T, py = y * T;
-      if (ch === 'D' || ch === 'T') { R(ctx, px, py + 2, T, 11, dark ? '#7a5234' : '#9c6b42'); R(ctx, px, py + 2, T, 2, dark ? '#946546' : '#b9845a'); R(ctx, px, py + 13, T, 3, dark ? '#4d3220' : '#6f4a2f'); }
-      if (ch === 'T') { R(ctx, px + 3, py + 4, 10, 6, '#555'); R(ctx, px + 4, py + 5, 8, 4, '#777'); }
-      if (ch === 'c') { R(ctx, px + 3, py + 6, 10, 7, '#2a2a33'); R(ctx, px + 4, py + 7, 8, 5, '#3d3d4a'); R(ctx, px + 7, py + 13, 2, 2, '#222'); R(ctx, px + 4, py + 15, 8, 1, '#222'); }
-      if (ch === 'h') { R(ctx, px + 3, py + 5, 10, 8, '#8b5a2b'); R(ctx, px + 4, py + 6, 8, 5, '#c58b4c'); }
-      if (ch === 'O') { R(ctx, px + 1, py + 3, 14, 9, '#e8e1d0'); R(ctx, px + 2, py + 4, 12, 7, '#f7f2e6'); R(ctx, px + 7, py + 12, 2, 4, '#777'); }
-      if (ch === 'B') { R(ctx, px, py, T, 14, '#e9eef2'); R(ctx, px, py, T, 1, '#888'); R(ctx, px, py + 13, T, 2, '#888'); }
-      if (ch === 'K') { R(ctx, px, py - 6, T, T + 6, '#6b4428'); for (let s = 0; s < 3; s++) { const sy = py - 4 + s * 7; for (let b = 0; b < 4; b++) R(ctx, px + 2 + b * 3, sy, 2, 5, ['#c33', '#36c', '#3a3', '#cc3', '#939'][(x + y + s + b) % 5]); } }
-      if (ch === 'S') { R(ctx, px, py - 10, T, T + 10, '#2b2f3a'); R(ctx, px + 1, py - 9, T - 2, T + 8, '#3a3f4d'); for (let s = 0; s < 4; s++) R(ctx, px + 2, py - 7 + s * 5, T - 4, 3, '#22252e'); }
-      if (ch === 'M') { R(ctx, px + 2, py - 4, 12, 18, '#555b66'); R(ctx, px + 4, py - 2, 8, 5, '#222'); R(ctx, px + 6, py + 6, 4, 4, '#ddd'); R(ctx, px + 2, py + 12, 12, 2, '#333'); }
-      if (ch === 'P') { R(ctx, px + 4, py + 9, 8, 7, '#b5653a'); R(ctx, px + 2, py - 2, 12, 12, '#3f8f4a'); R(ctx, px + 5, py - 6, 6, 6, '#57b062'); R(ctx, px + 3, py + 1, 3, 3, '#2d6e37'); }
-      if (ch === 'X') { R(ctx, px + 1, py + 3, 14, 12, '#b5793a'); R(ctx, px + 1, py + 8, 14, 2, '#8a5a2a'); R(ctx, px + 7, py + 3, 2, 12, '#8a5a2a'); }
+      if (ch === 'c') chairSeat(ctx, px, py, M.ROWS[y - 1] && M.ROWS[y - 1][x] === 'D', dark);
+      if (ch === 'h') { R(ctx, px + 4, py + 5, 8, 7, '#7a4e26'); R(ctx, px + 5, py + 5, 6, 5, '#c68a4c'); R(ctx, px + 5, py + 12, 1, 3, '#4a2e16'); R(ctx, px + 10, py + 12, 1, 3, '#4a2e16'); }
+      if (ch === 'O') { R(ctx, px + 1, py + 3, 14, 9, '#d8d0bf'); R(ctx, px + 2, py + 3, 12, 7, '#f6f1e6'); R(ctx, px + 7, py + 12, 2, 4, '#777'); R(ctx, px + 4, py + 5, 3, 3, '#fff'); R(ctx, px + 5, py + 6, 1, 1, '#6b3b1b'); R(ctx, px + 9, py + 6, 3, 2, '#e8c06a'); }
+      if (ch === 'B' && M.ROWS[y][x - 1] !== 'B') whiteboard(ctx, px, py);
+      if (ch === 'K' && M.ROWS[y][x - 1] !== 'K' && (M.ROWS[y - 1] || '')[x] !== 'K') bookshelf(ctx, px, py);
+      if (ch === 'S' && M.ROWS[y][x - 1] !== 'S' && (M.ROWS[y - 1] || '')[x] !== 'S') servers(ctx, px, py);
+      if (ch === 'M' && M.ROWS[y][x - 1] !== 'M') coffeeBar(ctx, px, py);
+      if (ch === 'F') fridge(ctx, px, py);
+      if (ch === 'P') plant(ctx, px, py, x + y);
+      if (ch === 'X') crates(ctx, px, py);
     }
-    // khung kanban
+    // Kanban: bảng bần, khung gỗ, tiêu đề cột
     const K = M.KANBAN;
-    R(ctx, K.x - 2, K.y - 1, K.w + 4, K.h + 3, '#6b4a2a'); R(ctx, K.x, K.y, K.w, K.h, '#f1ead6');
-    const cw = K.w / 4, cols = ['#e86a6a', '#f0a040', '#5aa0e0', '#5ac07a'];
-    for (let i = 0; i < 4; i++) { R(ctx, K.x + i * cw + 1, K.y + 1, cw - 2, 4, cols[i]); if (i) R(ctx, K.x + i * cw, K.y, 1, K.h, '#cbbf9f'); }
-    // khung đồng hồ
+    R(ctx, K.x - 3, K.y - 2, K.w + 6, K.h + 5, '#5a3a1e'); R(ctx, K.x - 2, K.y - 1, K.w + 4, K.h + 3, '#8a5a2e');
+    R(ctx, K.x, K.y, K.w, K.h, '#c9a477');
+    for (let i = 0; i < 160; i++) R(ctx, K.x + (hash(i, 3) * K.w | 0), K.y + (hash(i, 7) * K.h | 0), 1, 1, '#b48d5f');
+    const cw = K.w / 4, cols = ['#e86a6a', '#f0a040', '#5aa0e0', '#5ac07a'], names = ['OPEN', 'FIX', 'TEST', 'DONE'];
+    for (let i = 0; i < 4; i++) { R(ctx, K.x + i * cw + 2, K.y + 1, cw - 4, 6, cols[i]); text(ctx, names[i], K.x + i * cw + cw / 2 - names[i].length * 2, K.y + 2, '#fff'); if (i) R(ctx, K.x + i * cw, K.y + 1, 1, K.h - 2, 'rgba(90,58,30,.45)'); }
+    // đồng hồ
     const C = M.CLOCK;
-    ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(C.x, C.y, C.r + 1, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fafafa'; ctx.beginPath(); ctx.arc(C.x, C.y, C.r, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(C.x + 1, C.y + 2, C.r + 1, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3a3a44'; ctx.beginPath(); ctx.arc(C.x, C.y, C.r + 1.5, 0, 7); ctx.fill();
   }
-  // màn hình trên bàn (gọi mỗi khung)
-  function drawMonitor(ctx, px, py, on, t, kind) {
-    const glow = on ? (Math.sin(t * 6) > 0.7 ? '#bfe8ff' : '#8fd0ff') : '#2a3140';
-    const wide = kind === 'wide', dual = kind === 'dual';
-    if (dual) { for (const dx of [-7, 7]) { R(ctx, px + dx - 6, py - 9, 12, 9, '#1a1d24'); R(ctx, px + dx - 5, py - 8, 10, 6, glow); } R(ctx, px - 1, py, 2, 2, '#1a1d24'); }
-    else { const w = wide ? 18 : 13; R(ctx, px - w / 2, py - 10, w, 10, '#1a1d24'); R(ctx, px - w / 2 + 1, py - 9, w - 2, 7, glow); R(ctx, px - 1, py, 3, 2, '#1a1d24'); }
-    if (on) { for (let i = 0; i < 3; i++) if (Math.sin(t * 9 + i * 2) > 0) R(ctx, px - 4 + i * 3, py - 7 + i * 2, 2, 1, '#2a4a6a'); }
+  function desk(ctx, x, y, w, dark, pm) {
+    const top = dark ? '#8a6040' : '#b98654', top2 = dark ? '#9c6e4a' : '#cf9c66', front = dark ? '#5c3e28' : '#7c5233', edge = dark ? '#3d2818' : '#5a3a22';
+    R(ctx, x, y + 2, w, 10, top); R(ctx, x, y + 2, w, 1, top2); R(ctx, x, y + 11, w, 1, edge);
+    for (let i = 0; i < w; i += 7) R(ctx, x + i + 2, y + 5 + (i % 3), 3, 1, 'rgba(0,0,0,.06)');
+    R(ctx, x, y + 12, w, 4, front); R(ctx, x + 1, y + 12, 2, 4, edge); R(ctx, x + w - 3, y + 12, 2, 4, edge);
+    for (let i = 8; i < w - 8; i += 16) R(ctx, x + i, y + 13, 4, 1, '#d8c08a');
+    if (pm) { R(ctx, x + 2, y + 12, w - 4, 1, '#c9a24a'); }
+  }
+  function tray(ctx, x, y) { R(ctx, x + 2, y + 3, 12, 7, '#3d3f48'); R(ctx, x + 3, y + 4, 10, 5, '#5a5d68'); R(ctx, x + 4, y + 4, 8, 2, '#f4f4f4'); }
+  function chairSeat(ctx, x, y, below, dark) {
+    R(ctx, x + 7, y + 12, 2, 2, '#222'); R(ctx, x + 3, y + 14, 10, 1, '#222'); R(ctx, x + 3, y + 13, 1, 2, '#222'); R(ctx, x + 12, y + 13, 1, 2, '#222');
+    R(ctx, x + 3, y + 6, 10, 6, dark ? '#2b2d3a' : '#30333f'); R(ctx, x + 4, y + 7, 8, 4, dark ? '#3c4052' : '#474b5c');
+    if (!below) { R(ctx, x + 3, y - 1, 10, 7, '#262833'); R(ctx, x + 4, y, 8, 5, '#3c4052'); }   // ghế PM: lưng phía sau
+  }
+  // lưng ghế phía trước người ngồi (vẽ sau nhân vật quay lưng)
+  function chairBack(ctx, x, y) { R(ctx, x + 2, y + 9, 12, 6, '#22242e'); R(ctx, x + 3, y + 10, 10, 4, '#3c4052'); R(ctx, x + 3, y + 10, 10, 1, '#5a5f74'); }
+  function whiteboard(ctx, x, y) {
+    R(ctx, x - 1, y - 3, 6 * 16 + 2, 18, '#9aa3b0'); R(ctx, x, y - 2, 6 * 16, 15, '#f7f9fb');
+    R(ctx, x + 4, y + 12, 6 * 16 - 8, 2, '#7d8592'); R(ctx, x + 10, y + 12, 4, 1, '#d33'); R(ctx, x + 16, y + 12, 4, 1, '#36c');
+    R(ctx, x + 2, y - 1, 2, 2, '#e33'); R(ctx, x + 92, y - 1, 2, 2, '#3a3');
+  }
+  function bookshelf(ctx, x, y) {
+    R(ctx, x, y - 8, 32, 40, '#5a381c'); R(ctx, x + 1, y - 7, 30, 38, '#7a4e28');
+    for (let s = 0; s < 4; s++) {
+      const sy = y - 5 + s * 9;
+      R(ctx, x + 1, sy + 7, 30, 2, '#4a2e16');
+      let bx = x + 2;
+      while (bx < x + 29) { const h = 5 + (hash(bx, s) * 3 | 0), w = 2 + (hash(s, bx) * 2 | 0); R(ctx, bx, sy + 7 - h, w, h, ['#c33', '#36c', '#3a3', '#cc3', '#939', '#e80', '#2aa'][(bx + s * 3) % 7]); R(ctx, bx, sy + 7 - h, w, 1, 'rgba(255,255,255,.25)'); bx += w + (hash(bx, 9) > 0.8 ? 2 : 0); }
+    }
+    R(ctx, x + 22, y - 12, 5, 4, '#e5c04a'); R(ctx, x + 23, y - 9, 3, 2, '#b5902a'); // cúp
+  }
+  function servers(ctx, x, y) {
+    for (let i = 0; i < 3; i++) {
+      const rx = x + i * 16;
+      R(ctx, rx, y - 12, 15, 44, '#1c1f27'); R(ctx, rx + 1, y - 11, 13, 42, '#2c313d');
+      for (let s = 0; s < 7; s++) { R(ctx, rx + 2, y - 9 + s * 6, 11, 4, '#1f232c'); R(ctx, rx + 3, y - 8 + s * 6, 5, 1, '#3a404f'); }
+    }
+    R(ctx, x - 2, y + 30, 50, 2, '#11131a'); for (let i = 0; i < 4; i++) R(ctx, x + 4 + i * 11, y + 31, 1, 3, ['#36f', '#f33', '#ff3', '#3f3'][i]);
+  }
+  function coffeeBar(ctx, x, y) {
+    R(ctx, x, y - 2, 32, 18, '#6b4a2c'); R(ctx, x, y - 2, 32, 3, '#e8e0d0'); R(ctx, x + 1, y + 2, 30, 13, '#80583a');
+    R(ctx, x + 2, y - 14, 13, 13, '#3a3f4a'); R(ctx, x + 3, y - 13, 11, 4, '#1a1d24'); R(ctx, x + 5, y - 7, 6, 4, '#222'); R(ctx, x + 7, y - 4, 2, 2, '#f4f4f4');
+    R(ctx, x + 18, y - 6, 4, 4, '#f4f4f4'); R(ctx, x + 23, y - 6, 4, 4, '#e86a6a'); R(ctx, x + 18, y - 8, 9, 1, '#ddd');
+  }
+  function fridge(ctx, x, y) { R(ctx, x + 1, y - 14, 14, 30, '#cfd6de'); R(ctx, x + 2, y - 13, 12, 28, '#e9eef3'); R(ctx, x + 2, y - 3, 12, 1, '#b8c0ca'); R(ctx, x + 12, y - 10, 1, 5, '#8a94a0'); R(ctx, x + 12, y, 1, 6, '#8a94a0'); R(ctx, x + 4, y - 11, 3, 3, '#f0a040'); }
+  function plant(ctx, x, y, s) {
+    R(ctx, x + 4, y + 9, 8, 7, '#b5653a'); R(ctx, x + 4, y + 9, 8, 2, '#d07a48');
+    const leaves = [[2, -2, 5, 6], [8, -5, 5, 7], [5, -9, 6, 7], [1, 3, 5, 5], [10, 1, 5, 5]];
+    for (const [lx, ly, w, h] of leaves) { R(ctx, x + lx, y + ly, w, h, '#3f8f4a'); R(ctx, x + lx + 1, y + ly, w - 2, 2, '#62b46c'); }
+  }
+  function crates(ctx, x, y) {
+    R(ctx, x + 1, y + 3, 14, 12, '#b5793a'); R(ctx, x + 1, y + 3, 14, 1, '#d39553'); R(ctx, x + 1, y + 8, 14, 2, '#c9a16a'); R(ctx, x + 7, y + 3, 2, 12, '#8a5a2a');
+    R(ctx, x + 3, y - 4, 10, 8, '#c08544'); R(ctx, x + 3, y - 4, 10, 1, '#dca262'); R(ctx, x + 7, y - 4, 2, 8, '#8a5a2a');
+  }
+
+  // ---------- lớp động ----------
+  function skyAt(hour) {
+    if (hour >= 7 && hour < 17) return { top: '#5aa8ee', bot: '#bfe3ff', night: 0, sun: true };
+    if (hour >= 17 && hour < 19) return { top: '#f08a4b', bot: '#ffd59e', night: 0.35, sun: false };
+    if (hour >= 5 && hour < 7) return { top: '#8a7ac8', bot: '#ffc9a3', night: 0.35, sun: false };
+    return { top: '#0c1430', bot: '#23335e', night: 0.8, sun: false };
+  }
+  function drawWindows(ctx, M, t, date) {
+    const h = date.getHours() + date.getMinutes() / 60, sky = skyAt(h);
+    for (const w of M.WINDOWS) {
+      const g = ctx.createLinearGradient(0, w.y, 0, w.y + w.h); g.addColorStop(0, sky.top); g.addColorStop(1, sky.bot);
+      ctx.fillStyle = g; ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.save(); ctx.beginPath(); ctx.rect(w.x, w.y, w.w, w.h); ctx.clip();
+      if (sky.night > 0.5) { for (let i = 0; i < 9; i++) if (Math.sin(t * 2 + i * 7) > -0.3) R(ctx, w.x + (hash(i, w.x) * w.w | 0), w.y + (hash(w.x, i) * w.h * 0.7 | 0), 1, 1, '#fff'); R(ctx, w.x + w.w - 12, w.y + 3, 5, 5, '#f4f1c8'); R(ctx, w.x + w.w - 11, w.y + 3, 3, 1, '#fff'); }
+      else for (let i = 0; i < 3; i++) { const cx = ((t * (3 + i) + i * 60 + w.x) % (w.w + 40)) + w.x - 20, cy = w.y + 4 + i * 5; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(cx | 0, cy, 12, 3); ctx.fillRect((cx | 0) + 3, cy - 2, 6, 2); }
+      R(ctx, w.x + w.w / 2 - 1, w.y, 2, w.h, '#e7ecf3'); R(ctx, w.x, w.y + 9, w.w, 2, '#e7ecf3');
+      R(ctx, w.x + 3, w.y + 2, 2, 6, 'rgba(255,255,255,.35)');
+      ctx.restore();
+    }
+    return sky;
+  }
+  // tia nắng xuyên cửa sổ xuống sàn (ban ngày)
+  function drawSunbeams(ctx, M, sky) {
+    if (!sky.sun) return;
+    ctx.fillStyle = 'rgba(255,245,200,.09)';
+    for (const w of M.WINDOWS) { ctx.beginPath(); ctx.moveTo(w.x, 32); ctx.lineTo(w.x + w.w, 32); ctx.lineTo(w.x + w.w + 40, 110); ctx.lineTo(w.x + 40, 110); ctx.closePath(); ctx.fill(); }
+  }
+  // màn hình: nội dung theo loại việc đang làm
+  function drawMonitor(ctx, px, py, mode, t, kind) {
+    const dual = kind === 'dual', wide = kind === 'wide';
+    const screens = dual ? [[px - 13, 12], [px + 1, 12]] : [[px - (wide ? 10 : 7), wide ? 20 : 14]];
+    for (const [sx, w] of screens) {
+      R(ctx, sx, py - 11, w, 10, '#15171d'); R(ctx, sx + w / 2 - 1, py - 1, 2, 2, '#15171d'); R(ctx, sx + w / 2 - 3, py + 1, 6, 1, '#15171d');
+      screen(ctx, sx + 1, py - 10, w - 2, 8, mode, t + sx * 0.37);
+    }
+    // bàn phím + chuột
+    R(ctx, px - 6, py + 3, 12, 3, '#d9dce3'); for (let i = 0; i < 5; i++) R(ctx, px - 5 + i * 2, py + 4, 1, 1, '#9aa0ab');
+    R(ctx, px + 8, py + 4, 2, 2, '#d9dce3');
+  }
+  function screen(ctx, x, y, w, h, mode, t) {
+    if (mode === 'off') { R(ctx, x, y, w, h, '#232733'); R(ctx, x + 1, y + 1, 2, 1, 'rgba(255,255,255,.12)'); return; }
+    if (mode === 'idle') { R(ctx, x, y, w, h, '#101523'); const p = (t * 6) % (w * 2), dx = p < w ? p : 2 * w - p; R(ctx, x + Math.min(w - 2, dx | 0), y + 3 + (Math.sin(t) * 2 | 0), 2, 2, '#5aa0e0'); return; }
+    const scroll = (t * 3) | 0;
+    if (mode === 'term') { R(ctx, x, y, w, h, '#0b0f14'); for (let i = 0; i < 4; i++) R(ctx, x + 1, y + 1 + i * 2, 2 + (hash(i + scroll, 3) * (w - 4) | 0), 1, i === 3 ? (Math.sin(t * 8) > 0 ? '#7CFC8a' : '#0b0f14') : '#4ad66d'); return; }
+    if (mode === 'code') { R(ctx, x, y, w, h, '#1e1e2e'); const cs = ['#c792ea', '#82aaff', '#f78c6c', '#c3e88d']; for (let i = 0; i < 4; i++) { const ind = (hash(i + scroll, 5) * 3 | 0) * 2; R(ctx, x + 1 + ind, y + 1 + i * 2, 2 + (hash(scroll, i) * (w - 5 - ind) | 0), 1, cs[(i + scroll) % 4]); } return; }
+    if (mode === 'web') { R(ctx, x, y, w, h, '#f4f6fa'); R(ctx, x, y, w, 2, '#c9ced8'); R(ctx, x + 1, y, 3, 1, '#e86a6a'); R(ctx, x + 2, y + 3, w - 4, 2, '#5aa0e0'); R(ctx, x + 2, y + 6, (w - 4) * (0.4 + 0.3 * Math.sin(t)) | 0, 1, '#9aa0ab'); return; }
+    if (mode === 'mobile') { R(ctx, x, y, w, h, '#1a2230'); R(ctx, x + w / 2 - 2, y, 4, h, '#e8f6ff'); R(ctx, x + w / 2 - 2, y + 1, 4, 1, '#22bfb1'); R(ctx, x + w / 2 - 1, y + 3 + (scroll % 3), 2, 1, '#8a55d1'); return; }
+    if (mode === 'think') { R(ctx, x, y, w, h, '#1e1e2e'); if (Math.sin(t * 5) > 0) R(ctx, x + 2, y + 2, 1, 3, '#e0e0e0'); return; }
+    R(ctx, x, y, w, h, '#2a4a6a');
   }
   function drawClock(ctx, C, date) {
     const h = date.getHours() % 12, m = date.getMinutes(), s = date.getSeconds();
     const hand = (ang, len, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(C.x, C.y); ctx.lineTo(C.x + Math.sin(ang) * len, C.y - Math.cos(ang) * len); ctx.stroke(); };
-    ctx.fillStyle = '#fafafa'; ctx.beginPath(); ctx.arc(C.x, C.y, C.r - 0.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fbfaf5'; ctx.beginPath(); ctx.arc(C.x, C.y, C.r, 0, 7); ctx.fill();
     for (let i = 0; i < 12; i += 3) R(ctx, Math.round(C.x + Math.sin(i / 6 * Math.PI) * (C.r - 2)) - 0.5, Math.round(C.y - Math.cos(i / 6 * Math.PI) * (C.r - 2)) - 0.5, 1, 1, '#555');
     hand((h + m / 60) / 12 * 2 * Math.PI, C.r * 0.5, '#222', 1.5); hand(m / 60 * 2 * Math.PI, C.r * 0.8, '#222', 1); hand(s / 60 * 2 * Math.PI, C.r * 0.85, '#d22', 0.5);
+    R(ctx, C.x - 0.5, C.y - 0.5, 1, 1, '#d22');
   }
   function drawServerLights(ctx, px, py, light, t) {
-    const blink = Math.sin(t * 10) > 0;
-    const cols = { green: ['#3ddc84', '#3ddc84', '#3ddc84'], yellow: [blink ? '#ffd21f' : '#6a5a10', '#3ddc84', blink ? '#6a5a10' : '#ffd21f'], red: ['#ff4040', blink ? '#ff4040' : '#601010', '#ff4040'] }[light];
-    for (let rack = 0; rack < 3; rack++) for (let i = 0; i < 3; i++) R(ctx, px + rack * 16 + 4 + i * 3, py - 8 + (rack % 2) * 5, 2, 2, cols[i]);
+    for (let rack = 0; rack < 3; rack++) for (let s = 0; s < 7; s++) for (let i = 0; i < 2; i++) {
+      const on = Math.sin(t * (6 + rack + s) + i * 2 + s) > -0.2;
+      let c = on ? '#3ddc84' : '#1d4a30';
+      if (light === 'yellow' && (s + rack) % 2 === 0) c = Math.sin(t * 10 + s) > 0 ? '#ffd21f' : '#5a4a10';
+      if (light === 'red' && s < 3) c = Math.sin(t * 12) > 0 ? '#ff4040' : '#601010';
+      R(ctx, px + rack * 16 + 10 + i * 2, py - 22 + s * 6, 1, 1, c);
+    }
   }
-  G.Sprites = { sprite, drawBackground, drawMonitor, drawClock, drawServerLights, SW, SH, PAL, R, template };
+  // lớp ánh sáng: tối theo giờ/giao diện + vùng sáng đèn trần
+  function lighting(M, night, dark) {
+    const T = M.TILE, W = M.W * T, H = M.H * T, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const base = Math.min(0.62, night * 0.55 + (dark ? 0.18 : 0));
+    c.fillStyle = 'rgba(8,12,34,' + base + ')'; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'destination-out';
+    for (const [x, y, r] of M.LAMPS) {
+      const g = c.createRadialGradient(x * T, y * T, 0, x * T, y * T, r * T);
+      g.addColorStop(0, 'rgba(0,0,0,' + (0.85) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+    }
+    c.globalCompositeOperation = 'source-over';
+    // viền tối nhẹ
+    const v = c.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.22)');
+    c.fillStyle = v; c.fillRect(0, 0, W, H);
+    return cv;
+  }
+  function glow(ctx, x, y, r, color) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  G.Sprites = { sprite, drawBackground, drawMonitor, drawClock, drawServerLights, drawWindows, drawSunbeams, chairBack, lighting, glow, skyAt, text, SW, SH, PAL, R, template };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
 
 // ==== src/world.js ====
@@ -1221,7 +1492,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       ids.sort();
       ids.forEach((id, i) => {
         const row = Math.floor(i / per); if (row > 3) { this.overflow[ci]++; return; }
-        out.set(id, { x: K.x + ci * cw + 2 + (i % per) * 6, y: K.y + 7 + row * 5.5, col: ci });
+        out.set(id, { x: K.x + ci * cw + 2 + (i % per) * 6, y: K.y + 9 + row * 5, col: ci });
       });
     });
     return out;
@@ -1238,48 +1509,81 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     for (const id of this.cards.keys()) if (!L.has(id)) this.cards.delete(id);
   };
 
+  // loại nội dung màn hình theo tool đang dùng
+  function screenMode(eng, id, on, a) {
+    const r = eng.roles[id], v = eng.view(id);
+    if (!on) return a.atHome() && (v.state === 'idle' || v.state === 'reporting') ? 'idle' : 'off';
+    const tool = eng.now - r.toolTs < 25 ? r.currentTool : '';
+    if (tool === 'Bash') return 'term';
+    if (/playwright/.test(tool)) return 'web';
+    if (/mobile-mcp/.test(tool)) return 'mobile';
+    if (/^(Read|Write|Edit|MultiEdit|Grep|Glob|NotebookEdit)$/.test(tool)) return 'code';
+    return 'think';
+  }
   Renderer.prototype.draw = function (dt, t) {
     const ctx = this.ctx, eng = this.engine, D = this.director;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.bg, 0, 0);
+    const date = G.app && G.app.mode === 'replay' ? new Date(eng.now * 1000) : new Date();
+    const sky = S.drawWindows(ctx, M, t, date);
+    S.drawSunbeams(ctx, M, sky);
     // màn hình các bàn
+    const glows = [];
     for (const id of G.Events.TEAM) {
       const R = M.ROLES[id]; if (!R.desk) continue;
       const v = eng.view(id), a = D.actors[id];
       const on = (v.state === 'working' || v.state === 'thinking' || v.state === 'assigned') && a.atHome();
-      const cx = (R.desk[0] + R.desk[2] / 2) * TILE, top = R.desk[1] * TILE + (id === 'pm' ? 6 : 1);
-      if (id === 'pm') { S.R(ctx, cx - 6, top + 2, 12, 6, '#2b2f3a'); S.R(ctx, cx - 5, top + 3, 10, 4, on || v.state === 'dispatching' ? '#9fd8ff' : '#404858'); S.R(ctx, cx + 8, top + 2, 6, 7, '#fff'); S.R(ctx, cx + 9, top + 3, 4, 1, '#99a'); continue; }
-      S.drawMonitor(ctx, cx, top + 2, on, t + id.length, MONITOR[id]);
-      if (id === 'qa-mobile') {   // điện thoại trên bàn: sáng khi đang chụp/thao tác màn hình
-        const r = eng.roles[id], lit = on && /mobile-mcp/.test(r.currentTool) && eng.now - r.toolTs < 4;
-        S.R(ctx, cx + 9, top + 1, 5, 8, '#111'); S.R(ctx, cx + 10, top + 2, 3, 6, lit ? (Math.sin(t * 12) > 0 ? '#fff' : '#7ff') : '#233');
+      const cx = (R.desk[0] + R.desk[2] / 2) * TILE, top = R.desk[1] * TILE;
+      if (id === 'pm') {
+        const pmOn = v.state === 'working' || v.state === 'dispatching' || v.state === 'reading';
+        S.R(ctx, cx - 9, top + 4, 14, 7, '#2b2f3a'); S.R(ctx, cx - 8, top + 5, 12, 5, pmOn ? '#9fd8ff' : '#3a4152'); S.R(ctx, cx - 10, top + 11, 16, 1, '#8a8f9a');
+        S.R(ctx, cx + 9, top + 4, 7, 8, '#fff'); S.R(ctx, cx + 10, top + 5, 5, 1, '#99a'); S.R(ctx, cx + 10, top + 7, 4, 1, '#99a');
+        S.R(ctx, cx - 18, top + 5, 4, 5, '#f4f4f4'); S.R(ctx, cx - 17, top + 6, 2, 1, '#6b3b1b');
+        if (pmOn) glows.push([cx - 2, top + 8, 14]);
+        continue;
       }
-      if (v.error) S.R(ctx, cx - 1, top - 14, 3, 3, '#f33');
+      const mode = screenMode(eng, id, on, a);
+      S.drawMonitor(ctx, cx, top + 11, mode, t + id.length, MONITOR[id]);
+      if (on) glows.push([cx, top + 6, 16]);
+      if (id === 'qa-mobile') {
+        const r = eng.roles[id], lit = on && /mobile-mcp/.test(r.currentTool) && eng.now - r.toolTs < 4;
+        S.R(ctx, cx + 12, top + 3, 5, 8, '#111'); S.R(ctx, cx + 13, top + 4, 3, 6, lit ? (Math.sin(t * 12) > 0 ? '#fff' : '#7ff') : '#233');
+      }
+      if (v.error) S.R(ctx, cx - 1, top - 12, 3, 3, '#f33');
     }
-    // khay giấy dev/reviewer: số phiếu đang chờ
-    const pend = eng.roles.dev.pending.length + eng.roles.reviewer.pending.length;
-    for (let i = 0; i < Math.min(4, pend); i++) S.R(ctx, M.TRAYS.dev[0] * TILE + 4, M.TRAYS.dev[1] * TILE + 6 - i * 2, 8, 2, i % 2 ? '#eee' : '#fff');
+    // khay giấy dev/reviewer: số lượt song song đang chờ
+    const pend = Math.max(0, eng.roles.dev.active.length - 1) + Math.max(0, eng.roles.reviewer.active.length - 1);
+    for (let i = 0; i < Math.min(4, pend); i++) S.R(ctx, M.TRAYS.dev[0] * TILE + 4, M.TRAYS.dev[1] * TILE + 4 - i * 2, 8, 2, i % 2 ? '#eee' : '#fff');
     // tủ server
-    S.drawServerLights(ctx, 25 * TILE, 13 * TILE + 2, eng.serverLight(), t);
-    if (this.flashT.server > 0) { ctx.fillStyle = 'rgba(80,255,140,' + (this.flashT.server * 0.5) + ')'; ctx.fillRect(25 * TILE, 12 * TILE + 6, 48, 30); this.flashT.server -= dt; }
-    // bảng trắng: vài dòng giả chữ (chữ thật ở lớp DOM)
+    const light = eng.serverLight();
+    S.drawServerLights(ctx, 25 * TILE, 13 * TILE + 13, light, t);
+    if (light !== 'green') glows.push([25 * TILE + 24, 13 * TILE, 28, light === 'red' ? 'rgba(255,60,60,.35)' : 'rgba(255,210,30,.3)']);
+    if (this.flashT.server > 0) { ctx.fillStyle = 'rgba(80,255,140,' + (this.flashT.server * 0.5) + ')'; ctx.fillRect(25 * TILE, 12 * TILE + 4, 48, 34); this.flashT.server -= dt; }
+    // hơi cà phê
+    this.steamT = (this.steamT || 0) - dt;
+    if (this.steamT <= 0) { this.steamT = 0.35; this.parts.push({ k: 'steam', x: 7 + Math.random() * 3, y: 13 * TILE - 16, t: 0, d: 1.6 }); }
     const bx = 12 * TILE, by = 6 * TILE;
-    if (this.flashT.board > 0) { const f = this.flashT.board; S.R(ctx, bx, by, 96, 14 * f, '#fffbe0'); this.flashT.board -= dt * 1.5; }
-    S.drawClock(ctx, M.CLOCK, new Date());
+    if (this.flashT.board > 0) { const f = this.flashT.board; S.R(ctx, bx, by - 2, 96, 15 * f, '#fffbe0'); this.flashT.board -= dt * 1.5; }
+    S.drawClock(ctx, M.CLOCK, date);
     // Kanban
     this.updateCards(dt);
     for (const [id, c] of this.cards) {
       if (this.flying.has(id)) continue;
       const sx = c.shake > 0 ? Math.round(Math.sin(c.shake * 60) * 1.5) : 0, g = c.pop > 0 ? 1 : 0;
+      S.R(ctx, Math.round(c.x + sx) - g + 1, Math.round(c.y) - g + 1, 5 + g * 2, 4 + g * 2, 'rgba(0,0,0,.25)');
       S.R(ctx, Math.round(c.x + sx) - g, Math.round(c.y) - g, 5 + g * 2, 4 + g * 2, PRI[c.pri] || PRI.low);
+      S.R(ctx, Math.round(c.x + sx) + 2, Math.round(c.y) - g, 1, 1, '#fff');
       if (this.hoverCard === id) { ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(c.x) - 0.5, Math.round(c.y) - 0.5, 6, 5); }
     }
-    // nhân vật (sắp theo y)
-    const list = G.Events.ALL.map(id => D.actors[id]).filter(a => !a.hidden).sort((p, q) => p.fy - q.fy);
-    for (const a of list) this.drawActor(ctx, a, t);
+    // nhân vật + lưng ghế (sắp theo y để che đúng chiều sâu)
+    const list = G.Events.ALL.map(id => D.actors[id]).filter(a => !a.hidden).map(a => ({ y: a.fy, a }));
+    for (const [cx, cy] of CHAIRS_UP) list.push({ y: cy + 0.6, chair: [cx, cy] });
+    list.sort((p, q) => p.y - q.y);
+    for (const it of list) { if (it.a) this.drawActor(ctx, it.a, t); else S.chairBack(ctx, it.chair[0] * TILE, it.chair[1] * TILE); }
     // hạt
     this.parts = this.parts.filter(p => {
       p.t += dt;
+      if (p.k === 'steam') { const k = p.t / p.d; ctx.fillStyle = 'rgba(255,255,255,' + (0.45 * (1 - k)) + ')'; ctx.fillRect(Math.round(p.x + Math.sin(p.t * 4) * 1.5), Math.round(p.y - p.t * 9), 2, 2); return p.t < p.d; }
       if (p.k === 'conf') {
         p.x += p.vx * dt; p.y += p.vy * dt; if (!p.nograv) p.vy += 160 * dt;
         S.R(ctx, Math.round(p.x), Math.round(p.y), 2, 2, p.c); return p.t < p.d;
@@ -1291,21 +1595,31 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       if (k >= 1) { p.done && p.done(); return false; }
       return true;
     });
-    // NEED_HUMAN: đèn trần vàng
+    // ánh sáng: tối theo giờ thật + giao diện, đèn trần, màn hình hắt sáng
+    const night = Math.round(sky.night * 20) / 20, key = night + '|' + this.theme;
+    if (this.lightKey !== key) { this.lightKey = key; this.lightCv = S.lighting(M, night, this.theme === 'dark'); }
+    ctx.drawImage(this.lightCv, 0, 0);
+    if (night > 0.2 || this.theme === 'dark') {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [gx, gy, r, c] of glows) S.glow(ctx, gx, gy, r, c || 'rgba(120,190,255,.22)');
+      ctx.globalCompositeOperation = 'source-over';
+    }
     const st = eng.fs.state;
     if (st && st.status === 'NEED_HUMAN') { ctx.fillStyle = 'rgba(255,200,0,' + (0.10 + 0.05 * Math.sin(t * 3)) + ')'; ctx.fillRect(0, 0, LW, LH); }
-    if (this.theme === 'dark') { ctx.fillStyle = 'rgba(10,10,40,.18)'; ctx.fillRect(0, 0, LW, LH); }
   };
+  const CHAIRS_UP = [];
+  for (const id in M.ROLES) { const R = M.ROLES[id]; if (R.face === 'up' && M.ROWS[R.seat[1]][R.seat[0]] === 'c') CHAIRS_UP.push(R.seat); }
   Renderer.prototype.drawActor = function (ctx, a, t) {
     let pose = a.pose, frame = a.frame;
     if (pose === 'walk') { /* frame từ step */ } else if (pose === 'type' || pose === 'clap') frame = a.frame % 2; else frame = 0;
     const seated = (pose === 'sit' || pose === 'type' || pose === 'sleep') && a.atHome();
     if (!seated && (pose === 'sit' || pose === 'type')) pose = 'stand';
-    const dy = seated ? (a.dir === 'up' ? -4 : 3) : 0;
-    const img = S.sprite(a.id, a.dir, frame, pose);
+    const dy = seated ? (a.dir === 'up' ? -1 : 3) : 0;
+    const blink = (a.dir === 'down' || a.dir === 'left' || a.dir === 'right') && pose !== 'sleep' && ((t + a.id.length * 0.7) % 4.2) < 0.13;
+    const img = S.sprite(a.id, a.dir, frame, pose, blink);
     const x = Math.round(a.fx * TILE), y = Math.round(a.fy * TILE - 8 + dy);
-    // bóng
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + 3, Math.round(a.fy * TILE) + 13, 10, 2);
+    // bóng đổ
+    if (!seated) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x + 4, Math.round(a.fy * TILE) + 14, 8, 2); ctx.fillRect(x + 3, Math.round(a.fy * TILE) + 14.5, 10, 1); }
     ctx.drawImage(img, x, y);
     a.screen = { x: x + 8, y };
     // đồ cầm tay
@@ -1377,8 +1691,8 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     for (let c = 0; c < 32768; c++) if (hist[c]) top.push(c);
     top.sort((a, b) => hist[b] - hist[a]);
     const pal = new Uint8Array(256 * 3); pal.set(PAL.subarray(0, 216 * 3));
-    top.slice(0, 40).forEach((c, k) => { const i = (216 + k) * 3; pal[i] = ((c >> 10) & 31) * 8 + 4; pal[i + 1] = ((c >> 5) & 31) * 8 + 4; pal[i + 2] = (c & 31) * 8 + 4; });
-    const n = 216 + Math.min(40, top.length), lut = new Uint8Array(32768);
+    top.slice(0, 39).forEach((c, k) => { const i = (216 + k) * 3; pal[i] = ((c >> 10) & 31) * 8 + 4; pal[i + 1] = ((c >> 5) & 31) * 8 + 4; pal[i + 2] = (c & 31) * 8 + 4; });
+    const n = 216 + Math.min(39, top.length), lut = new Uint8Array(32768);
     for (let c = 0; c < 32768; c++) {
       const r = ((c >> 10) & 31) * 8 + 4, g = ((c >> 5) & 31) * 8 + 4, b = (c & 31) * 8 + 4;
       let best = 0, bd = 1e9;
@@ -1416,6 +1730,8 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     out.push(0);
   }
   // frames: [{idx: Uint8Array(w*h), delay: centisecond}]
+  // Khung sau chỉ mã hoá hình chữ nhật bao vùng thay đổi; điểm không đổi = màu trong suốt 255 (disposal "giữ nguyên").
+  const TR = 255;
   function encode(w, h, frames, P) {
     const pal = P ? P.pal : PAL;
     const out = [];
@@ -1424,10 +1740,20 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     str('GIF89a'); u16(w); u16(h); out.push(0xf7, 0, 0);
     for (let i = 0; i < pal.length; i++) out.push(pal[i]);
     out.push(0x21, 0xff, 11); str('NETSCAPE2.0'); out.push(3, 1, 0, 0, 0);   // lặp vô hạn
+    let prev = null;
     for (const f of frames) {
-      out.push(0x21, 0xf9, 4, 0); u16(f.delay || 10); out.push(0, 0);
-      out.push(0x2c); u16(0); u16(0); u16(w); u16(h); out.push(0);
-      lzw(f.idx, out);
+      let x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1, px = f.idx;
+      if (prev) {
+        x0 = w; y0 = h; x1 = -1; y1 = -1;
+        for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) if (f.idx[o + x] !== prev[o + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+        if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1; px = new Uint8Array(cw * ch);
+        for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = (y + y0) * w + x + x0; px[y * cw + x] = f.idx[i] === prev[i] ? TR : f.idx[i]; }
+      }
+      out.push(0x21, 0xf9, 4, prev ? 0x05 : 0x04); u16(f.delay || 10); out.push(TR, 0);
+      out.push(0x2c); u16(x0); u16(y0); u16(x1 - x0 + 1); u16(y1 - y0 + 1); out.push(0);
+      lzw(px, out);
+      prev = f.idx;
     }
     out.push(0x3b);
     return new Uint8Array(out);
@@ -1512,7 +1838,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     $('#round').textContent = st.round || '0';
     $('#step').textContent = st.step || '–';
     $('#stepText').textContent = st.stepText || '';
-    let active = 0; for (const id of E.TEAM) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking')) active++; }
+    let active = 0; for (const id of E.TEAM) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
     $('#active').textContent = active;
     $('#clock').textContent = app.mode === 'replay' ? fmtT(eng.now) : new Date().toLocaleTimeString('vi-VN', { hour12: false });
     // whiteboard
@@ -1535,9 +1861,9 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const L = eng.log, sig = L.length + ':' + (L.length ? L[L.length - 1].ts : 0) + ':' + this.filter;
     if (sig !== this.logSig) {
       this.logSig = sig;
-      const rows = [];
-      for (let i = L.length - 1; i >= 0 && rows.length < 100; i--) {
-        const l = L[i]; if (this.filter && l.role !== this.filter) continue;
+      const rows = [], S = L.slice().sort((a, b) => a.ts - b.ts);   // sự kiện nạp bù có thể đến trễ → sắp theo thời gian
+      for (let i = S.length - 1; i >= 0 && rows.length < 100; i--) {
+        const l = S[i]; if (this.filter && l.role !== this.filter) continue;
         rows.push('<div class="lg' + (l.source === 'fs' ? ' fs' : '') + '"><span class="t">' + fmtT(l.ts) + '</span><b class="r-' + l.role + '">' + esc(ROLE_NAME(l.role)) + '</b> ' + l.icon + ' ' + esc(l.text) + (l.inferred ? ' <em>(suy đoán)</em>' : '') + '</div>');
       }
       $('#log').innerHTML = rows.join('') || '<div class="muted">chưa có sự kiện</div>';
@@ -1562,7 +1888,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const html = '<h3>' + esc(ROLE_NAME(id)) + ' <small>' + esc(STATE_VI[v.state] || v.state) + (v.blocked ? ' · ❗ kẹt ' + esc(r.blocked.join(', ')) : '') + (v.inferred ? ' · (suy đoán)' : '') + '</small></h3>' +
       (t ? '<div class="task"><b>' + esc(t.desc) + '</b>' + (t.prompt ? '<pre>' + esc(t.prompt.slice(0, 400)) + '</pre>' : '') + '<div>Bắt đầu: ' + (r.startTs ? fmtT(r.startTs) + ' (' + E.fmtDur(eng.now - r.startTs) + ' trước)' : '–') + '</div></div>' : '<div class="muted">Không có việc đang nhận</div>') +
       '<div>Tool hiện tại: <b>' + esc(r.currentTool ? E.toolIcon(r.currentTool) + ' ' + E.shortTool(r.currentTool) + ' — ' + r.currentSummary : '–') + '</b></div>' +
-      '<div>Số lượt trong phiên: <b>' + r.runs + '</b>' + (r.pending.length ? ' · chờ: ' + r.pending.length + ' phiếu' : '') + '</div>' + extra +
+      '<div>Số lượt trong phiên: <b>' + r.runs + '</b></div>' + (r.active.length > 1 ? '<div class="task"><b>Đang chạy song song ' + r.active.length + ' lượt:</b>' + r.active.map(x => '<div>• ' + esc(x.desc) + ' <i>(' + E.fmtDur(eng.now - x.ts) + ')</i></div>').join('') + '</div>' : '') + extra +
       (counts ? '<div class="muted">' + counts + '</div>' : '') +
       (r.report ? '<h4>Báo cáo gần nhất</h4><pre>' + esc(r.report) + '</pre>' : '') +
       '<h4>20 tool gần nhất</h4>' + (hist || '<div class="muted">chưa có</div>');
@@ -1772,7 +2098,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const cw = Math.floor(LW * s), ch = Math.floor(LH * s);
     for (const el of [$('#cv'), $('#overlay')]) { el.style.width = cw + 'px'; el.style.height = ch + 'px'; el.style.left = ((W - cw) / 2 | 0) + 'px'; el.style.top = ((H - ch) / 2 | 0) + 'px'; }
     app.scale = s; $('#overlay').style.setProperty('--s', s);
-    const wb = $('#wb'); wb.style.left = (12 * 16 * s) + 'px'; wb.style.top = (6 * 16 * s) + 'px'; wb.style.width = (96 * s) + 'px'; wb.style.height = (14 * s) + 'px'; wb.style.fontSize = Math.max(8, 5.2 * s) + 'px';
+    const wb = $('#wb'); wb.style.left = (12 * 16 * s) + 'px'; wb.style.top = ((6 * 16 - 2) * s) + 'px'; wb.style.width = (96 * s) + 'px'; wb.style.height = (13 * s) + 'px'; wb.style.fontSize = Math.max(8, 5.2 * s) + 'px';
   }
 
   // ---------- ảnh/GIF: khung = canvas phóng 2× + tên vai + bong bóng (chữ DOM không nằm trong canvas) ----------

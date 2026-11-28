@@ -9,7 +9,7 @@ import json, os, random
 
 random.seed(7)
 HERE = os.path.dirname(os.path.abspath(__file__))
-T0 = 1795800000.0
+T0 = 1795833600.0   # 10:00 sáng giờ VN (demo ban ngày)
 SID = "demo-session-0001"
 events = []
 

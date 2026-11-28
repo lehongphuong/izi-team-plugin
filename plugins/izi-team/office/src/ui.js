@@ -74,7 +74,7 @@
     $('#round').textContent = st.round || '0';
     $('#step').textContent = st.step || '–';
     $('#stepText').textContent = st.stepText || '';
-    let active = 0; for (const id of E.TEAM) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking')) active++; }
+    let active = 0; for (const id of E.TEAM) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
     $('#active').textContent = active;
     $('#clock').textContent = app.mode === 'replay' ? fmtT(eng.now) : new Date().toLocaleTimeString('vi-VN', { hour12: false });
     // whiteboard
@@ -97,9 +97,9 @@
     const L = eng.log, sig = L.length + ':' + (L.length ? L[L.length - 1].ts : 0) + ':' + this.filter;
     if (sig !== this.logSig) {
       this.logSig = sig;
-      const rows = [];
-      for (let i = L.length - 1; i >= 0 && rows.length < 100; i--) {
-        const l = L[i]; if (this.filter && l.role !== this.filter) continue;
+      const rows = [], S = L.slice().sort((a, b) => a.ts - b.ts);   // sự kiện nạp bù có thể đến trễ → sắp theo thời gian
+      for (let i = S.length - 1; i >= 0 && rows.length < 100; i--) {
+        const l = S[i]; if (this.filter && l.role !== this.filter) continue;
         rows.push('<div class="lg' + (l.source === 'fs' ? ' fs' : '') + '"><span class="t">' + fmtT(l.ts) + '</span><b class="r-' + l.role + '">' + esc(ROLE_NAME(l.role)) + '</b> ' + l.icon + ' ' + esc(l.text) + (l.inferred ? ' <em>(suy đoán)</em>' : '') + '</div>');
       }
       $('#log').innerHTML = rows.join('') || '<div class="muted">chưa có sự kiện</div>';
@@ -124,7 +124,7 @@
     const html = '<h3>' + esc(ROLE_NAME(id)) + ' <small>' + esc(STATE_VI[v.state] || v.state) + (v.blocked ? ' · ❗ kẹt ' + esc(r.blocked.join(', ')) : '') + (v.inferred ? ' · (suy đoán)' : '') + '</small></h3>' +
       (t ? '<div class="task"><b>' + esc(t.desc) + '</b>' + (t.prompt ? '<pre>' + esc(t.prompt.slice(0, 400)) + '</pre>' : '') + '<div>Bắt đầu: ' + (r.startTs ? fmtT(r.startTs) + ' (' + E.fmtDur(eng.now - r.startTs) + ' trước)' : '–') + '</div></div>' : '<div class="muted">Không có việc đang nhận</div>') +
       '<div>Tool hiện tại: <b>' + esc(r.currentTool ? E.toolIcon(r.currentTool) + ' ' + E.shortTool(r.currentTool) + ' — ' + r.currentSummary : '–') + '</b></div>' +
-      '<div>Số lượt trong phiên: <b>' + r.runs + '</b>' + (r.pending.length ? ' · chờ: ' + r.pending.length + ' phiếu' : '') + '</div>' + extra +
+      '<div>Số lượt trong phiên: <b>' + r.runs + '</b></div>' + (r.active.length > 1 ? '<div class="task"><b>Đang chạy song song ' + r.active.length + ' lượt:</b>' + r.active.map(x => '<div>• ' + esc(x.desc) + ' <i>(' + E.fmtDur(eng.now - x.ts) + ')</i></div>').join('') + '</div>' : '') + extra +
       (counts ? '<div class="muted">' + counts + '</div>' : '') +
       (r.report ? '<h4>Báo cáo gần nhất</h4><pre>' + esc(r.report) + '</pre>' : '') +
       '<h4>20 tool gần nhất</h4>' + (hist || '<div class="muted">chưa có</div>');

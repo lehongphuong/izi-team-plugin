@@ -11,7 +11,8 @@ PORT_FILE="qa/office/.port"
 
 port_busy(){ (lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1) || (command -v nc >/dev/null && nc -z 127.0.0.1 "$1" >/dev/null 2>&1); }
 pick_port(){ local p=${1:-7777}; while port_busy "$p"; do p=$((p+1)); done; echo "$p"; }
-is_v2(){ [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$1/office/api/events?off=0" 2>/dev/null)" = 200 ]; }
+SV=$(sed -n 's/^SERVER_VERSION = \([0-9]*\).*/\1/p' "$SERVER")
+is_v2(){ curl -s "http://127.0.0.1:$1/office/meta.json" 2>/dev/null | grep -q "\"sv\": $SV"; }   # server đang chạy đúng phiên bản hiện tại?
 clean_registry(){ # bỏ dòng có pid chết
   [ -f "$REG" ] || return 0
   local tmp="$REG.tmp" d p i n; : > "$tmp"
@@ -31,7 +32,7 @@ start_office(){
   if [ -f "$pf" ] && grep -qF "$dir"$'\t'"$(cat "$pf")"$'\t' "$REG" 2>/dev/null && is_v2 "$(cat "$pf")"; then
     port=$(cat "$pf")
   else
-    # server cũ (bản v1 http.server) hoặc chết → dừng & chạy lại
+    # server cũ (v1 http.server / phiên bản server trước) hoặc chết → dừng & chạy lại
     [ -f "$pidf" ] && kill "$(cat "$pidf")" 2>/dev/null
     unregister "$dir"
     port=$(pick_port "$base")

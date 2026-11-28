@@ -188,7 +188,7 @@
     const cw = Math.floor(LW * s), ch = Math.floor(LH * s);
     for (const el of [$('#cv'), $('#overlay')]) { el.style.width = cw + 'px'; el.style.height = ch + 'px'; el.style.left = ((W - cw) / 2 | 0) + 'px'; el.style.top = ((H - ch) / 2 | 0) + 'px'; }
     app.scale = s; $('#overlay').style.setProperty('--s', s);
-    const wb = $('#wb'); wb.style.left = (12 * 16 * s) + 'px'; wb.style.top = (6 * 16 * s) + 'px'; wb.style.width = (96 * s) + 'px'; wb.style.height = (14 * s) + 'px'; wb.style.fontSize = Math.max(8, 5.2 * s) + 'px';
+    const wb = $('#wb'); wb.style.left = (12 * 16 * s) + 'px'; wb.style.top = ((6 * 16 - 2) * s) + 'px'; wb.style.width = (96 * s) + 'px'; wb.style.height = (13 * s) + 'px'; wb.style.fontSize = Math.max(8, 5.2 * s) + 'px';
   }
 
   // ---------- ảnh/GIF: khung = canvas phóng 2× + tên vai + bong bóng (chữ DOM không nằm trong canvas) ----------

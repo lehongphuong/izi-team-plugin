@@ -99,18 +99,21 @@
   Engine.prototype.reset = function () {
     this.roles = {};
     for (const id of ALL) this.roles[id] = {
-      id, state: 'idle', idleSince: 0, task: null, pending: [], currentTool: '', currentSummary: '', toolTs: 0, lastToolTs: 0,
+      id, state: 'idle', idleSince: 0, task: null, active: [], currentTool: '', currentSummary: '', toolTs: 0, lastToolTs: 0,
       toolHistory: [], toolCounts: {}, runs: 0, lastError: 0, inferred: false, stopTs: 0, startTs: 0, bugsCreated: 0, bugsFixed: 0, blocked: [], report: '',
     };
     this.tickets = [];
-    this.aidRole = new Map(); this.tpRole = new Map(); this.sidRole = new Map();
-    this.mainSid = ''; this.now = 0; this.t0 = 0;
+    this.aidRole = new Map();          // agent_id → vai | IGNORE
+    this.sess = new Map();             // session_id → 'team' | 'other'
+    this.seen = new Map();             // khử trùng hook ↔ transcript theo tool_use_id
+    this.now = 0; this.t0 = 0;
     this.pm = { lastDispatch: 0, lastRead: 0, lastTool: 0 };
     this.fs = { state: null, bugs: new Map(), blockers: new Map(), bugmeta: {}, reviews: {}, released: false, haveState: false, haveBugs: false, haveBlk: false };
     this.stepTimes = {}; this.log = []; this.server = { deployTs: 0, failTs: 0 };
     this.lastEditor = { role: null, ts: 0 }; this.editors = {};
-    this.count = 0; this.unknownCount = 0;
+    this.count = 0; this.unknownCount = 0; this.ignored = 0; this.otherSessions = new Set();
   };
+  const IGNORE = '#ignore';
   Engine.prototype.addLog = function (ts, role, icon, text, extra) {
     this.log.push(Object.assign({ ts, role, icon, text }, extra || {}));
     if (this.log.length > 300) this.log.splice(0, this.log.length - 300);
@@ -119,10 +122,15 @@
 
   // chuẩn hóa sự kiện v1 (bản cũ) → v2
   function upgrade(e) {
-    if (e.v === 2) return e;
+    if (e.v === 2 || !e.event) return e;
     return { v: 1, ts: e.ts, ev: e.event, tool: e.tool, sub: e.agent, atype: e.event && e.event.indexOf('Subagent') === 0 ? e.agent : '', desc: e.desc, prompt: e.prompt,
       aid: e.event && e.event.indexOf('Subagent') === 0 ? e.agent_id : '', r_agentId: e.event === 'PostToolUse' ? e.agent_id : '', sid: '', tp: '' };
   }
+  // phiên: '' (log v1, chỉ ghi việc của team) coi là team; phiên đã giao việc cho izi-team:* là team;
+  // phiên chỉ giao việc cho agent ngoài team (vd. general-purpose ở một tab Claude khác) là 'other' → bỏ qua.
+  Engine.prototype.kind = function (sid) { return !sid ? 'team' : (this.sess.get(sid) || ''); };
+  Engine.prototype.markTeam = function (sid) { if (sid && this.sess.get(sid) !== 'team') { this.sess.set(sid, 'team'); this.otherSessions.delete(sid); } };
+  Engine.prototype.markOther = function (sid) { if (sid && !this.sess.get(sid)) { this.sess.set(sid, 'other'); this.otherSessions.add(sid); } };
 
   Engine.prototype.ingest = function (e) {
     if (!e || typeof e.ts !== 'number') return;
@@ -132,36 +140,39 @@
     this.count++;
     const ev = e.ev || '';
     if (ev.indexOf('fs:') === 0) return this.ingestFs(e);
-    if (ev === 'SessionStart' || ev === 'UserPromptSubmit') { if (e.sid && !e.aid) this.mainSid = e.sid; if (ev === 'UserPromptSubmit') this.addLog(e.ts, 'pm', '💬', 'Người dùng gửi yêu cầu'); return; }
-    if (ev === 'Stop') { if (!e.aid) this.addLog(e.ts, 'pm', '⏸', 'Phiên chính dừng lượt'); return; }
+    if (ev === 'tx:agent') return this.onTxAgent(e);
+    if (ev === 'SessionStart' || ev === 'UserPromptSubmit') { if (ev === 'UserPromptSubmit' && this.kind(e.sid) === 'team') this.addLog(e.ts, 'pm', '💬', 'Người dùng gửi yêu cầu'); return; }
+    if (ev === 'Stop') return;
     if (ev === 'SubagentStart') return this.onSubStart(e);
     if (ev === 'SubagentStop') return this.onSubStop(e);
     if (ev === 'PreToolUse' || ev === 'PostToolUse' || ev === 'PostToolUseFailure') {
+      // cùng một lời gọi tool có thể đến từ hook và từ transcript → chỉ xử lý một lần
+      if (e.tuid) { const k = (ev === 'PreToolUse' ? 'P' : 'R') + e.tuid; if (this.seen.has(k)) return; this.seen.set(k, e.ts); if (this.seen.size > 6000) { let n = 0; for (const key of this.seen.keys()) { this.seen.delete(key); if (++n > 2000) break; } } }
       const isAgent = e.tool === 'Agent' || e.tool === 'Task';
+      if (isAgent && !e.aid) return ev === 'PreToolUse' ? this.onDispatch(e) : this.onAgentPost(e);
       const owner = this.ownerOf(e);
-      if (isAgent && owner === 'pm') return ev === 'PreToolUse' ? this.onDispatch(e) : this.onAgentPost(e);
+      if (!owner) { this.ignored++; return; }
       return this.onTool(owner, e);
     }
   };
 
-  // Ai sở hữu một sự kiện tool? aid → tp → sid khác phiên chính → (không aid, cùng phiên chính) PM → không rõ: guest
+  // Ai sở hữu một sự kiện tool? aid → vai (đã ghép) / agent_type; không aid → PM nếu là phiên team; còn lại null (bỏ qua)
   Engine.prototype.ownerOf = function (e) {
     if (e.aid) {
-      if (this.aidRole.has(e.aid)) return this.aidRole.get(e.aid);
+      if (this.aidRole.has(e.aid)) { const r = this.aidRole.get(e.aid); return r === IGNORE ? null : r; }
       const r = normRole(e.atype);
-      const role = r || 'guest';
-      this.aidRole.set(e.aid, role);
-      if (r) this.matchTicket(e.aid, r, e.ts);
-      return role;
+      if (r) { this.markTeam(e.sid); this.aidRole.set(e.aid, r); this.matchTicket(e.aid, r, e.ts); return r; }
+      if (this.kind(e.sid) === 'team') { this.aidRole.set(e.aid, 'guest'); return 'guest'; }
+      this.unknownCount++;
+      return null;
     }
-    if (e.tp && this.tpRole.has(e.tp)) return this.tpRole.get(e.tp);
-    if (e.sid && this.sidRole.has(e.sid)) return this.sidRole.get(e.sid);
-    if (!e.sid || !this.mainSid || e.sid === this.mainSid) { if (e.sid && !this.mainSid) this.mainSid = e.sid; return 'pm'; }
-    this.unknownCount++;
-    return 'guest';
+    const k = this.kind(e.sid);
+    if (k === 'team') return 'pm';
+    // phiên chưa phân loại: chạm file điều phối của /team → là phiên team
+    if (!k && /qa\/(STATE|BUGS|BLOCKERS)\.md|izi-team:team/.test((e.summary || '') + ' ' + (e.touch || []).join(' '))) { this.markTeam(e.sid); return 'pm'; }
+    return null;
   };
   Engine.prototype.matchTicket = function (aid, role, ts) {
-    // phiếu gần nhất chưa ghép cùng vai; không có vai → phiếu gần nhất chưa ghép trong 5 s
     let best = null;
     for (const t of this.tickets) {
       if (t.aid || t.status === 'closed') continue;
@@ -171,86 +182,135 @@
     return best;
   };
   Engine.prototype.onDispatch = function (e) {
-    const role = normRole(e.sub) || 'guest';
+    let role = normRole(e.sub);
+    if (role) this.markTeam(e.sid);
+    else if (this.kind(e.sid) === 'team') role = 'guest';
+    else { this.markOther(e.sid); this.ignored++; return; }
+    if (e.tuid && this.ticketBy(e.tuid)) return;
     const t = { tuid: e.tuid || ('t' + this.count), role, sub: e.sub || '', desc: e.desc || e.summary || '', prompt: e.prompt || '', ts: e.ts, bg: !!e.bg, status: 'open', aid: '' };
-    this.tickets.push(t); if (this.tickets.length > 200) this.tickets.splice(0, this.tickets.length - 200);
+    this.addTicket(t);
     this.pm.lastDispatch = e.ts;
     const r = this.roles[role];
-    const busy = r.state === 'working' || r.state === 'assigned';
-    if (busy) r.pending.push(t); else this.assign(r, t, e.ts);
+    const busy = r.active.length > 0;
+    this.assign(r, t, e.ts);
     this.addLog(e.ts, 'pm', '📋', 'Giao việc → ' + (role === 'guest' ? (e.sub || 'agent khác') : role) + ': ' + t.desc + (t.bg ? ' (nền)' : ''));
     this.act('dispatch', { role, ticket: t, busy });
   };
+  Engine.prototype.addTicket = function (t) { this.tickets.push(t); if (this.tickets.length > 300) this.tickets.splice(0, this.tickets.length - 300); };
+  // một vai có thể chạy nhiều lượt song song (vd. 2 reviewer) → r.active
   Engine.prototype.assign = function (r, t, ts) {
-    r.task = t; r.state = 'assigned'; r.startTs = ts; r.runs++; r.inferred = false; r.report = '';
-    r.currentTool = ''; r.currentSummary = ''; r.toolTs = 0;
+    if (r.active.indexOf(t) >= 0) return;
+    const fresh = r.active.length === 0;
+    r.active.push(t); r.task = t; r.runs++;
+    if (fresh || r.state === 'reporting' || r.state === 'idle' || r.state === 'sleeping') {
+      r.state = 'assigned'; r.startTs = t.ts || ts; r.inferred = false; r.report = '';
+      r.currentTool = ''; r.currentSummary = ''; r.toolTs = 0;
+    }
   };
   Engine.prototype.ticketBy = function (tuid) { for (let i = this.tickets.length - 1; i >= 0; i--) if (this.tickets[i].tuid === tuid) return this.tickets[i]; return null; };
   Engine.prototype.onAgentPost = function (e) {
     let t = (e.tuid && this.ticketBy(e.tuid)) || null;
-    if (!t) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (x.role === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
-    const role = (t && t.role) || normRole(e.sub) || 'guest';
+    if (!t && !e.sid) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (x.role === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
+    if (!t) { if (e.r_agentId && this.kind(e.sid) !== 'team') this.aidRole.set(e.r_agentId, IGNORE); return; }
     const aid = e.r_agentId || '';
-    if (aid && !this.aidRole.has(aid)) this.aidRole.set(aid, role);
-    if (t && aid && !t.aid) t.aid = aid;
-    const fast = t ? (e.ts - t.ts) < T.BG_FAST : false;
-    const bg = /async|launch|queued|background|running/i.test((e.r_status || '') + ' ' + (e.r_text || '')) || (t && t.bg) || (fast && aid && !(e.r_status === 'completed'));
-    if (bg) { if (t && t.status !== 'closed') t.status = 'running'; this.addLog(e.ts, role, '🚀', 'chạy nền'); return; }
-    // chạy đồng bộ: Post đến khi agent đã xong → kết thúc như SubagentStop (nếu Stop chưa đến)
-    const r = this.roles[role];
-    if (t && t.status === 'closed') return;
-    if (t) t.status = 'closed';
-    if (r.task && (!t || r.task === t) && r.state !== 'reporting') this.finish(r, e.ts, false, '');
+    if (aid) { this.aidRole.set(aid, t.role); if (!t.aid) t.aid = aid; }
+    const fast = (e.ts - t.ts) < T.BG_FAST;
+    const bg = /async|launch|queued|background|running/i.test((e.r_status || '') + ' ' + (e.r_text || '')) || t.bg || (fast && aid && e.r_status !== 'completed');
+    if (bg) { if (t.status !== 'closed') t.status = 'running'; return; }
+    // chạy đồng bộ: Post đến khi agent đã xong → kết thúc (SubagentStop đến sau bị bỏ qua)
+    if (t.status !== 'closed') this.finish(this.roles[t.role], t, e.ts, false, '');
   };
   Engine.prototype.onSubStart = function (e) {
-    let role = normRole(e.atype);
-    let t = null;
-    if (e.aid && this.aidRole.has(e.aid)) { role = this.aidRole.get(e.aid); t = this.tickets.find(x => x.aid === e.aid) || null; }
-    if (!t) t = this.matchTicket(e.aid, role, e.ts);
-    if (!role) role = t ? t.role : 'guest';
+    let role = e.aid && this.aidRole.get(e.aid);
+    if (role === IGNORE) return;
+    if (!role) {
+      role = normRole(e.atype);
+      if (role) this.markTeam(e.sid);
+      else if (this.kind(e.sid) === 'team') role = 'guest';
+      else { if (e.aid) this.aidRole.set(e.aid, IGNORE); this.ignored++; return; }
+    }
+    let t = this.tickets.find(x => x.aid === e.aid) || this.matchTicket(e.aid, role, e.ts);
     if (e.aid) this.aidRole.set(e.aid, role);
-    if (e.tp && e.sid !== this.mainSid && e.tp.indexOf('agent-') >= 0) this.tpRole.set(e.tp, role);
     const r = this.roles[role];
-    if (t && r.task !== t && r.state !== 'working') this.assign(r, t, t.ts);
-    else if (!r.task) { this.assign(r, { tuid: '', role, desc: '(không có phiếu giao việc)', prompt: '', ts: e.ts, status: 'matched', aid: e.aid }, e.ts); r.inferred = !t; }
-    this.addLog(e.ts, role, '▶', 'bắt đầu' + (t ? ': ' + t.desc : ''), { inferred: !t && !normRole(e.atype) });
+    if (!t) { t = { tuid: '', role, desc: e.desc || '(phiếu giao việc chưa ghi nhận)', prompt: '', ts: e.ts, status: 'running', aid: e.aid }; this.addTicket(t); }
+    // SubagentStop rồi SubagentStart lại cùng agent_id (agent dừng một lượt rồi chạy tiếp) → mở lại lượt đó
+    const resumed = t.status === 'closed';
+    if (resumed) { t.status = 'running'; t.end = 0; }
+    this.assign(r, t, e.ts);
+    if (resumed) r.state = 'working';
+    this.addLog(e.ts, role, '▶', (resumed ? 'chạy tiếp: ' : 'bắt đầu: ') + t.desc);
   };
   Engine.prototype.onSubStop = function (e) {
     let role = e.aid && this.aidRole.get(e.aid);
+    if (role === IGNORE) return;
     let inferred = false;
     if (!role) role = normRole(e.atype);
     if (!role) {
-      // không biết aid: vai đang working lâu nhất có phiếu còn mở
+      // có transcript thì mọi agent của team đều đã biết aid → aid lạ là của phiên/agent khác
+      if (this.kind(e.sid) !== 'team' || this.txSeen) { this.ignored++; return; }
+      // phiên team, không biết aid: vai có lượt mở lâu nhất
       let best = null;
-      for (const id of TEAM) { const r = this.roles[id]; if (id !== 'pm' && (r.state === 'working' || r.state === 'assigned') && r.task && r.task.status !== 'closed') if (!best || r.startTs < best.startTs) best = r; }
-      if (!best) { this.addLog(e.ts, 'guest', '⏹', 'SubagentStop không xác định được vai', { inferred: true }); return; }
+      for (const id of TEAM) { const r = this.roles[id]; if (id !== 'pm' && r.active.length) if (!best || r.active[0].ts < best.active[0].ts) best = r; }
+      if (!best) return;
       role = best.id; inferred = true;
     }
     const r = this.roles[role];
-    const t = (e.aid && this.tickets.find(x => x.aid === e.aid)) || r.task;
-    if (t && t.status === 'closed' && r.state !== 'working' && r.state !== 'assigned') return;   // đã kết thúc bởi PostToolUse đồng bộ
-    if (t) t.status = 'closed';
-    this.finish(r, e.ts, inferred, e.msg || '');
+    const t = (e.aid && this.tickets.find(x => x.aid === e.aid)) || (inferred ? r.active[0] : null);
+    if (t && t.status === 'closed') return;
+    this.finish(r, t, e.ts, inferred, e.msg || '');
   };
-  Engine.prototype.finish = function (r, ts, inferred, msg) {
-    r.state = 'reporting'; r.stopTs = ts; r.inferred = inferred; r.report = msg || '';
+  // sự kiện từ transcript sub agent (server đọc ~/.claude/projects/…/subagents/agent-*.meta.json): nguồn chắc chắn nhất
+  Engine.prototype.onTxAgent = function (e) {
+    let role = normRole(e.atype);
+    if (role) this.markTeam(e.sid);
+    else if (this.kind(e.sid) === 'team') role = 'guest';
+    else { this.aidRole.set(e.aid, IGNORE); return; }
+    this.aidRole.set(e.aid, role);
+    let t = this.tickets.find(x => x.aid === e.aid) || (e.tuid && this.ticketBy(e.tuid)) || null;
+    // phiếu chưa có aid (log v1 / hook thiếu tool_use_id): cùng vai + cùng mô tả, hoặc giao trong vòng 10 s
+    if (!t) for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (!x.aid && x.status !== 'closed' && x.role === role && ((e.desc && x.desc === e.desc) || Math.abs(x.ts - e.ts) < 10)) { t = x; t.aid = e.aid; break; } }
+    this.txSeen = true;
+    if (!e.finished) {
+      if (!t) { t = { tuid: e.tuid || '', role, sub: e.atype, desc: e.desc || '', prompt: '', ts: e.ts, bg: true, status: 'running', aid: e.aid }; this.addTicket(t); this.addLog(e.ts, role, '▶', 'bắt đầu: ' + t.desc); }
+      t.aid = e.aid; if (!t.desc && e.desc) t.desc = e.desc;
+      if (t.status === 'closed' && !t.end) t.status = 'running';
+      if (t.status !== 'closed') { if (t.status === 'open') t.status = 'running'; this.assign(this.roles[role], t, e.ts); }
+    } else {
+      if (!t) return;                               // lượt cũ đã xong từ trước khi theo dõi: không phát lại báo cáo
+      t.txFinished = true;
+      if (t.status === 'closed') return;
+      this.finish(this.roles[role], t, e.ts, false, e.msg || '');
+    }
+  };
+  Engine.prototype.finish = function (r, t, ts, inferred, msg) {
+    if (t) { t.status = 'closed'; t.end = ts; }
+    const i = t ? r.active.indexOf(t) : 0;
+    if (i >= 0 && r.active.length) r.active.splice(i, 1);
+    r.stopTs = ts; r.report = msg || r.report;
     this.pm.lastRead = ts;
-    const dur = r.startTs ? ts - r.startTs : 0;
-    const st = (msg.match(/STATUS:\s*(\w+)/) || [])[1] || '';
-    this.addLog(ts, r.id, '📝', 'nộp báo cáo' + (st ? ' (' + st + ')' : '') + ' sau ' + fmtDur(dur), { inferred });
+    const dur = t && t.ts ? ts - t.ts : (r.startTs ? ts - r.startTs : 0);
+    const st = ((msg || '').match(/STATUS:\s*(\w+)/) || [])[1] || '';
+    if (r.active.length) { r.task = r.active[r.active.length - 1]; }       // còn lượt khác đang chạy → vẫn làm việc
+    else { r.state = 'reporting'; r.inferred = inferred; }
+    this.addLog(ts, r.id, '📝', 'nộp báo cáo' + (t && t.desc ? ' «' + t.desc + '»' : '') + (st ? ' (' + st + ')' : '') + ' sau ' + fmtDur(dur), { inferred });
     this.act('report', { role: r.id, inferred, status: st });
   };
   Engine.prototype.onTool = function (role, e) {
     const r = this.roles[role];
     const pre = e.ev === 'PreToolUse';
     if (role === 'pm') this.pm.lastTool = e.ts;
-    if (role !== 'pm') {
-      const was = r.state;
-      if (was === 'idle' || was === 'sleeping' || was === 'reporting') {
-        if (was === 'reporting') return this.trackTool(r, e, pre);   // sự kiện trễ sau Stop: chỉ ghi lại
-        if (!r.task) { r.task = { desc: '(không thấy phiếu giao việc)', prompt: '', ts: e.ts }; r.startTs = e.ts; r.inferred = true; }
+    else {
+      // SubagentStop của hook không phải lúc nào cũng là kết thúc (agent nền dừng lượt rồi chạy tiếp):
+      // còn tool mới của chính agent đó → mở lại lượt; chỉ transcript (meta finished) mới đóng hẳn
+      const own = e.aid ? this.tickets.find(x => x.aid === e.aid) : null;
+      if (own && own.status === 'closed' && !own.txFinished && e.ts > (own.end || 0)) { own.status = 'running'; own.end = 0; this.assign(r, own, e.ts); }
+      else if (own && own.status === 'closed') return this.trackTool(r, e, pre);   // sự kiện trễ của lượt đã xong hẳn
+      if (r.state === 'reporting' && !r.active.length) return this.trackTool(r, e, pre);
+      if (!r.active.length) {
+        const t = { tuid: '', role, desc: '(phiếu giao việc chưa ghi nhận)', prompt: '', ts: e.ts, status: 'running', aid: e.aid || '' };
+        this.addTicket(t); this.assign(r, t, e.ts); r.inferred = true;
       }
-      if (was !== 'working') { r.state = 'working'; this.act('firstTool', { role }); }
+      if (r.state !== 'working') { r.state = 'working'; this.act('firstTool', { role }); }
     }
     this.trackTool(r, e, pre);
     if (role === 'devops' && pre && /deploy|build|docker|pm2|ssh|rsync|scp|systemctl|nginx/i.test(e.summary || '')) { this.server.deployTs = e.ts; this.act('deploy', { role }); }
@@ -261,10 +321,12 @@
       r.toolCounts[e.tool] = (r.toolCounts[e.tool] || 0) + 1;
       r.toolHistory.push({ ts: e.ts, tool: e.tool, summary: e.summary || '', ok: null, tuid: e.tuid });
       if (r.toolHistory.length > 50) r.toolHistory.shift();
-      if (/^(Write|Edit|MultiEdit)$/.test(e.tool) && /BUGS\.md|BUG-\d+/.test(e.summary || '')) {
+      // ai vừa sửa BUGS.md / file bug (kể cả qua Bash sed): dùng để biết ai đổi trạng thái bug
+      const touched = (e.touch || []).join(' ') + ' ' + (/^(Write|Edit|MultiEdit|Bash)$/.test(e.tool) ? (e.summary || '') : '');
+      if (/BUGS\.md|BUG-\d+/.test(touched) && (!/^(Read|Grep|Glob)$/.test(e.tool))) {
         this.lastEditor = { role: r.id, ts: e.ts };
         const ed = this.editors[r.id] || (this.editors[r.id] = { ts: 0, bugs: {} });
-        ed.ts = e.ts; const m = (e.summary || '').match(/BUG-\d+/); if (m) ed.bugs[m[0]] = e.ts;
+        ed.ts = e.ts; const ids = touched.match(/BUG-\d+/g) || []; for (const id of ids) ed.bugs[id] = e.ts;
       }
     } else {
       for (let i = r.toolHistory.length - 1; i >= 0; i--) { const h = r.toolHistory[i]; if (h.ok === null && (!e.tuid || h.tuid === e.tuid)) { h.ok = e.ok !== false; h.end = e.ts; break; } }
@@ -274,7 +336,7 @@
         if (r.id === 'devops' && e.ts - this.server.deployTs < 120) { this.server.failTs = e.ts; this.act('deployFail', { role: 'devops' }); }
       }
     }
-    r.lastToolTs = e.ts;
+    r.lastToolTs = Math.max(r.lastToolTs, e.ts);
   };
 
   // ---------- sự kiện suy diễn từ file (ev "fs:*", source fs) ----------
@@ -368,13 +430,15 @@
     for (const id of ALL) {
       if (id === 'pm') continue;
       const r = this.roles[id];
-      if (r.state === 'reporting' && now - r.stopTs >= T.REPORT) {
+      if (r.state === 'reporting' && now - r.stopTs >= T.REPORT && !r.active.length) {
         r.state = 'idle'; r.idleSince = now; r.task = null; r.currentTool = ''; r.currentSummary = '';
-        const nx = r.pending.shift(); if (nx && nx.status !== 'closed') this.assign(r, nx, now);
       }
       if (r.state === 'idle' && r.idleSince && now - r.idleSince > T.SLEEP) r.state = 'sleeping';
       if (r.state === 'idle' && !r.idleSince) r.idleSince = now;
-      if (r.state === 'working' || r.state === 'assigned') anyBusy = true;
+      if (this.txSeen && r.active.length) {
+        for (const x of r.active.slice()) if (!x.aid && now - x.ts > 180) { x.status = 'closed'; x.end = now; r.active.splice(r.active.indexOf(x), 1); if (!r.active.length) { r.state = 'idle'; r.idleSince = now; r.task = null; } else r.task = r.active[r.active.length - 1]; }
+      }
+      if (r.active.length) anyBusy = true;
     }
     const pm = this.roles.pm, st = this.fs.state;
     let s = 'idle';
@@ -391,6 +455,7 @@
     const r = this.roles[id], now = this.now;
     let s = r.state;
     if (s === 'working' && now - r.lastToolTs > T.THINK) s = 'thinking';
+    if (s === 'reporting' && r.active.length) s = 'working';
     return { state: s, blocked: r.blocked.length > 0, error: now - r.lastError < T.ERR, inferred: r.inferred };
   };
   Engine.prototype.serverLight = function () {
