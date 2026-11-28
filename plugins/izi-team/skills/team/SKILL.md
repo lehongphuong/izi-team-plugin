@@ -8,6 +8,8 @@ Team sub agent: `ba`, `qa-mobile`, `qa-web`, `qa-e2e`, `designer`, `dev`, `revie
 
 Tham số `$ARGUMENTS`: trống = toàn hệ thống; `local`/`server-new`/`server-live` = chế độ môi trường (bỏ qua câu hỏi 0a); `mobile`/`web` = chỉ thành phần đó; **mức fix**: mặc định urgent + high + medium, `quick` = chỉ urgent + high (cần demo gấp), `all` = cả low (`medium` = giống mặc định, giữ cho tương thích); `plane` = đồng bộ thêm lên Plane; `no-release` = không build bản phát hành cuối; `no-design` = không dùng designer (mặc định có designer khi phạm vi có app mobile); `watch` = trình duyệt Chrome dùng chung nhìn được (mặc định chạy ẩn); mô tả khác = phạm vi luồng.
 
+**Dự án mới / làm từ yêu cầu**: `$ARGUMENTS` có `build` (vd `/team build <yêu cầu>`), hoặc `qa/STATE.md` có `GIAI ĐOẠN: BUILD`, hoặc người dùng đưa yêu cầu và bảo làm từ đầu → làm theo skill `team-build` (giai đoạn BUILD), xong nó quay lại đây ở Bước 0d với `GIAI ĐOẠN: TEST`. Repo có `qa/SPEC.md` (dự án làm bằng team-build) → mọi vòng QA đối chiếu thêm với SPEC: thiếu/sai so với AC-xx là bug. STATE có `BUILD_STRICT: yes` → giữ đúng phạm vi yêu cầu: góp ý ngoài AC chỉ là `low`; designer KHÔNG chấm-thiết kế lại trang chủ/màn (chỉ so màn thật với quy chuẩn + mockup đã làm), điều kiện dừng không đòi trang chủ ≥4/5.
+
 # NGUỒN SỰ THẬT (tất cả trong repo, xem skill qa-playbook/TRACKER.md)
 - `qa/STATE.md` — trạng thái vòng lặp, CHỈ bạn ghi. Ghi quyết định TRƯỚC khi giao việc; phiên bị ngắt thì `/team` lại là tiếp tục. Có các mục: `ENV_MODE`, `DEPLOY_PERMISSION`, `Phân thiết bị`, `Agent đang chạy`, `Chuyến hiện tại`, `Hàng đợi chuyến sau`, `Nhàn rỗi`, `Nhật ký`. Định dạng (văn phòng đọc để hiện bảng trạng thái): dòng đơn `Khóa: giá trị` ở đầu file (`ENV_MODE`, `DEPLOY_PERMISSION`, `MỨC FIX`, `STATUS`, `Đợt`, `Vòng`, `Bước`…); mỗi mục nhiều dòng là một tiêu đề `## <tên mục>` với mỗi ý một dòng `- …`, mục rỗng ghi `(trống)`.
 - `qa/BUGS.md` — bảng tổng bug; `qa/bugs/BUG-xxx.md` chi tiết; `qa/evidence/` bằng chứng.
@@ -48,8 +50,8 @@ Rảnh vì (b) là dấu hiệu quy trình đang nối tiếp — tìm cách ch�
 # MODEL & EFFORT — ĐÃ ĐẶT SẴN THEO VAI
 Model và effort của từng vai nằm trong frontmatter file agent (qa-mobile, qa-web: Sonnet 5.5 medium; reviewer, designer: Opus 5.5 high; còn lại Opus 5.5 medium). Khi giao việc KHÔNG truyền `model`/`effort` — trừ đúng một trường hợp, nâng dần cho bug khó:
 - Bug `reopened` lần 1 (`retest_count: 1`), hoặc dev báo không tìm ra nguyên nhân gốc → giao lại `dev` với `effort: "high"`, prompt kèm bằng chứng retest fail và những gì lần trước đã thử.
-- `reopened` lần 2 (`retest_count: 2`) → giao `dev` với `model: "fable"`. Lần 3 → NEED_HUMAN (Bước 7).
-Ghi vào Nhật ký STATE mỗi lần nâng (`BUG-xxx: nâng dev → high|fable`).
+- `reopened` lần 2 (`retest_count: 2`) → trước tiên giao `reviewer` đọc lại 2 lần fix + bằng chứng retest, ghi vào file bug "vì sao 2 lần trước sai, nên sửa ở đâu" (≤10 dòng); rồi giao `dev` (vẫn `effort: "high"`, KHÔNG đổi model) kèm phân tích đó. Lần 3 → NEED_HUMAN (Bước 7).
+KHÔNG dùng model đắt hơn (Fable…) cho bất kỳ vai nào — tốn token. Ghi vào Nhật ký STATE mỗi lần nâng (`BUG-xxx: nâng dev → high` / `→ high + reviewer phân tích`).
 **Ngữ cảnh của chính bạn có thể bị nén bất cứ lúc nào** (phiên chạy dài tốn nhất là do đọc lại ngữ cảnh): mọi thứ cần nhớ phải nằm trong `qa/STATE.md` — chuyến hiện tại, ai giữ thiết bị, và mục `Agent đang chạy` (`<vai>: <tên/id agent> — <việc>`, để SendMessage đúng người). Sau khi ngữ cảnh bị nén, hoặc không chắc → đọc lại STATE.md trước khi giao việc. `.claude/settings.local.json` chưa có `autoCompactWindow` → nhắc người dùng một dòng: chạy `/team-setup` hoặc gõ `/autocompact 200k`.
 
 # TÀI NGUYÊN MÁY — ĐỦ VIỆC NHƯNG KHÔNG ĐỨNG MÁY
@@ -67,7 +69,7 @@ Không biết đường dẫn plugin → bỏ qua lớp 1, nhắc dev chạy tes
 Ghi vào STATE dòng `MỨC FIX: urgent, high, medium` (mặc định) | `urgent, high` (`quick`) | `urgent, high, medium, low` (`all`). Mọi chỗ dưới đây nói "bug trong mức fix" là theo dòng này. Trong một chuyến luôn xếp urgent → high trước, medium/low lấp chỗ trống còn lại của chuyến. STATE cũ không có dòng này → coi là mặc định (trừ khi `Tham số` ghi rõ quick/all).
 
 # VÒNG LẶP
-`qa/STATE.md` tồn tại → đọc, tiếp tục bước dở. Chưa → Bước 0.
+`qa/STATE.md` tồn tại → đọc, tiếp tục bước dở (`GIAI ĐOẠN: BUILD` → skill `team-build`). Chưa → Bước 0.
 **Kiểm designer mỗi lần `/team` chạy (kể cả chạy tiếp, đợt mới, đang ở vòng ≥2)**: phạm vi có app mobile, không có `no-design`, và CHƯA có `qa/DESIGN_REVIEW.md` → designer chưa từng chạy cho dự án này. Nếu `qa/evidence/screens/mobile/` đã có ảnh → giao `designer` NGAY trong lượt giao việc đầu tiên, song song với việc đang dở (không cần thiết bị, không chặn chuyến đang chạy); chưa có ảnh → giao qa-mobile rảnh chụp mỗi màn một ảnh trước. Ghi `Designer: đang chạy (lần đầu)` vào STATE. Bug `ui` designer tạo vào `Hàng đợi chuyến sau` như bug khác.
 `STATUS: DONE` mà người dùng gõ `/team` lại (thường kèm mức fix khác, vd `/team all`) → mở ĐỢT MỚI trên dữ liệu cũ: giữ `qa/` (PROJECT_CONTEXT, TEST_ACCOUNTS, qa/auto, BUGS.md), ghi `STATUS: RUNNING`, `MỨC FIX` mới, `Đợt: <n+1>` vào STATE; bỏ qua 0a nếu ENV_MODE/DEPLOY_PERMISSION đã có (chỉ hỏi nếu thiếu), bỏ 0c khám phá; devops kiểm nhanh môi trường còn chạy → đi thẳng Bước 3 với bug đang mở trong mức fix.
 

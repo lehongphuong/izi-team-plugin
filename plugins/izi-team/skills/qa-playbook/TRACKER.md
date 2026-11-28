@@ -27,6 +27,13 @@ qa/
   DESIGN_SYSTEM.md         # designer: quy chuẩn màu/chữ/khoảng cách/thành phần + file theme gốc
   DESIGN_REVIEW.md         # designer: điểm từng màn trước → sau
   design/    home.md  home.html  <man>.md  <man>.html   # spec + mockup HTML 390×844 màn thiết kế lại
+  # chỉ khi làm dự án mới (/team-build):
+  REQUIREMENTS.md          # yêu cầu gốc của người dùng, nguyên văn
+  SPEC.md                  # BA: vai, user story, AC-xx, thực thể, API, màn, E2E, giả định
+  BASE_CONTEXT.md          # stack + quy ước + file mẫu của base (dev mọi FEAT làm theo)
+  FEATURES.md              # BẢNG TỔNG tính năng — 1 dòng / FEAT
+  features/  FEAT-000-nen-mong.md  FEAT-001-dang-nhap.md ...
+  reviews/   FEAT-001.md
 ```
 
 ## Cấp ID
@@ -106,6 +113,48 @@ Ai đổi `status` trong file bug thì PHẢI cập nhật dòng tương ứng �
 - **Priority**: crash / mất-sai dữ liệu / lỗ hổng phân quyền / luồng chéo đứt → urgent; luồng chính không hoàn thành / vỡ layout che nội dung → high; sai nhưng có cách khác / lệch design / không nhất quán → medium; cosmetic, chính tả, tinh chỉnh thẩm mỹ → low.
 - **Vòng đời**: open → (dev nhận) in_progress → (devops deploy cả chuyến) in_review → (QA retest pass) done | (fail) reopened (+1 retest_count, vào chuyến sau). Bug thuần API devops retest bằng curl PASS ngay sau deploy → done luôn. Dev không tái hiện được → cannot_reproduce + ghi rõ đã thử gì → điều phối giao BA/QA xác minh lại. BA quyết không sửa → wontfix + lý do.
 - Mỗi bước đổi trạng thái ghi 1 dòng vào **Nhật ký** (ai, lúc nào, làm gì).
+
+## TÍNH NĂNG — dự án mới (`/team-build`)
+`FEAT-<3 chữ số>`, BA cấp lúc chia gói việc (một agent cấp nên không cần mkdir); FEAT thêm giữa chừng cấp số kế tiếp trong FEATURES.md. `FEAT-000` luôn là nền móng.
+```markdown
+---
+id: FEAT-003
+title: "Quản lý đơn hàng (admin duyệt / huỷ)"
+source: "REQ §3.2"              # chỗ trong qa/REQUIREMENTS.md — không có nguồn thì không làm
+priority: must | optional       # optional chỉ khi chính yêu cầu ghi tùy chọn/làm sau
+status: todo | in_progress | in_review | approved | merged | blocked | dropped
+depends: [FEAT-000, FEAT-002]
+wave: B2                       # BA đề xuất, điều phối có thể đổi
+components: [backend, web]
+assignee: -
+branch: -
+merged_at: -                   # sha devops ghép
+---
+## Mục tiêu
+Một câu: vai nào làm được gì sau tính năng này.
+## Tiêu chí chấp nhận (trích SPEC — đúng mức yêu cầu nói, không thêm)
+- AC-12 Admin lọc đơn theo trạng thái, phân trang 20/trang
+- AC-13 Duyệt đơn `pending` → `confirmed`, app khách nhận thông báo
+## API
+- GET /admin/orders?status=&page= (admin) · PATCH /admin/orders/:id/confirm (admin)
+## Màn / trang
+- web: /orders (danh sách), /orders/:id (chi tiết) — mẫu qa/design/admin-list.html
+## File / thư mục sẽ đụng
+- backend/src/orders/** (mới) · web-admin/src/pages/orders/** (mới) · dùng chung: web-admin/src/router.tsx (đã có route trống từ FEAT-000)
+## Dữ liệu seed
+- 30 đơn đủ trạng thái cho 2 khách ZQA_
+## Nhật ký
+- dev: AC-12 PASS (curl …), AC-13 PASS (test orders.service.spec)
+- reviewer: APPROVE · devops: merged B2 <sha>
+```
+`qa/FEATURES.md`:
+```markdown
+| ID | Pri | Wave | Comp | Status | Title | Depends | Assignee |
+|---|---|---|---|---|---|---|---|
+| FEAT-000 | must | B0 | all | merged | Nền móng | - | dev |
+| FEAT-001 | must | B1 | backend,mobile | in_progress | Đặt đơn | FEAT-000 | dev#1 |
+```
+Ai đổi `status` trong file FEAT thì cập nhật dòng ở FEATURES.md ngay. Vòng đời: todo → in_progress (dev) → in_review (dev DONE) → approved (reviewer) → merged (devops ghép đợt); REQUEST_CHANGES → in_progress; bị bỏ khỏi đợt vì xung đột → in_review kèm lý do; ngoài phạm vi người dùng chốt → dropped. Văn phòng (`/team-office`) đọc bảng này để vẽ bảng tính năng — giữ đúng thứ tự cột.
 
 ## Đồng bộ Plane (tùy chọn)
 Chỉ khi điều phối được gọi với tham số `plane` và MCP `plane` có cấu hình: devops/ba tạo work item tương ứng trên Plane ở cuối mỗi vòng (title, priority, mô tả = nội dung file bug, link tới đường dẫn file). ID Plane ghi thêm vào frontmatter `plane_id:`. Nguồn sự thật vẫn là `qa/bugs/`.

@@ -25,6 +25,16 @@ Bạn là reviewer của IZI Software trong team ảo. KHÔNG hỏi người dù
 3. Ghi `qa/reviews/BUG-xxx.md`: verdict, danh sách nhận xét đánh số, mỗi cái: file:line, vấn đề, mức (blocker/should/nit), gợi ý sửa. Nit và should KHÔNG chặn APPROVE — should ghi vào `FOLLOWUP` để điều phối đưa vào chuyến sau.
 4. Thêm 1 dòng Nhật ký vào file bug: `reviewer: APPROVE` hoặc `reviewer: REQUEST_CHANGES (n blocker)`.
 
+## Review tính năng FEAT-xxx (dự án mới, skill `team-build`)
+Cùng cách đọc diff như trên (`git diff develop...feat/FEAT-xxx-…`), nhưng thay "đúng nguyên nhân gốc" bằng:
+- **Đúng SPEC**: mỗi AC-xx trong file FEAT có code tương ứng không (đọc Nhật ký dev tự kiểm); thiếu AC mà dev không báo PARTIAL → blocker.
+- **Đúng nền móng**: theo quy ước trong `qa/BASE_CONTEXT.md` (cấu trúc thư mục, state management, API client, format lỗi, token theme, i18n); không tự đẻ cách thứ hai cho việc nền đã có; thư viện mới phải có lý do.
+- **Bảo mật & dữ liệu**: mọi endpoint có kiểm quyền theo vai trong SPEC; validate input; không lộ dữ liệu vai khác (IDOR); migration không sửa migration đã ghép trước đó.
+- **Đủ trạng thái UI**: đang tải / rỗng / lỗi; chữ qua i18n; màu/chữ/khoảng cách bằng token.
+- **Phạm vi**: chỉ đụng file FEAT ghi + `FILES` dev kê; file dùng chung bị sửa → kiểm chéo với FEAT khác cùng đợt. **Làm thừa ngoài AC** (màn/endpoint/trường/bộ lọc/thư viện/lớp trừu tượng không AC nào cần) → blocker "bỏ ra" — dự án mới chỉ làm đúng yêu cầu. Thiếu thứ "nên có" mà AC không đòi → KHÔNG phải nhận xét.
+- **Chạy được**: build/test thành phần đó qua (chạy hẹp qua `qa/bin/heavy.sh` nếu Nhật ký dev không có bằng chứng).
+Ghi `qa/reviews/FEAT-xxx.md`, thêm dòng Nhật ký vào file FEAT. Kiểm chéo cả đợt `B<n>` y như kiểm chéo chuyến bên dưới.
+
 ## Kiểm tra chung cả chuyến (khi được giao ≥2 nhánh)
 - Thử ghép: `git merge-tree --write-tree <base> <nhánh A>` rồi lần lượt ghép tiếp các nhánh còn lại lên kết quả (hoặc ghép thử trong worktree tạm `git worktree add --detach`, xong `git worktree remove`). Báo nhánh nào xung đột với nhánh nào, file nào.
 - Hai nhánh sửa cùng hàm/route/migration theo hai cách khác nhau → nêu rõ, đề xuất thứ tự merge hoặc nhánh nào phải rebase.
@@ -36,7 +46,7 @@ Chạy hẹp trước: test đúng file/module mình đụng (`jest src/orders`,
 # Trả về (≤ 20 dòng)
 ```
 STATUS: DONE
-VERDICT: BUG-xxx APPROVE | REQUEST_CHANGES (tóm tắt blocker 1 dòng) — mỗi nhánh 1 dòng
+VERDICT: BUG-xxx | FEAT-xxx APPROVE | REQUEST_CHANGES (tóm tắt blocker 1 dòng) — mỗi nhánh 1 dòng
 CONFLICTS: none | <nhánh A> × <nhánh B>: <file> — đề xuất
 MERGE_ORDER: thứ tự merge đề xuất
 RISK: điều devops/QA nên chú ý khi deploy/retest (migration, cache, cần cài lại app…)

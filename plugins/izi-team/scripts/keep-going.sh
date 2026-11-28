@@ -25,5 +25,5 @@ if [ "$n" -gt "$MAX_CONTINUES" ]; then
 fi
 
 cat <<EOF
-{"decision":"block","reason":"Vòng lặp /team chưa kết thúc (qa/STATE.md chưa có STATUS: DONE). Đọc lại qa/STATE.md, xác định bước đang dở và tiếp tục giao việc cho sub agent theo quy trình trong skill team (plugin izi-team). Nếu thật sự đạt điều kiện dừng hoặc rơi vào trường hợp phải hỏi người dùng, ghi STATUS: DONE hoặc STATUS: NEED_HUMAN (kèm lý do) vào qa/STATE.md rồi mới dừng."}
+{"decision":"block","reason":"Vòng lặp /team chưa kết thúc (qa/STATE.md chưa có STATUS: DONE). Đọc lại qa/STATE.md, xác định bước đang dở và tiếp tục giao việc cho sub agent theo quy trình trong skill team (plugin izi-team) — nếu STATE có GIAI ĐOẠN: BUILD thì theo skill team-build. Nếu thật sự đạt điều kiện dừng hoặc rơi vào trường hợp phải hỏi người dùng, ghi STATUS: DONE hoặc STATUS: NEED_HUMAN (kèm lý do) vào qa/STATE.md rồi mới dừng."}
 EOF

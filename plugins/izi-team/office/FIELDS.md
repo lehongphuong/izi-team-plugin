@@ -44,7 +44,8 @@ Quan sát thật quan trọng (p142): thứ tự `PreToolUse Agent` → `PostToo
 ## Sự kiện v2 ghi ra `qa/office/events.jsonl`
 
 `v, ts (giây, 3 số lẻ), ev, sid, tp` luôn có; tùy sự kiện: `aid, atype, tuid, atp, src, tool, sub, desc, bg, prompt (≤400), summary (≤80), ok, err, dur, r_agentId, r_status, r_text, msg (≤600, báo cáo cuối của sub agent), raw`.
-Sự kiện suy diễn từ file (server ghi, `source:"fs"`): `fs:change {file, text, init?}`, `fs:bugmeta {bugs}`, `fs:review {id, verdict}`, `fs:release`.
+Sự kiện suy diễn từ file (server ghi, `source:"fs"`): `fs:change {file, text, init?}`, `fs:bugmeta {bugs}`, `fs:review {id, verdict}` (id là `BUG-xxx` hoặc `FEAT-xxx`), `fs:release`.
+`fs:change` có cho `STATE.md`, `BUGS.md`, `BLOCKERS.md`, `FEATURES.md` (dự án mới — `/team-build`).
 
 ## Luật ghép (cài trong `src/events.js`, phía trang web)
 
@@ -61,6 +62,10 @@ Sự kiện suy diễn từ file (server ghi, `source:"fs"`): `fs:change {file, 
 5c. Có transcript mà phiếu giao việc không ghép được agent nào sau 3 phút → phiếu ma (log v1 thiếu tool_use_id), bỏ.
 6. File `qa/`: bug mới → người tạo = `found_by` trong `bugs/BUG-xxx*.md` → vai QA vừa Edit `BUGS.md` (≤ 90 s) → theo `comp`. Đổi trạng thái bug → vai đã sửa `BUGS.md` trong 90 s; nhiều vai song song → vai đã sửa file của chính bug đó → vai theo quy trình nếu nằm trong số đó → còn mơ hồ thì ghi theo quy trình **kèm cờ suy đoán**.
    Nội dung có sẵn lúc server bắt đầu theo dõi (`init:true`) không sinh "bug mới".
+7. `FEATURES.md` (bảng `| ID | Pri | Wave | Comp | Status | Title | Depends | Assignee |`, cột ghép theo tên header, bỏ `*`/backtick) → `fs.features`. Đổi `Status` → action `feat_status {id, from, to, by, title}`;
+   `by` = vai vừa sửa `FEATURES.md`/file FEAT trong 90 s, không có thì theo quy trình (`in_progress|in_review|blocked` → dev, `approved` → reviewer, `merged` → devops, `dropped` → pm, `todo` → ba). Lần đầu có bảng (không phải `init`) → nhật ký "chia n tính năng".
+8. Khóa STATE cho build: `GIAI ĐOẠN` (`phase`), `BASE`, `STACK`, `Đợt build` (`waveOf`, KHÔNG lẫn vào khóa `Đợt` của test vì khóa cần dấu `:` ngay sau), `BUILD_STRICT`; mục `## Đợt hiện tại` (đợt `B<n>` đầu tiên → `st.wave`) và `## Tính năng chờ`.
+   `engine.building()` = `phase` chứa BUILD; không có `phase` → có tính năng mà chưa có bug. Khi building: Kanban đổi cột TODO/DEV/REVIEW/MERGED (thẻ tính năng, màu theo Pri), chip trên đầu `Đợt B<n>/<tổng>`, panel TÍNH NĂNG hiện.
 
 ## Cách kiểm chứng (làm khi có phiên `/team` thật)
 

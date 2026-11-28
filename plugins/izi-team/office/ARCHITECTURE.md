@@ -2,7 +2,7 @@
 
 ```
 Claude Code ──hook──▶ scripts/log-event.sh ──append──▶ qa/office/events.jsonl ◀──append── server.py (watcher 2 s: fs:*)
-                      (bash ~5 ms, python chạy nền)                 │                     ▲ đọc qa/STATE|BUGS|BLOCKERS.md,
+                      (bash ~5 ms, python chạy nền)                 │                     ▲ đọc qa/STATE|BUGS|BLOCKERS|FEATURES.md,
                                                                     │ GET api/events?off=N │ bugs/*.md, reviews/, release/
                                                                     ▼
                          trang (index.html) = events.js ─action─▶ behaviors.js ─▶ render.js (canvas 480×272)
@@ -10,7 +10,7 @@ Claude Code ──hook──▶ scripts/log-event.sh ──append──▶ qa/of
 ```
 
 - **Một luồng sự kiện duy nhất**: hook ghi sự kiện Claude Code; server ghi nội dung file `qa/` khi đổi (`fs:change`). Trang suy diễn mọi thứ
-  (bug mới, đổi trạng thái, blocker, bước) từ luồng này → live và replay dùng chung mã, replay chỉ là đọc lại file từ đầu.
+  (bug mới, đổi trạng thái, blocker, bước, tính năng/đợt build) từ luồng này → live và replay dùng chung mã, replay chỉ là đọc lại file từ đầu.
 - **Hook** không bao giờ chặn: không in stdout, luôn `exit 0`, python tách nền. Ghép danh tính làm ở trang (`events.js`) để sửa luật không cần đổi hook.
 - **Server** (`server.py`, stdlib): phục vụ `qa/`, `index.html` mới nhất của plugin, API đọc theo offset, POST `api/export` lưu ảnh/GIF vào `qa/office/exports/`,
   chế độ `--hub` (map `/p/<slug>/` → `qa/` từng dự án theo `~/.izi-team/offices.tsv`) và `--demo` (phát lại fixtures).
@@ -21,11 +21,11 @@ Claude Code ──hook──▶ scripts/log-event.sh ──append──▶ qa/of
 | File | Vai trò |
 |---|---|
 | `map.js` | bản đồ ký tự 30×17, ghế/chỗ đứng từng vai, vị trí Kanban/đồng hồ |
-| `events.js` | Engine: ghép danh tính, máy trạng thái vai, parser STATE/BUGS/BLOCKERS, phát *action* |
+| `events.js` | Engine: ghép danh tính, máy trạng thái vai, parser STATE/BUGS/BLOCKERS/FEATURES (`parseFeatures`, `parseWave`), phát *action* |
 | `world.js` | A*, giữ chỗ ô (không xuyên nhau) |
 | `sprites.js` | template pixel 16×24 + bảng màu/phụ kiện theo vai; đồ đạc |
 | `behaviors.js` | Actor + script (chuỗi bước) + Director ánh xạ action → hoạt ảnh, ưu tiên blocked > report > dispatch > work > idle |
-| `render.js` | vẽ canvas, hiệu ứng (giấy bay, thẻ bug, confetti), Kanban |
+| `render.js` | vẽ canvas, hiệu ứng (giấy bay, thẻ bug, confetti), Kanban (bug: OPEN/FIX/TEST/DONE; dự án mới — `featMode`: TODO/DEV/REVIEW/MERGED) |
 | `ui.js`, `main.js`, `audio.js`, `gif.js` | DOM, nạp dữ liệu/replay/vòng lặp, âm thanh WebAudio, mã hoá GIF |
 
 ## Lượt song song cùng vai (nhân vật phụ)

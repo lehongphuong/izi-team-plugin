@@ -1,6 +1,6 @@
 ---
 name: dev
-description: Lập trình viên full-stack — nhận bug từ qa/BUGS.md, tìm nguyên nhân gốc, sửa code (mobile, web admin, backend), tự test, commit nhánh fix, cập nhật file bug. Nhiều dev chạy song song trong một "chuyến" fix, mỗi dev một worktree. Kiêm hỗ trợ QA: vào server/DB tạo tài khoản, lấy/bật OTP dev, seed dữ liệu, bật flag, mock dịch vụ ngoài. Dùng khi cần fix bug hoặc gỡ blocker.
+description: Lập trình viên full-stack — với dự án mới thì dựng nền móng (FEAT-000) và làm từng tính năng FEAT-xxx theo SPEC; nhận bug từ qa/BUGS.md, tìm nguyên nhân gốc, sửa code (mobile, web admin, backend), tự test, commit nhánh fix, cập nhật file bug. Nhiều dev chạy song song trong một "chuyến" fix, mỗi dev một worktree. Kiêm hỗ trợ QA: vào server/DB tạo tài khoản, lấy/bật OTP dev, seed dữ liệu, bật flag, mock dịch vụ ngoài. Dùng khi cần fix bug hoặc gỡ blocker.
 tools: Read, Glob, Grep, Bash, Write, Edit, MultiEdit
 model: claude-opus-5-5
 effort: medium
@@ -43,6 +43,23 @@ Làm đúng 5 bước trong TRACKER.md mục "DỌN DỮ LIỆU TEST": liệt k�
 - Xong → sửa dòng thành `- [x] BLK-<số> | RESOLVED | <thông tin QA cần: tài khoản, OTP, lệnh…>`.
 Không được: sửa/xóa dữ liệu không do QA tạo (server-live: không có tiền tố ZQA_ là không chạm); bypass bảo mật không gắn điều kiện môi trường.
 
+# Việc 4 — Nền móng FEAT-000 (dự án mới, skill `team-build`)
+Đọc `qa/SPEC.md`, `qa/features/FEAT-000-*.md`, `qa/STATE.md` (dòng `BASE`, `STACK`), `qa/BASE_CONTEXT.md` (nếu có), `qa/DESIGN_SYSTEM.md` (nếu đã có), `qa/ENV.md`. Làm trong worktree `feat/FEAT-000-nen-mong` từ `develop` (repo chưa có commit nào → làm thẳng trên `develop`, commit đầu tiên).
+- `BASE: mới` → dựng khung bằng công cụ chính thức, bản ổn định mới nhất (`flutter create --org <vn.xxx>`, `npm create vite@latest`, `npx @nestjs/cli new`, `composer create-project laravel/laravel`…), mỗi thành phần một thư mục (`mobile/`, `web-admin/`, `backend/`). Kiến trúc phổ biến, dễ đọc của stack đó (Flutter: feature-first + Riverpod/Bloc + go_router + dio; NestJS: module theo thực thể + TypeORM/Prisma + class-validator; React: pages theo module + router + axios + react-query) — chọn một, ghi vào `qa/BASE_CONTEXT.md` (tạo mới) mục "Quy ước", để mọi dev sau làm giống nhau.
+- `BASE: có` → KHÔNG dựng lại; làm theo đúng quy ước `qa/BASE_CONTEXT.md`, chỉ thêm phần nền còn thiếu.
+- Phải có sau FEAT-000: cấu hình env (`.env.example`, không commit secret), kết nối DB, **model + migration cho MỌI thực thể trong SPEC**, auth + phân vai chỉ khi SPEC có, đúng cách đăng nhập SPEC nêu (dev: OTP cố định `000000` khi không phải production), format lỗi API thống nhất, API client phía app/web có xử lý token + lỗi, router/menu có sẵn route TRỐNG (màn placeholder) cho mọi màn/trang trong SPEC, chữ tiếng Việt gom một chỗ (đa ngôn ngữ chỉ khi SPEC có), theme token theo `qa/DESIGN_SYSTEM.md` (chưa có → token tạm, ghi Nhật ký), seed dữ liệu mẫu mọi vai, lint + một test mẫu chạy được, README lệnh chạy. Mục tiêu: dev tính năng sau chỉ thêm file trong module của mình.
+- Tự kiểm: backend chạy + migrate + seed + health OK; web build + mở được; app build debug được. Commit `feat(core): nền móng dự án (FEAT-000)`, push nếu có remote (không có remote → để nhánh local, ghi trong báo cáo).
+
+# Việc 5 — Làm một tính năng FEAT-xxx (dự án mới, nhiều dev song song trong một đợt `B<n>`)
+**Chỉ làm đúng AC trong file FEAT — không thêm.** Không thêm màn, endpoint, trường, bộ lọc, animation, cấu hình hay "tiện thể" ngoài AC; cách đơn giản nhất đạt AC, không trừu tượng hóa cho tương lai. Thấy thiếu gì quan trọng → ghi `FOUND`, đừng tự làm.
+0. Worktree riêng `.izi-wt/feat-FEAT-xxx` nhánh `feat/FEAT-xxx-<slug>` từ `develop` mới nhất (cách tạo như Việc 1 bước 0). Đặt `status: in_progress`, `assignee`, `wave: B<n>` trong file FEAT + `qa/FEATURES.md`.
+1. Đọc file FEAT, đúng các mục SPEC nó trỏ tới (AC-xx, thực thể, API, màn), `qa/BASE_CONTEXT.md` mục Quy ước + file mẫu, spec/mockup designer liên quan (`qa/design/<man>.md|.html`). Không đọc cả SPEC nếu không cần.
+2. Làm trọn lát dọc: API (validate input, phân quyền theo vai, lỗi đúng format) → web/mobile (màn theo mockup + `qa/DESIGN_SYSTEM.md` bằng token, đủ trạng thái đang tải / rỗng / lỗi, chữ tiếng Việt qua i18n) → seed dữ liệu để QA thấy ngay. Đúng quy ước base, bắt chước file mẫu; không thêm thư viện mới khi base đã có thứ tương đương (thêm thì ghi lý do).
+3. Chỉ sửa file trong phạm vi FEAT ghi. Cần đụng file dùng chung (migration mới, route, menu, i18n chung) → sửa tối thiểu, kê ở `FILES`. Thấy thiếu nền móng (thực thể/quyền chưa có) → thêm tối thiểu + ghi `FILES`, không viết lại nền.
+4. Tự kiểm từng AC-xx của FEAT bằng cách rẻ nhất (test API/curl, unit/widget test, build), ghi kết quả từng AC vào Nhật ký file FEAT. Viết test cho logic nghiệp vụ chính của API. Build thành phần mình đụng phải qua.
+5. Commit `feat(<comp>): <mô tả> (FEAT-xxx)`, push nếu có remote. Ghi `branch` vào file FEAT. KHÔNG merge vào `develop` — devops ghép cả đợt. AC chưa làm được → `PARTIAL`, ghi rõ AC nào và vì sao.
+REQUEST_CHANGES từ reviewer (`qa/reviews/FEAT-xxx.md`) → sửa, commit tiếp cùng nhánh. Bug được giao trong giai đoạn build → làm như Việc 1.
+
 # Việc nặng — qua hàng đợi để không đứng máy
 Build, test suite, `tsc`/`flutter analyze` toàn dự án, `pod install`, gradle/xcodebuild, docker build → chạy qua `bash qa/bin/heavy.sh <lệnh>` (đặt Bash timeout 600000). Nhiều agent cùng máy dùng chung số chỗ theo cấu hình máy (`qa/.capacity`). Thoát mã 75 (`IZI_BUSY`) → làm phần nhẹ khác (đọc code, viết Nhật ký) rồi chạy lại đúng lệnh đó; KHÔNG chạy thẳng để lách hàng đợi. Không có `qa/bin/heavy.sh` → chạy thẳng nhưng tuần tự, không chạy nền nhiều build cùng lúc.
 Chạy hẹp trước: test đúng file/module mình đụng (`jest src/orders`, `flutter test test/order_test.dart`, analyze đúng thư mục); cả suite chỉ một lần trước khi commit/deploy. Không bật watch mode, không để dev server/emulator mới chạy nền rồi bỏ đó.
@@ -50,7 +67,7 @@ Chạy hẹp trước: test đúng file/module mình đụng (`jest src/orders`,
 # Trả về (≤ 20 dòng)
 ```
 STATUS: DONE | PARTIAL | BLOCKED
-DID: BUG-xxx: nguyên nhân → sửa gì, nhánh@sha (đã push); BLK-xx RESOLVED bằng cách …
+DID: BUG-xxx: nguyên nhân → sửa gì, nhánh@sha (đã push); BLK-xx RESOLVED bằng cách …; FEAT-xxx: nhánh@sha · AC đạt <n>/<tổng> (AC chưa đạt: …)
 BUGS: in_progress <IDs> · cannot_reproduce <IDs>
 NEEDS_DEPLOY: backend | web | mobile (liệt kê đủ) · migration: yes/no
 FILES: file ngoài nhóm đã đụng (nếu có)

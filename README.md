@@ -2,7 +2,7 @@
 
 # 🏢 izi-team
 
-**Một team phần mềm ảo chạy trong Claude Code — tự test, tự fix, tự deploy, tự test lại, đến khi app sạch bug.**
+**Một team phần mềm ảo chạy trong Claude Code — làm dự án từ yêu cầu, tự test, tự fix, tự deploy, tự test lại, đến khi app sạch bug.**
 
 *A virtual software team for Claude Code: BA → QA + Designer → Dev → Reviewer → DevOps → Release, looping until your mobile app + web admin are bug-free.*
 
@@ -74,6 +74,31 @@ Bước 7   còn bug trong mức fix hoặc có bug mới? → quay lại (tối
 Bước 7.5 còn bug ngoài mức fix (vd low)? → hỏi bạn: fix luôn hay dừng build bản phát hành
 Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → release build bản gửi khách
 ```
+
+## 🏗 Làm dự án mới từ yêu cầu — `/team-build`
+
+Không chỉ test dự án có sẵn: đưa yêu cầu, team làm từ đầu rồi tự chuyển sang vòng test–fix ở trên.
+
+```
+/team-build "App đặt lịch spa: khách đặt lịch trên app, admin duyệt trên web, nhắc lịch qua thông báo"
+/team-build docs/yeu-cau.pdf          (hoặc .md / .docx / thư mục docs/)
+```
+
+- **Có base source** (khung dự án công ty, đã có cấu trúc, đăng nhập, theme…) → BA đọc base ra `qa/BASE_CONTEXT.md` (stack, quy ước, file mẫu), mọi dev làm đúng quy ước đó, **không hỏi stack**.
+- **Chưa có gì** → hỏi một lần: cần những thành phần nào, stack mobile / backend + DB / web admin (có lựa chọn khuyên dùng) → dev dựng khung bằng công cụ chính thức.
+- **Làm đúng và đủ yêu cầu, không thêm** — để không kéo dài thời gian: mỗi tính năng/AC phải trỏ về một dòng trong yêu cầu; thứ "nên có" mà yêu cầu không nói (quên mật khẩu, dark mode, đa ngôn ngữ, push, xuất file, thống kê…) chỉ được liệt kê ở mục *Gợi ý ngoài yêu cầu* trong báo cáo cuối để bạn chọn làm đợt sau. Reviewer chặn code làm thừa ngoài AC; giai đoạn test chỉ coi thiếu/sai AC, crash, lỗi dữ liệu, bảo mật là bug cần fix; designer không thiết kế lại màn. Vượt số đợt BA ước + 2 → dừng hỏi bạn.
+
+```
+B0  nhận yêu cầu → kiểm base → (chưa có base) hỏi stack 1 lần
+B1  ba: SPEC.md (vai, user story, AC-xx, thực thể, API, màn, E2E) + chia gói FEAT-xxx  ∥  devops: git, DB docker, emulator
+B2  chỉ hỏi khi BA có câu hỏi mở làm đổi data model/luồng chính (hoặc yêu cầu có mục ghi tùy chọn) — bỏ qua bằng `auto`
+B3  dev: FEAT-000 nền móng (khung, MỌI migration, auth nếu yêu cầu có, route trống, theme, seed)  ∥  designer: quy chuẩn + ≤4 mockup
+B4  từng ĐỢT: tới 5 dev làm song song mỗi người một tính năng (worktree riêng) → reviewer duyệt theo AC → devops ghép một lần
+    ↳ đợt nào ghép xong thì QA test luôn tính năng đó, không chờ hết
+B5  ba viết TEST_PLAN từ AC của SPEC → sang vòng test–fix của /team tới khi sạch bug → release
+```
+
+Nền móng gom hết file dùng chung (schema, route, menu, i18n, theme) để các dev sau làm song song không đụng nhau. Theo dõi tính năng ở `qa/FEATURES.md` (bảng tổng) và `qa/features/FEAT-xxx.md` (chi tiết + nhật ký). Phiên ngắt giữa chừng: gõ `/team-build` hoặc `/team` là chạy tiếp. Ghép thêm được tham số của `/team`: `/team-build auto quick no-release "…"` (`mvp` = bỏ cả các mục yêu cầu tự ghi là tùy chọn).
 
 ## Cài đặt (5 phút)
 
@@ -166,7 +191,7 @@ Bug được ghi **ngay khi bắt được** (tái hiện 2 lần, có screensho
 
 ## 🏢 Văn phòng theo dõi
 
-`/team` tự mở `http://localhost:7777/office/` — một văn phòng pixel-art: mỗi vai là một nhân vật đi lại, ngồi gõ, mang giấy đi giao việc/nộp báo cáo **theo đúng sự kiện thật** của Claude Code. Nhìn vài giây là biết ai đang làm gì (bong bóng ghi tool đang chạy: 🔨 Bash · 📄 Read · ✏️ Edit · 🔍 Grep · 📱 mobile · 🌐 playwright), ai đang kẹt (❗), vòng/bước nào (bảng trắng sau PM), bao nhiêu bug ở cột nào trên Kanban.
+`/team` tự mở `http://localhost:7777/office/` — một văn phòng pixel-art: mỗi vai là một nhân vật đi lại, ngồi gõ, mang giấy đi giao việc/nộp báo cáo **theo đúng sự kiện thật** của Claude Code. Nhìn vài giây là biết ai đang làm gì (bong bóng ghi tool đang chạy: 🔨 Bash · 📄 Read · ✏️ Edit · 🔍 Grep · 📱 mobile · 🌐 playwright), ai đang kẹt (❗), vòng/bước nào (bảng trắng sau PM), bao nhiêu bug ở cột nào trên Kanban. Với dự án mới (`/team-build`), Kanban chuyển thành bảng tính năng TODO → DEV → REVIEW → MERGED, chip trên đầu ghi `🏗 Đợt B2/3`, panel bên phải có thêm mục **TÍNH NĂNG** (đã ghép/tổng, thanh tiến độ, các FEAT đang mở).
 
 Panel phải là **bảng trạng thái**: mức fix (mức ngoài phạm vi bị gạch), chuyến hiện tại, hàng đợi chuyến sau, agent đang chạy, ai giữ thiết bị, ai đang nhàn rỗi và vì sao; **tài nguyên máy** từ `qa/.capacity` (tải, RAM, việc nặng đang chạy/slot, số dev tối đa); bug theo 4 mức + số **còn trong mức fix** (về 0 mới dừng) + thanh trạng thái (mở lại · mới · đang fix · chờ retest) + 8 bug cần chú ý nhất (click mở file, ↻ = số lần retest fail); blocker kèm thời gian kẹt. Khi `NEED_HUMAN`, banner hiện thẳng lý do và việc cần làm.
 
@@ -204,6 +229,7 @@ Trên trang: click nhân vật → việc đang nhận, 20 tool gần nhất; ho
 | `/team plane` | đồng bộ bug lên Plane (cần MCP `plane`) |
 | `/team no-release` | không build bản phát hành cuối |
 | `/team no-design` | không dùng designer (mặc định có designer khi dự án có app mobile) |
+| `/team build "…"` · `/team-build "…"` | làm dự án mới từ yêu cầu rồi test–fix (xem mục 🏗) |
 
 Có thể ghép: `/team server-live all no-release`. Đã chạy xong mà muốn fix thêm mức thấp hơn: gõ lại `/team all` — team mở đợt mới trên dữ liệu cũ, không khám phá/test lại từ đầu.
 
@@ -233,7 +259,7 @@ Có thể ghép: `/team server-live all no-release`. Đã chạy xong mà muốn
   | ba, dev, devops, release | Opus 5.5 · medium | – |
   | PM (phiên chính) | theo `/model` của bạn — khuyên Opus 5.5 medium | 200K (`/team-setup` ghi `autoCompactWindow`) |
 
-  Đo trên một dự án thật: 55% chi phí là đọc lại ngữ cảnh, PM và ba vai QA chiếm 2/3 — nên giới hạn ngữ cảnh tiết kiệm ngang với đổi model. Bug bị mở lại được nâng dần: lần 1 dev chạy effort high, lần 2 dev chạy Fable 5.2. Muốn đổi: sửa `model:` / `effort:` / `autoCompactWindow:` trong file agent.
+  Đo trên một dự án thật: 55% chi phí là đọc lại ngữ cảnh, PM và ba vai QA chiếm 2/3 — nên giới hạn ngữ cảnh tiết kiệm ngang với đổi model. Bug bị mở lại được nâng dần: lần 1 dev chạy effort high, lần 2 reviewer phân tích vì sao 2 lần fix trước sai rồi dev (vẫn effort high) sửa theo đó, lần 3 dừng hỏi người — không dùng model đắt hơn cho đỡ tốn token. Muốn đổi: sửa `model:` / `effort:` / `autoCompactWindow:` trong file agent.
 - Luồng cần OTP thật: nên để backend dev có OTP cố định (vd `000000` khi `APP_ENV != production`) — `dev` sẽ tự tìm/bật nếu code hỗ trợ.
 
 ## Tuỳ biến
@@ -261,6 +287,7 @@ plugins/izi-team/
   .claude-plugin/plugin.json
   .mcp.json                          mobile-mcp + playwright + e2e-playwright (qua scripts/playwright-mcp.sh)
   skills/team/                       /team — điều phối
+  skills/team-build/                 /team-build — làm dự án mới từ yêu cầu
   skills/team-setup/                 /team-setup
   skills/team-office/                /team-office
   skills/qa-playbook/                checklist + TRACKER.md

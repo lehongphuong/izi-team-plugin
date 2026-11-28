@@ -8,8 +8,8 @@ Chế độ:
 
 Ngoài phục vụ file tĩnh, server có:
   GET /office/api/events?off=N   trả phần events.jsonl từ byte N (header X-Next-Offset, X-Size, X-Prev-File)
-  watcher 2 s/lần: STATE.md, BUGS.md, BLOCKERS.md thay đổi → ghi {"ev":"fs:change","source":"fs","file","text"} vào events.jsonl;
-  bugs/BUG-*.md → fs:bugmeta ; reviews/BUG-*.md → fs:review ; release/RELEASE_NOTES.md → fs:release.
+  watcher 2 s/lần: STATE.md, BUGS.md, BLOCKERS.md, FEATURES.md thay đổi → ghi {"ev":"fs:change","source":"fs","file","text"} vào events.jsonl;
+  bugs/BUG-*.md → fs:bugmeta ; reviews/BUG-*.md, reviews/FEAT-*.md → fs:review ; release/RELEASE_NOTES.md → fs:release.
   Nhờ vậy trang web suy diễn mọi thứ từ một luồng events (live và replay giống hệt nhau).
 """
 import argparse, json, os, re, shutil, sys, threading, time
@@ -109,7 +109,7 @@ def touches(tool, ti):
     if tool in ("Read", "Grep", "Glob") or not isinstance(ti, dict):
         return []
     blob = " ".join(str(ti.get(k, "")) for k in ("command", "file_path", "content", "new_string"))[:20000]
-    out = sorted(set(("qa/" + a) if a else b for a, b in re.findall(r"\b(?:qa/)?((?:STATE|BUGS|BLOCKERS)\.md)|(BUG-\d+)", blob)))
+    out = sorted(set(("qa/" + a) if a else b for a, b in re.findall(r"\b(?:qa/)?((?:STATE|BUGS|BLOCKERS|FEATURES)\.md)|((?:BUG|FEAT)-\d+)", blob)))
     return out[:12]
 
 
@@ -383,7 +383,7 @@ class Watcher(threading.Thread):
 
     def scan(self):
         qa = self.qa
-        for name in ("STATE.md", "BUGS.md", "BLOCKERS.md"):
+        for name in ("STATE.md", "BUGS.md", "BLOCKERS.md", "FEATURES.md"):
             p = os.path.join(qa, name)
             if not os.path.exists(p):
                 continue
@@ -427,7 +427,7 @@ class Watcher(threading.Thread):
         rd = os.path.join(qa, "reviews")
         if os.path.isdir(rd):
             for fn in sorted(os.listdir(rd)):
-                m = re.match(r"(BUG-\d+)[^/]*\.md$", fn)
+                m = re.match(r"((?:BUG|FEAT)-\d+)[^/]*\.md$", fn)
                 if not m:
                     continue
                 try:
@@ -462,7 +462,7 @@ class DemoFeeder(threading.Thread):
         while True:
             p = os.path.join(self.qa, "office", "events.jsonl")
             open(p, "w").close()
-            for name in ("STATE.md", "BUGS.md", "BLOCKERS.md"):
+            for name in ("STATE.md", "BUGS.md", "BLOCKERS.md", "FEATURES.md"):
                 try:
                     os.remove(os.path.join(self.qa, name))
                 except Exception:

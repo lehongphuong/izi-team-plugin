@@ -54,6 +54,8 @@ aside h4{margin:0 0 6px;font-size:11px;letter-spacing:1px;color:var(--muted);dis
 .slg{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:10.5px;color:var(--muted);margin:3px 0 4px}.slg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:-1px}
 .s-reopened{background:#d93a3a}.s-open{background:#e39a0c}.s-in_progress{background:#2f6fd6}.s-in_review{background:#8a5cd6}.s-cannot_reproduce{background:#9aa0a8}
 #bugList{display:flex;flex-direction:column;gap:2px}
+#featList{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.f-merged{background:#3a9a5a}.f-in_progress{background:#e08a20}.f-in_review{background:#8a5cd6}.f-approved{background:#2f6fd6}.f-todo{background:#9aa0a8}.f-blocked{background:#d93a3a}.f-dropped{background:#bbb}
 .br{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink);text-decoration:none;padding:2px 4px;border-radius:3px;min-width:0}.br:hover{background:var(--card)}
 .br.off{opacity:.5}.br.hot{background:rgba(217,58,58,.12)}
 .br .pri{flex:0 0 7px;height:7px;border-radius:2px}.br b{font-family:ui-monospace,Menlo,monospace;font-size:11px}
@@ -134,7 +136,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
   <span class="pill">ENV <b id="env">?</b></span>
   <span class="pill">Vòng <b id="round">0</b> · Bước <b id="step">–</b> <small id="stepText"></small></span>
   <span class="pill">Đang làm việc <b id="active">0</b></span>
-  <span class="pill" id="train" style="display:none" title="Chuyến fix hiện tại (qa/STATE.md › Chuyến hiện tại) · số dev đang chạy song song"></span>
+  <span class="pill" id="train" style="display:none" title="Chuyến fix hiện tại (qa/STATE.md › Chuyến hiện tại) — hoặc đợt build B&lt;n&gt;/tổng khi đang làm dự án mới · số dev đang chạy song song"></span>
   <span class="sp"></span>
   <nav>
     <button id="bSound" title="Âm thanh (tắt mặc định)">🔇</button>
@@ -160,6 +162,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
   <aside>
     <div><h4>TRẠNG THÁI (qa/STATE.md)</h4><div id="stateBox">–</div><div id="stateSecs"></div></div>
     <div id="capWrap"><h4>TÀI NGUYÊN MÁY <small id="capAge"></small></h4><div id="cap"></div></div>
+    <div id="featWrap" style="display:none"><h4>TÍNH NĂNG (qa/FEATURES.md)</h4><div id="featStat"></div><div id="featList"></div></div>
     <div><h4>BUG (qa/BUGS.md)</h4><div id="bugs"></div><div id="bugStat"></div><div id="bugList"></div></div>
     <div><h4>BLOCKER MỞ</h4><div id="blockers"></div></div>
     <div class="logwrap"><h4>NHẬT KÝ <select id="logFilter"></select></h4><div id="log"></div></div>
@@ -318,6 +321,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
       round: g(/^\s*\**V[òo]ng\**\s*[:=]\s*(\d+)/mi),
       step: stepNum, stepText: stepLine.slice(0, 90),
       train: parseTrain(t),
+      wave: parseWave(t),
       level: parseLevel(t),
       kv, sections,
       human: status === 'NEED_HUMAN' ? needHuman(t) : null,
@@ -326,10 +330,13 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
   }
   // dòng "khóa: giá trị" ở đầu STATE.md (chấp nhận in đậm **Khóa**:)
   const KV = [['env', 'ENV_MODE'], ['deploy', 'DEPLOY_PERMISSION'], ['level', 'M[ỨứUu]C\\s*FIX'], ['batch', 'Đ[ợo]t'], ['scope', 'Ph[ạa]m vi'],
-    ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng']];
+    ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng'],
+    // giai đoạn build (skill team-build): "Đợt build" không bị khóa "Đợt" bắt nhầm vì sau "Đợt" phải là dấu ':'
+    ['phase', 'GIAI\\s*Đo[ạa]n'], ['base', 'BASE'], ['stack', 'STACK'], ['waveOf', 'Đ[ợo]t\\s*build'], ['strict', 'BUILD_STRICT']];
   // các mục nhiều dòng PM ghi trong STATE.md (team/SKILL.md › qa/STATE.md)
   const SECTIONS = [['train', 'Chuy[ếe]n hi[ệe]n t[ạa]i'], ['queue', 'H[àa]ng đ[ợo]i chuy[ếe]n sau'], ['agents', 'Agent đang ch[ạa]y'],
-    ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i']];
+    ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i'],
+    ['wave', 'Đ[ợo]t hi[ệe]n t[ạa]i'], ['featq', 'T[íi]nh n[ăa]ng ch[ờo]']];
   const ANY_LABEL = new RegExp('^\\**\\s*(?:' + KV.concat(SECTIONS).map(x => x[1]).concat(['STATUS', 'V[òo]ng', 'B[ưu][ớo]c', 'Nh[ậa]t k[ýy]']).join('|') + ')\\s*\\**\\s*[:=]', 'i');
   // Mục dạng tiêu đề "## Tên" → tới tiêu đề kế tiếp; dạng nhãn "Tên: …" → tới dòng trống hoặc nhãn khác. → mảng dòng (≤12) | null
   function section(t, re) {
@@ -373,6 +380,31 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     let sec = t.slice(i, i + 600); const j = sec.slice(10).search(/\n\s*(#|\*\*|H[àa]ng đợi|Nh[ậa]t k[ýy]|Ph[âa]n thi)/i); if (j >= 0) sec = sec.slice(0, j + 10);
     return (sec.match(/\bT(\d+)\b/) || [''])[0];
   }
+  // đợt build: B<n> đầu tiên trong mục "Đợt hiện tại"; không có → số trong dòng "Đợt build: n/tổng"
+  function parseWave(t) {
+    const i = t.search(/Đ[ợo]t hi[ệe]n t[ạa]i/i);
+    if (i >= 0) { let sec = t.slice(i, i + 600); const j = sec.slice(10).search(/\n\s*(#|\*\*)/); if (j >= 0) sec = sec.slice(0, j + 10); const m = sec.match(/\bB(\d+)\b/); if (m) return m[0]; }
+    const m = t.match(/^\s*\**\s*Đ[ợo]t\s*build\s*\**\s*[:=]\s*\**\s*B?(\d+)/mi);
+    return m ? 'B' + m[1] : '';
+  }
+  // qa/FEATURES.md: | ID | Pri | Wave | Comp | Status | Title | Depends | Assignee | (đọc theo tên cột nếu có dòng tiêu đề)
+  function parseFeatures(t) {
+    const out = new Map();
+    let cols = null;
+    for (const line of t.split('\n')) {
+      if (!/^\s*\|/.test(line)) continue;
+      const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      if (/^ID$/i.test(cells[0])) { cols = cells.map(c => c.toLowerCase()); continue; }
+      const idm = cells[0].replace(/\*/g, '').match(/^FEAT-\d+/i); if (!idm) continue;
+      const c = cols || ['id', 'pri', 'wave', 'comp', 'status', 'title', 'depends', 'assignee'];
+      const get = (...names) => { for (const n of names) { const i = c.indexOf(n); if (i >= 0) return cells[i] || ''; } return ''; };
+      const id = idm[0].toUpperCase(), st = get('status').toLowerCase().replace(/[`*]/g, '').trim();
+      out.set(id, { id, pri: get('pri', 'priority').toLowerCase(), wave: get('wave').toUpperCase(), comp: get('comp', 'components', 'component').toLowerCase(),
+        status: FEAT_ST.indexOf(st) >= 0 ? st : (st || 'todo'), title: get('title'), depends: get('depends'), assignee: get('assignee') });
+    }
+    return out;
+  }
+  const FEAT_ST = ['todo', 'in_progress', 'in_review', 'approved', 'merged', 'blocked', 'dropped'];
   function parseBugs(t) {
     const out = new Map();
     let cols = null;
@@ -436,7 +468,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     this.seen = new Map();             // khử trùng hook ↔ transcript theo tool_use_id
     this.now = 0; this.t0 = 0;
     this.pm = { lastDispatch: 0, lastRead: 0, lastTool: 0 };
-    this.fs = { state: null, bugs: new Map(), blockers: new Map(), bugmeta: {}, reviews: {}, released: false, haveState: false, haveBugs: false, haveBlk: false };
+    this.fs = { state: null, bugs: new Map(), blockers: new Map(), features: new Map(), bugmeta: {}, reviews: {}, released: false, haveState: false, haveBugs: false, haveBlk: false, haveFeat: false };
     this.stepTimes = {}; this.log = []; this.server = { deployTs: 0, failTs: 0 };
     this.lastEditor = { role: null, ts: 0 }; this.editors = {};
     this.count = 0; this.unknownCount = 0; this.ignored = 0; this.otherSessions = new Set();
@@ -681,10 +713,10 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
       if (r.toolHistory.length > 50) r.toolHistory.shift();
       // ai vừa sửa BUGS.md / file bug (kể cả qua Bash sed): dùng để biết ai đổi trạng thái bug
       const touched = (e.touch || []).join(' ') + ' ' + (/^(Write|Edit|MultiEdit|Bash)$/.test(e.tool) ? (e.summary || '') : '');
-      if (/BUGS\.md|BUG-\d+/.test(touched) && (!/^(Read|Grep|Glob)$/.test(e.tool))) {
+      if (/BUGS\.md|FEATURES\.md|(?:BUG|FEAT)-\d+/.test(touched) && (!/^(Read|Grep|Glob)$/.test(e.tool))) {
         this.lastEditor = { role: r.id, ts: e.ts };
         const ed = this.editors[r.id] || (this.editors[r.id] = { ts: 0, bugs: {} });
-        ed.ts = e.ts; const ids = touched.match(/BUG-\d+/g) || []; for (const id of ids) ed.bugs[id] = e.ts;
+        ed.ts = e.ts; const ids = touched.match(/(?:BUG|FEAT)-\d+/g) || []; for (const id of ids) ed.bugs[id] = e.ts;
       }
     } else {
       for (let i = r.toolHistory.length - 1; i >= 0; i--) { const h = r.toolHistory[i]; if (h.ok === null && (!e.tuid || h.tuid === e.tuid)) { h.ok = e.ok !== false; h.end = e.ts; break; } }
@@ -742,6 +774,18 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
         }
         if (first) for (const [id, b] of nb) b.by = normRole((fs.bugmeta[id] || {}).found_by) || compRole(b.comp);
         fs.bugs = nb; fs.haveBugs = true;
+      } else if (/FEATURES\.md$/.test(f)) {
+        const nf = parseFeatures(text), first = !fs.haveFeat && !!e.init;
+        for (const [id, x] of nf) {
+          const o = fs.features.get(id);
+          if (!o) { if (!first && fs.haveFeat) this.addLog(e.ts, 'ba', '🧩', 'tính năng mới ' + id + ' ' + x.title.slice(0, 70), { source: 'fs' }); continue; }
+          if (o.status === x.status) continue;
+          const exp = FEAT_ACTOR[x.status] || 'pm', ed = this.whoEdited(id, e.ts, exp), actor = ed || exp;
+          this.addLog(e.ts, actor, x.status === 'merged' ? '🧩' : '🔁', id + ': ' + o.status + ' → ' + x.status + (x.status === 'merged' && x.wave ? ' (' + x.wave + ')' : ''), { source: 'fs', inferred: !ed });
+          this.act('feat_status', { id, from: o.status, to: x.status, by: actor, title: x.title });
+        }
+        if (!fs.haveFeat && nf.size && !first) this.addLog(e.ts, 'ba', '🧩', 'chia ' + nf.size + ' tính năng (qa/FEATURES.md)', { source: 'fs' });
+        fs.features = nf; fs.haveFeat = true;
       } else if (/BLOCKERS\.md$/.test(f)) {
         const nb = parseBlockers(text), first = !fs.haveBlk && !!e.init;
         for (const [id, b] of nb) {
@@ -784,6 +828,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     }
     return null;
   };
+  const FEAT_ACTOR = { in_progress: 'dev', in_review: 'dev', approved: 'reviewer', merged: 'devops', blocked: 'dev', dropped: 'pm', todo: 'ba' };
   function statusActor(s, finder) { return { in_progress: 'dev', in_review: 'devops', done: finder, reopened: finder, cannot_reproduce: 'dev', wontfix: 'ba' }[s] || finder || 'pm'; }
 
   // ---------- chuyển trạng thái theo thời gian ----------
@@ -862,9 +907,33 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     const pi = (p) => { const i = PRIS.indexOf(p); return i < 0 ? 9 : i; };
     return out.sort((a, b) => (b.inLevel - a.inLevel) || (pi(a.pri) - pi(b.pri)) || ((SO[a.status] ?? 5) - (SO[b.status] ?? 5)) || (a.id < b.id ? -1 : 1));
   };
+  // đang build: STATE có GIAI ĐOẠN: BUILD, hoặc chưa ghi giai đoạn mà đã có FEATURES.md và chưa có bug nào
+  Engine.prototype.building = function () {
+    const kv = (this.fs.state && this.fs.state.kv) || {};
+    if (kv.phase) return /BUILD/i.test(kv.phase);
+    return this.fs.features.size > 0 && this.fs.bugs.size === 0;
+  };
+  // đếm tính năng: dropped không tính vào tổng
+  Engine.prototype.featCounts = function () {
+    const c = { total: 0, dropped: 0, st: { todo: 0, in_progress: 0, in_review: 0, approved: 0, merged: 0, blocked: 0 }, waves: new Set() };
+    for (const [, x] of this.fs.features) {
+      if (x.status === 'dropped') { c.dropped++; continue; }
+      c.total++; c.st[x.status in c.st ? x.status : 'todo']++;
+      if (/^B[1-9]\d*$/.test(x.wave)) c.waves.add(x.wave); // B0 = nền móng, không tính như STATE 'Đợt build: n/total'
+    }
+    c.waveTotal = c.waves.size; delete c.waves;
+    return c;
+  };
+  // tính năng chưa ghép, xếp: blocked → đang làm → chờ review → đã duyệt → todo; rồi theo đợt, id
+  Engine.prototype.openFeatures = function () {
+    const SO = { blocked: 0, in_progress: 1, in_review: 2, approved: 3, todo: 4 }, out = [];
+    for (const [, x] of this.fs.features) if (x.status !== 'merged' && x.status !== 'dropped') out.push(x);
+    const wn = (w) => parseInt((w || '').replace(/\D/g, ''), 10) || 99;
+    return out.sort((a, b) => ((SO[a.status] ?? 5) - (SO[b.status] ?? 5)) || (wn(a.wave) - wn(b.wave)) || (a.id < b.id ? -1 : 1));
+  };
   function fmtDur(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + 'p' : '') + (s % 60) + 's'; }
 
-  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseLevel, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
+  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseLevel, parseBugs, parseBlockers, parseFeatures, parseWave, FEAT_ST, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
 
 // ==== src/sprites.js ====
@@ -1511,6 +1580,13 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
         if (ac.to === 'in_review') fx.flash('server');
         break;
       }
+      case 'feat_status': {
+        if (ac.to === 'in_progress') A.dev.say('🛠', 1.2);
+        if (ac.to === 'approved') A.reviewer.say('👍', 1.4);
+        if (ac.to === 'merged') { fx.flash('server'); fx.sparkle(A.devops.px()); G.Audio && G.Audio.play('ting'); }
+        if (ac.to === 'blocked') A.dev.say('❗', 1.6);
+        break;
+      }
       case 'review': {
         const r = A.reviewer;
         if (ac.verdict === 'REQUEST_CHANGES') {
@@ -1645,6 +1721,10 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
   const M = G.MAP, S = G.Sprites, TILE = M.TILE, LW = M.W * TILE, LH = M.H * TILE;
   const PRI = { urgent: '#e33b3b', high: '#f08a24', medium: '#e9c932', low: '#9aa0a8' };
   const COL = { open: 0, reopened: 0, in_progress: 1, cannot_reproduce: 1, in_review: 2, done: 3, wontfix: 3 };
+  // giai đoạn build: Kanban đổi sang tính năng FEAT (qa/FEATURES.md)
+  const FCOL = { todo: 0, blocked: 0, in_progress: 1, in_review: 2, approved: 2, merged: 3 };
+  const FCLR = { must: '#2f6fd6', optional: '#9aa0a8', should: '#7aa7e8', could: '#9aa0a8', blocked: '#e33b3b' };
+  const FNAMES = ['TODO', 'DEV', 'REVIEW', 'MERGED'], FHEAD = ['#9aa0a8', '#f0a040', '#8a5cd6', '#5ac07a'];
   const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual', 'designer': 'wide' };
 
   function Renderer(canvas, engine, director) {
@@ -1681,8 +1761,10 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
   // vị trí thẻ trong cột Kanban
   Renderer.prototype.layout = function () {
     const K = M.KANBAN, cw = K.w / 4, per = Math.floor((cw - 3) / 6), out = new Map();
-    const cols = [[], [], [], []];
-    for (const [id, b] of this.engine.fs.bugs) cols[COL[b.status] !== undefined ? COL[b.status] : 0].push(id);
+    const cols = [[], [], [], []], eng = this.engine;
+    this.featMode = eng.building() && eng.fs.features.size > 0;
+    if (this.featMode) { for (const [id, x] of eng.fs.features) if (x.status !== 'dropped') cols[FCOL[x.status] !== undefined ? FCOL[x.status] : 0].push(id); }
+    else for (const [id, b] of eng.fs.bugs) cols[COL[b.status] !== undefined ? COL[b.status] : 0].push(id);
     this.overflow = [0, 0, 0, 0];
     cols.forEach((ids, ci) => {
       ids.sort();
@@ -1694,11 +1776,13 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     return out;
   };
   Renderer.prototype.updateCards = function (dt) {
-    const L = this.layout(), bugs = this.engine.fs.bugs;
+    const L = this.layout(), bugs = this.engine.fs.bugs, feats = this.engine.fs.features;
     for (const [id, p] of L) {
       let c = this.cards.get(id);
       if (!c) { c = { x: p.x, y: p.y, shake: 0, pop: 0 }; this.cards.set(id, c); }
-      c.tx = p.x; c.ty = p.y; c.pri = bugs.get(id).pri; c.col = p.col;
+      if (this.featMode) { const x = feats.get(id); c.clr = x.status === 'blocked' ? FCLR.blocked : (FCLR[x.pri] || FCLR.must); }
+      else c.clr = PRI[bugs.get(id).pri] || PRI.low;
+      c.tx = p.x; c.ty = p.y; c.col = p.col;
       c.x += (c.tx - c.x) * Math.min(1, dt * 6); c.y += (c.ty - c.y) * Math.min(1, dt * 6);
       c.shake = Math.max(0, c.shake - dt); c.pop = Math.max(0, c.pop - dt);
     }
@@ -1763,11 +1847,12 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     S.drawClock(ctx, M.CLOCK, date);
     // Kanban
     this.updateCards(dt);
+    if (this.featMode) { const K = M.KANBAN, cw = K.w / 4; for (let i = 0; i < 4; i++) { S.R(ctx, K.x + i * cw + 2, K.y + 1, cw - 4, 6, FHEAD[i]); S.text(ctx, FNAMES[i], K.x + i * cw + cw / 2 - FNAMES[i].length * 2, K.y + 2, '#fff'); } }
     for (const [id, c] of this.cards) {
       if (this.flying.has(id)) continue;
       const sx = c.shake > 0 ? Math.round(Math.sin(c.shake * 60) * 1.5) : 0, g = c.pop > 0 ? 1 : 0;
       S.R(ctx, Math.round(c.x + sx) - g + 1, Math.round(c.y) - g + 1, 5 + g * 2, 4 + g * 2, 'rgba(0,0,0,.25)');
-      S.R(ctx, Math.round(c.x + sx) - g, Math.round(c.y) - g, 5 + g * 2, 4 + g * 2, PRI[c.pri] || PRI.low);
+      S.R(ctx, Math.round(c.x + sx) - g, Math.round(c.y) - g, 5 + g * 2, 4 + g * 2, c.clr || PRI.low);
       S.R(ctx, Math.round(c.x + sx) + 2, Math.round(c.y) - g, 1, 1, '#fff');
       if (this.hoverCard === id) { ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(c.x) - 0.5, Math.round(c.y) - 0.5, 6, 5); }
     }
@@ -2001,9 +2086,9 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
       set(el.inf, c, 'inf', v.inferred ? '' : 'none', 'display');
       // nhiều lượt song song cùng vai → nhãn kèm bug đang làm: "Dev 2 · BUG-012,015"
       const b0 = E.base(id), multi = E.SLOTS[b0] && eng.runningOf(b0) > 1;
-      const bugs = multi && r.task ? (String(r.task.desc + ' ' + (r.task.prompt || '').slice(0, 300)).match(/BUG-\d+/g) || []) : [];
+      const bugs = multi && r.task ? (String(r.task.desc + ' ' + (r.task.prompt || '').slice(0, 300)).match(/(?:BUG|FEAT)-\d+/g) || []) : [];
       const uniq = bugs.filter((x, i) => bugs.indexOf(x) === i);
-      const nm = ROLE_NAME(id) + (multi && id === b0 ? ' 1' : ''), sb = uniq.slice(0, 3).map(x => x.replace('BUG-', '#')).join(' ') + (uniq.length > 3 ? '…' : '');
+      const nm = ROLE_NAME(id) + (multi && id === b0 ? ' 1' : ''), sb = uniq.slice(0, 3).map(x => x.replace('BUG-', '#').replace('FEAT-', 'F')).join(' ') + (uniq.length > 3 ? '…' : '');
       set(el.name, c, 'name', nm); set(el.sub, c, 'sub', sb); set(el.sub, c, 'subd', sb ? '' : 'none', 'display');
       el.label = nm + (sb ? ' ' + sb : '');
       // bong bóng: tool hiện tại (ẩn sau 4 s nếu không có sự kiện mới)
@@ -2038,7 +2123,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
 
   // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
   UI.prototype.version = function () {
-    const page = '0.4.5', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const page = '0.5.1', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
     const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
     let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
     if (team && base && team !== base) {
@@ -2065,8 +2150,12 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     let active = 0; for (const id of E.TEAM.concat(E.EXTRA)) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
     $('#active').textContent = active;
     // chuyến fix hiện tại + số dev song song
-    const nd = eng.runningOf('dev'), tr = st.train || '';
-    const trTxt = (tr || nd > 1) ? '🚂 ' + (tr ? 'Chuyến ' + tr : 'Chuyến') + (nd ? ' · ' + nd + ' dev' : '') : '';
+    const nd = eng.runningOf('dev'), tr = st.train || '', kv0 = st.kv || {};
+    let trTxt = (tr || nd > 1) ? '🚂 ' + (tr ? 'Chuyến ' + tr : 'Chuyến') + (nd ? ' · ' + nd + ' dev' : '') : '';
+    if (eng.building()) {   // giai đoạn build: đợt B<n>/tổng thay cho chuyến fix
+      const tot = (String(kv0.waveOf || '').match(/\/\s*(\d+)/) || [])[1] || '';
+      trTxt = '🏗 Đợt ' + (st.wave || '–') + (tot ? '/' + tot : '') + (nd ? ' · ' + nd + ' dev' : '');
+    }
     const te = $('#train'); if (te && te.textContent !== trTxt) { te.textContent = trTxt; te.style.display = trTxt ? '' : 'none'; }
     $('#clock').textContent = app.mode === 'replay' ? fmtT(eng.now) : new Date().toLocaleTimeString('vi-VN', { hour12: false });
     // whiteboard
@@ -2080,6 +2169,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     this.stateBox(st);
     this.capacity();
     this.bugs(eng);
+    this.features(eng);
     // blocker mở (kèm thời gian kẹt; kẹt > 30 phút tô đậm)
     const open = []; for (const [, b] of eng.fs.blockers) if (!b.resolved) open.push(b);
     const blh = open.length ? open.map(b => { const age = b.since ? eng.now - b.since : 0;
@@ -2107,8 +2197,8 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
   };
   // ---------- khung TRẠNG THÁI: dòng khóa-giá trị + các mục nhiều dòng (thu gọn được) ----------
   const LV_ALL = ['urgent', 'high', 'medium', 'low'];
-  const SEC_NAME = { train: '🚂 Chuyến hiện tại', queue: '⏭ Hàng đợi chuyến sau', agents: '🏃 Agent đang chạy', devices: '📱 Phân thiết bị', idle: '💤 Nhàn rỗi' };
-  const SEC_OPEN = { train: true, idle: true };
+  const SEC_NAME = { wave: '🏗 Đợt build hiện tại', featq: '🧩 Tính năng chờ', train: '🚂 Chuyến hiện tại', queue: '⏭ Hàng đợi chuyến sau', agents: '🏃 Agent đang chạy', devices: '📱 Phân thiết bị', idle: '💤 Nhàn rỗi' };
+  const SEC_OPEN = { wave: true, train: true, idle: true };
   const isEmpty = (ls) => !ls.length || (ls.length === 1 && /^\(?\s*(tr[ốo]ng|kh[ôo]ng c[óo]|none|-|–)\s*\)?\.?$/i.test(ls[0]));
   UI.prototype.stateBox = function (st) {
     const kv = st.kv || {}, row = (k, v, cls) => v ? '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>' : '';
@@ -2118,6 +2208,9 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
       const lv = st.level || [];
       const stCls = st.status === 'NEED_HUMAN' ? 'bad' : st.status === 'DONE' ? 'ok' : '';
       h += row('Trạng thái', esc(st.status || 'RUNNING'), stCls);
+      if (kv.phase) h += row('Giai đoạn', esc(kv.phase), /BUILD/i.test(kv.phase) ? 'warn' : '');
+      if (kv.waveOf || st.wave) h += row('Đợt build', esc((st.wave || '') + (kv.waveOf ? ' · ' + kv.waveOf : '')));
+      h += row('Base', esc(kv.base || '')); h += row('Stack', esc(kv.stack || ''));
       h += row('Vòng/Bước', esc((st.round || '0') + ' · ' + (st.stepText || st.step || '–')));
       h += row('Mức fix', LV_ALL.map(p => '<i class="lv p-' + p + (lv.indexOf(p) < 0 ? ' off' : '') + '" title="' + p + (lv.indexOf(p) < 0 ? ' — ngoài mức fix' : ' — trong mức fix') + '">' + p + '</i>').join(''));
       h += row('Môi trường', esc(kv.env || st.env || ''));
@@ -2135,9 +2228,9 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
       const ls = S[k]; if (!ls) continue;
       const empty = isEmpty(ls), n = empty ? 0 : ls.length;
       const open = k in so ? so[k] : (SEC_OPEN[k] && !empty);
-      const badge = k === 'idle' && n ? ' <em class="warn">' + n + '</em>' : k === 'queue' ? ' <em>' + ((ls.join(' ').match(/BUG-\d+/g) || []).filter((x, i, a) => a.indexOf(x) === i).length || n) + '</em>' : n ? ' <em>' + n + '</em>' : '';
+      const badge = k === 'idle' && n ? ' <em class="warn">' + n + '</em>' : k === 'queue' ? ' <em>' + ((ls.join(' ').match(/BUG-\d+/g) || []).filter((x, i, a) => a.indexOf(x) === i).length || n) + '</em>' : k === 'featq' ? ' <em>' + (ls.filter(l => /FEAT-\d+/.test(l)).length || n) + '</em>' : n ? ' <em>' + n + '</em>' : '';
       sh += '<details data-k="' + k + '"' + (open ? ' open' : '') + '><summary>' + SEC_NAME[k] + badge + '</summary>' +
-        (empty ? '<div class="muted">(trống)</div>' : ls.map(l => '<div class="sl">' + esc(l.slice(0, 160)).replace(/\b(BUG-\d+)\b/g, '<b>$1</b>') + '</div>').join('')) + '</details>';
+        (empty ? '<div class="muted">(trống)</div>' : ls.map(l => '<div class="sl">' + esc(l.slice(0, 160)).replace(/\b((?:BUG|FEAT)-\d+)\b/g, '<b>$1</b>') + '</div>').join('')) + '</details>';
     }
     if (box.dataset.v !== sh) { box.dataset.v = sh; box.innerHTML = sh; }
   };
@@ -2178,6 +2271,26 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
       '<span class="s s-' + esc(b.status) + '">' + esc(ST_VI[b.status] || b.status) + '</span>' + (b.retest ? '<span class="rt" title="số lần retest fail">↻' + b.retest + '</span>' : '') +
       (b.assignee ? '<span class="as">' + esc(b.assignee) + '</span>' : '') + '</a>').join('') + (more > 0 ? '<div class="muted">+' + more + ' bug khác — mở qa/BUGS.md</div>' : ''));
   };
+  // ---------- TÍNH NĂNG (qa/FEATURES.md, dự án làm bằng /team-build) ----------
+  const FST = ['in_progress', 'in_review', 'approved', 'todo', 'blocked'];
+  const FST_VI = { todo: 'chờ làm', in_progress: 'đang làm', in_review: 'chờ review', approved: 'đã duyệt', merged: 'đã ghép', blocked: 'kẹt', dropped: 'bỏ' };
+  UI.prototype.features = function (eng) {
+    const wrap = $('#featWrap'); if (!wrap) return;
+    const show = eng.fs.features.size > 0;
+    wrap.style.display = show ? '' : 'none'; if (!show) return;
+    const c = eng.featCounts(), pct = c.total ? c.st.merged / c.total * 100 : 0;
+    const segs = ['merged'].concat(FST).filter(k => c.st[k]);
+    let h = '<div class="lvsum"><span class="big ok">' + c.st.merged + '/' + c.total + '</span> tính năng đã ghép' +
+      ' <span class="muted">· ' + (c.waveTotal ? c.waveTotal + ' đợt' : '') + (c.dropped ? ' · bỏ ' + c.dropped : '') + '</span></div>' +
+      '<div class="meter" title="đã ghép / tổng (không tính bỏ)"><i style="width:' + pct.toFixed(0) + '%"></i><span>' + pct.toFixed(0) + '%</span></div>';
+    if (segs.length > 1) h += '<div class="slg">' + segs.map(k => '<span><i class="f-' + k + '"></i>' + FST_VI[k] + ' ' + c.st[k] + '</span>').join('') + '</div>';
+    put('#featStat', h);
+    const L = eng.openFeatures(), top = L.slice(0, 8), more = L.length - top.length;
+    put('#featList', top.map(x => '<a class="br' + (x.status === 'blocked' ? ' hot' : '') + (x.status === 'todo' ? ' off' : '') + '" href="../FEATURES.md" target="_blank" title="' + esc(x.title + (x.depends && x.depends !== '-' ? ' · chờ ' + x.depends : '')) + '">' +
+      '<b>' + esc(x.id.replace('FEAT-', 'F')) + '</b><span class="t">' + esc(x.title || '–') + '</span>' + (x.wave ? '<span class="as">' + esc(x.wave) + '</span>' : '') +
+      '<span class="s f-' + esc(x.status) + '">' + esc(FST_VI[x.status] || x.status) + '</span>' + (x.assignee && x.assignee !== '-' ? '<span class="as">' + esc(x.assignee) + '</span>' : '') + '</a>').join('') +
+      (more > 0 ? '<div class="muted">+' + more + ' tính năng khác — mở qa/FEATURES.md</div>' : (L.length ? '' : '<div class="muted">đã ghép hết tính năng</div>')));
+  };
   UI.prototype.detail = function (id) {
     this.sel = id;
     const eng = this.app.engine, r = eng.roles[id], v = eng.view(id), p = $('#detail');
@@ -2198,7 +2311,12 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
   UI.prototype.tooltip = function (id, x, y) {
     const tip = $('#tip');
     if (!id) { tip.style.display = 'none'; return; }
-    const eng = this.app.engine, b = eng.fs.bugs.get(id), m = eng.fs.bugmeta[id] || {};
+    const eng = this.app.engine, b = eng.fs.bugs.get(id), m = eng.fs.bugmeta[id] || {}, f = eng.fs.features.get(id);
+    if (f) {
+      tip.innerHTML = '<b>' + esc(id) + '</b> <span class="pri">' + esc(f.pri || '') + '</span> · ' + esc(FST_VI[f.status] || f.status) + (f.wave ? ' · ' + esc(f.wave) : '') + '<br>' + esc(f.title || '') +
+        '<br><i>' + esc(f.comp || '') + ' · dev: ' + esc(f.assignee || '-') + (f.depends && f.depends !== '-' ? ' · cần ' + esc(f.depends) : '') + '</i>';
+      tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; return;
+    }
     if (!b) { tip.style.display = 'none'; return; }
     tip.innerHTML = '<b>' + esc(id) + '</b> <span class="pri p-' + esc(b.pri) + '">' + esc(b.pri) + '</span> · ' + esc(b.status) + '<br>' + esc(b.title || m.title || '') + '<br><i>assignee: ' + esc(b.assignee || m.assignee || '-') + ' · tìm bởi: ' + esc(b.by || m.found_by || '?') + '</i>';
     tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px';
@@ -2507,6 +2625,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     $('#overlay').addEventListener('click', (ev) => {
       const [lx, ly] = toLogic(ev);
       const card = app.renderer.cardAt(lx, ly);
+      if (card && /^FEAT-/.test(card)) { window.open('../FEATURES.md', '_blank'); return; }
       if (card) { const m = app.engine.fs.bugmeta[card]; window.open(m && m.file ? '../bugs/' + encodeURIComponent(m.file) : '../BUGS.md', '_blank'); return; }
       const who = app.renderer.actorAt(lx, ly) || (ev.target.closest('.au') && ev.target.closest('.au').dataset.role);
       if (who) app.ui.detail(who);

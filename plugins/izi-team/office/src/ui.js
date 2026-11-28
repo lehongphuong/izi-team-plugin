@@ -41,9 +41,9 @@
       set(el.inf, c, 'inf', v.inferred ? '' : 'none', 'display');
       // nhiều lượt song song cùng vai → nhãn kèm bug đang làm: "Dev 2 · BUG-012,015"
       const b0 = E.base(id), multi = E.SLOTS[b0] && eng.runningOf(b0) > 1;
-      const bugs = multi && r.task ? (String(r.task.desc + ' ' + (r.task.prompt || '').slice(0, 300)).match(/BUG-\d+/g) || []) : [];
+      const bugs = multi && r.task ? (String(r.task.desc + ' ' + (r.task.prompt || '').slice(0, 300)).match(/(?:BUG|FEAT)-\d+/g) || []) : [];
       const uniq = bugs.filter((x, i) => bugs.indexOf(x) === i);
-      const nm = ROLE_NAME(id) + (multi && id === b0 ? ' 1' : ''), sb = uniq.slice(0, 3).map(x => x.replace('BUG-', '#')).join(' ') + (uniq.length > 3 ? '…' : '');
+      const nm = ROLE_NAME(id) + (multi && id === b0 ? ' 1' : ''), sb = uniq.slice(0, 3).map(x => x.replace('BUG-', '#').replace('FEAT-', 'F')).join(' ') + (uniq.length > 3 ? '…' : '');
       set(el.name, c, 'name', nm); set(el.sub, c, 'sub', sb); set(el.sub, c, 'subd', sb ? '' : 'none', 'display');
       el.label = nm + (sb ? ' ' + sb : '');
       // bong bóng: tool hiện tại (ẩn sau 4 s nếu không có sự kiện mới)
@@ -105,8 +105,12 @@
     let active = 0; for (const id of E.TEAM.concat(E.EXTRA)) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
     $('#active').textContent = active;
     // chuyến fix hiện tại + số dev song song
-    const nd = eng.runningOf('dev'), tr = st.train || '';
-    const trTxt = (tr || nd > 1) ? '🚂 ' + (tr ? 'Chuyến ' + tr : 'Chuyến') + (nd ? ' · ' + nd + ' dev' : '') : '';
+    const nd = eng.runningOf('dev'), tr = st.train || '', kv0 = st.kv || {};
+    let trTxt = (tr || nd > 1) ? '🚂 ' + (tr ? 'Chuyến ' + tr : 'Chuyến') + (nd ? ' · ' + nd + ' dev' : '') : '';
+    if (eng.building()) {   // giai đoạn build: đợt B<n>/tổng thay cho chuyến fix
+      const tot = (String(kv0.waveOf || '').match(/\/\s*(\d+)/) || [])[1] || '';
+      trTxt = '🏗 Đợt ' + (st.wave || '–') + (tot ? '/' + tot : '') + (nd ? ' · ' + nd + ' dev' : '');
+    }
     const te = $('#train'); if (te && te.textContent !== trTxt) { te.textContent = trTxt; te.style.display = trTxt ? '' : 'none'; }
     $('#clock').textContent = app.mode === 'replay' ? fmtT(eng.now) : new Date().toLocaleTimeString('vi-VN', { hour12: false });
     // whiteboard
@@ -120,6 +124,7 @@
     this.stateBox(st);
     this.capacity();
     this.bugs(eng);
+    this.features(eng);
     // blocker mở (kèm thời gian kẹt; kẹt > 30 phút tô đậm)
     const open = []; for (const [, b] of eng.fs.blockers) if (!b.resolved) open.push(b);
     const blh = open.length ? open.map(b => { const age = b.since ? eng.now - b.since : 0;
@@ -147,8 +152,8 @@
   };
   // ---------- khung TRẠNG THÁI: dòng khóa-giá trị + các mục nhiều dòng (thu gọn được) ----------
   const LV_ALL = ['urgent', 'high', 'medium', 'low'];
-  const SEC_NAME = { train: '🚂 Chuyến hiện tại', queue: '⏭ Hàng đợi chuyến sau', agents: '🏃 Agent đang chạy', devices: '📱 Phân thiết bị', idle: '💤 Nhàn rỗi' };
-  const SEC_OPEN = { train: true, idle: true };
+  const SEC_NAME = { wave: '🏗 Đợt build hiện tại', featq: '🧩 Tính năng chờ', train: '🚂 Chuyến hiện tại', queue: '⏭ Hàng đợi chuyến sau', agents: '🏃 Agent đang chạy', devices: '📱 Phân thiết bị', idle: '💤 Nhàn rỗi' };
+  const SEC_OPEN = { wave: true, train: true, idle: true };
   const isEmpty = (ls) => !ls.length || (ls.length === 1 && /^\(?\s*(tr[ốo]ng|kh[ôo]ng c[óo]|none|-|–)\s*\)?\.?$/i.test(ls[0]));
   UI.prototype.stateBox = function (st) {
     const kv = st.kv || {}, row = (k, v, cls) => v ? '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>' : '';
@@ -158,6 +163,9 @@
       const lv = st.level || [];
       const stCls = st.status === 'NEED_HUMAN' ? 'bad' : st.status === 'DONE' ? 'ok' : '';
       h += row('Trạng thái', esc(st.status || 'RUNNING'), stCls);
+      if (kv.phase) h += row('Giai đoạn', esc(kv.phase), /BUILD/i.test(kv.phase) ? 'warn' : '');
+      if (kv.waveOf || st.wave) h += row('Đợt build', esc((st.wave || '') + (kv.waveOf ? ' · ' + kv.waveOf : '')));
+      h += row('Base', esc(kv.base || '')); h += row('Stack', esc(kv.stack || ''));
       h += row('Vòng/Bước', esc((st.round || '0') + ' · ' + (st.stepText || st.step || '–')));
       h += row('Mức fix', LV_ALL.map(p => '<i class="lv p-' + p + (lv.indexOf(p) < 0 ? ' off' : '') + '" title="' + p + (lv.indexOf(p) < 0 ? ' — ngoài mức fix' : ' — trong mức fix') + '">' + p + '</i>').join(''));
       h += row('Môi trường', esc(kv.env || st.env || ''));
@@ -175,9 +183,9 @@
       const ls = S[k]; if (!ls) continue;
       const empty = isEmpty(ls), n = empty ? 0 : ls.length;
       const open = k in so ? so[k] : (SEC_OPEN[k] && !empty);
-      const badge = k === 'idle' && n ? ' <em class="warn">' + n + '</em>' : k === 'queue' ? ' <em>' + ((ls.join(' ').match(/BUG-\d+/g) || []).filter((x, i, a) => a.indexOf(x) === i).length || n) + '</em>' : n ? ' <em>' + n + '</em>' : '';
+      const badge = k === 'idle' && n ? ' <em class="warn">' + n + '</em>' : k === 'queue' ? ' <em>' + ((ls.join(' ').match(/BUG-\d+/g) || []).filter((x, i, a) => a.indexOf(x) === i).length || n) + '</em>' : k === 'featq' ? ' <em>' + (ls.filter(l => /FEAT-\d+/.test(l)).length || n) + '</em>' : n ? ' <em>' + n + '</em>' : '';
       sh += '<details data-k="' + k + '"' + (open ? ' open' : '') + '><summary>' + SEC_NAME[k] + badge + '</summary>' +
-        (empty ? '<div class="muted">(trống)</div>' : ls.map(l => '<div class="sl">' + esc(l.slice(0, 160)).replace(/\b(BUG-\d+)\b/g, '<b>$1</b>') + '</div>').join('')) + '</details>';
+        (empty ? '<div class="muted">(trống)</div>' : ls.map(l => '<div class="sl">' + esc(l.slice(0, 160)).replace(/\b((?:BUG|FEAT)-\d+)\b/g, '<b>$1</b>') + '</div>').join('')) + '</details>';
     }
     if (box.dataset.v !== sh) { box.dataset.v = sh; box.innerHTML = sh; }
   };
@@ -218,6 +226,26 @@
       '<span class="s s-' + esc(b.status) + '">' + esc(ST_VI[b.status] || b.status) + '</span>' + (b.retest ? '<span class="rt" title="số lần retest fail">↻' + b.retest + '</span>' : '') +
       (b.assignee ? '<span class="as">' + esc(b.assignee) + '</span>' : '') + '</a>').join('') + (more > 0 ? '<div class="muted">+' + more + ' bug khác — mở qa/BUGS.md</div>' : ''));
   };
+  // ---------- TÍNH NĂNG (qa/FEATURES.md, dự án làm bằng /team-build) ----------
+  const FST = ['in_progress', 'in_review', 'approved', 'todo', 'blocked'];
+  const FST_VI = { todo: 'chờ làm', in_progress: 'đang làm', in_review: 'chờ review', approved: 'đã duyệt', merged: 'đã ghép', blocked: 'kẹt', dropped: 'bỏ' };
+  UI.prototype.features = function (eng) {
+    const wrap = $('#featWrap'); if (!wrap) return;
+    const show = eng.fs.features.size > 0;
+    wrap.style.display = show ? '' : 'none'; if (!show) return;
+    const c = eng.featCounts(), pct = c.total ? c.st.merged / c.total * 100 : 0;
+    const segs = ['merged'].concat(FST).filter(k => c.st[k]);
+    let h = '<div class="lvsum"><span class="big ok">' + c.st.merged + '/' + c.total + '</span> tính năng đã ghép' +
+      ' <span class="muted">· ' + (c.waveTotal ? c.waveTotal + ' đợt' : '') + (c.dropped ? ' · bỏ ' + c.dropped : '') + '</span></div>' +
+      '<div class="meter" title="đã ghép / tổng (không tính bỏ)"><i style="width:' + pct.toFixed(0) + '%"></i><span>' + pct.toFixed(0) + '%</span></div>';
+    if (segs.length > 1) h += '<div class="slg">' + segs.map(k => '<span><i class="f-' + k + '"></i>' + FST_VI[k] + ' ' + c.st[k] + '</span>').join('') + '</div>';
+    put('#featStat', h);
+    const L = eng.openFeatures(), top = L.slice(0, 8), more = L.length - top.length;
+    put('#featList', top.map(x => '<a class="br' + (x.status === 'blocked' ? ' hot' : '') + (x.status === 'todo' ? ' off' : '') + '" href="../FEATURES.md" target="_blank" title="' + esc(x.title + (x.depends && x.depends !== '-' ? ' · chờ ' + x.depends : '')) + '">' +
+      '<b>' + esc(x.id.replace('FEAT-', 'F')) + '</b><span class="t">' + esc(x.title || '–') + '</span>' + (x.wave ? '<span class="as">' + esc(x.wave) + '</span>' : '') +
+      '<span class="s f-' + esc(x.status) + '">' + esc(FST_VI[x.status] || x.status) + '</span>' + (x.assignee && x.assignee !== '-' ? '<span class="as">' + esc(x.assignee) + '</span>' : '') + '</a>').join('') +
+      (more > 0 ? '<div class="muted">+' + more + ' tính năng khác — mở qa/FEATURES.md</div>' : (L.length ? '' : '<div class="muted">đã ghép hết tính năng</div>')));
+  };
   UI.prototype.detail = function (id) {
     this.sel = id;
     const eng = this.app.engine, r = eng.roles[id], v = eng.view(id), p = $('#detail');
@@ -238,7 +266,12 @@
   UI.prototype.tooltip = function (id, x, y) {
     const tip = $('#tip');
     if (!id) { tip.style.display = 'none'; return; }
-    const eng = this.app.engine, b = eng.fs.bugs.get(id), m = eng.fs.bugmeta[id] || {};
+    const eng = this.app.engine, b = eng.fs.bugs.get(id), m = eng.fs.bugmeta[id] || {}, f = eng.fs.features.get(id);
+    if (f) {
+      tip.innerHTML = '<b>' + esc(id) + '</b> <span class="pri">' + esc(f.pri || '') + '</span> · ' + esc(FST_VI[f.status] || f.status) + (f.wave ? ' · ' + esc(f.wave) : '') + '<br>' + esc(f.title || '') +
+        '<br><i>' + esc(f.comp || '') + ' · dev: ' + esc(f.assignee || '-') + (f.depends && f.depends !== '-' ? ' · cần ' + esc(f.depends) : '') + '</i>';
+      tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; return;
+    }
     if (!b) { tip.style.display = 'none'; return; }
     tip.innerHTML = '<b>' + esc(id) + '</b> <span class="pri p-' + esc(b.pri) + '">' + esc(b.pri) + '</span> · ' + esc(b.status) + '<br>' + esc(b.title || m.title || '') + '<br><i>assignee: ' + esc(b.assignee || m.assignee || '-') + ' · tìm bởi: ' + esc(b.by || m.found_by || '?') + '</i>';
     tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px';

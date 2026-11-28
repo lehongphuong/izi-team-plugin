@@ -53,6 +53,7 @@
       round: g(/^\s*\**V[òo]ng\**\s*[:=]\s*(\d+)/mi),
       step: stepNum, stepText: stepLine.slice(0, 90),
       train: parseTrain(t),
+      wave: parseWave(t),
       level: parseLevel(t),
       kv, sections,
       human: status === 'NEED_HUMAN' ? needHuman(t) : null,
@@ -61,10 +62,13 @@
   }
   // dòng "khóa: giá trị" ở đầu STATE.md (chấp nhận in đậm **Khóa**:)
   const KV = [['env', 'ENV_MODE'], ['deploy', 'DEPLOY_PERMISSION'], ['level', 'M[ỨứUu]C\\s*FIX'], ['batch', 'Đ[ợo]t'], ['scope', 'Ph[ạa]m vi'],
-    ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng']];
+    ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng'],
+    // giai đoạn build (skill team-build): "Đợt build" không bị khóa "Đợt" bắt nhầm vì sau "Đợt" phải là dấu ':'
+    ['phase', 'GIAI\\s*Đo[ạa]n'], ['base', 'BASE'], ['stack', 'STACK'], ['waveOf', 'Đ[ợo]t\\s*build'], ['strict', 'BUILD_STRICT']];
   // các mục nhiều dòng PM ghi trong STATE.md (team/SKILL.md › qa/STATE.md)
   const SECTIONS = [['train', 'Chuy[ếe]n hi[ệe]n t[ạa]i'], ['queue', 'H[àa]ng đ[ợo]i chuy[ếe]n sau'], ['agents', 'Agent đang ch[ạa]y'],
-    ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i']];
+    ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i'],
+    ['wave', 'Đ[ợo]t hi[ệe]n t[ạa]i'], ['featq', 'T[íi]nh n[ăa]ng ch[ờo]']];
   const ANY_LABEL = new RegExp('^\\**\\s*(?:' + KV.concat(SECTIONS).map(x => x[1]).concat(['STATUS', 'V[òo]ng', 'B[ưu][ớo]c', 'Nh[ậa]t k[ýy]']).join('|') + ')\\s*\\**\\s*[:=]', 'i');
   // Mục dạng tiêu đề "## Tên" → tới tiêu đề kế tiếp; dạng nhãn "Tên: …" → tới dòng trống hoặc nhãn khác. → mảng dòng (≤12) | null
   function section(t, re) {
@@ -108,6 +112,31 @@
     let sec = t.slice(i, i + 600); const j = sec.slice(10).search(/\n\s*(#|\*\*|H[àa]ng đợi|Nh[ậa]t k[ýy]|Ph[âa]n thi)/i); if (j >= 0) sec = sec.slice(0, j + 10);
     return (sec.match(/\bT(\d+)\b/) || [''])[0];
   }
+  // đợt build: B<n> đầu tiên trong mục "Đợt hiện tại"; không có → số trong dòng "Đợt build: n/tổng"
+  function parseWave(t) {
+    const i = t.search(/Đ[ợo]t hi[ệe]n t[ạa]i/i);
+    if (i >= 0) { let sec = t.slice(i, i + 600); const j = sec.slice(10).search(/\n\s*(#|\*\*)/); if (j >= 0) sec = sec.slice(0, j + 10); const m = sec.match(/\bB(\d+)\b/); if (m) return m[0]; }
+    const m = t.match(/^\s*\**\s*Đ[ợo]t\s*build\s*\**\s*[:=]\s*\**\s*B?(\d+)/mi);
+    return m ? 'B' + m[1] : '';
+  }
+  // qa/FEATURES.md: | ID | Pri | Wave | Comp | Status | Title | Depends | Assignee | (đọc theo tên cột nếu có dòng tiêu đề)
+  function parseFeatures(t) {
+    const out = new Map();
+    let cols = null;
+    for (const line of t.split('\n')) {
+      if (!/^\s*\|/.test(line)) continue;
+      const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      if (/^ID$/i.test(cells[0])) { cols = cells.map(c => c.toLowerCase()); continue; }
+      const idm = cells[0].replace(/\*/g, '').match(/^FEAT-\d+/i); if (!idm) continue;
+      const c = cols || ['id', 'pri', 'wave', 'comp', 'status', 'title', 'depends', 'assignee'];
+      const get = (...names) => { for (const n of names) { const i = c.indexOf(n); if (i >= 0) return cells[i] || ''; } return ''; };
+      const id = idm[0].toUpperCase(), st = get('status').toLowerCase().replace(/[`*]/g, '').trim();
+      out.set(id, { id, pri: get('pri', 'priority').toLowerCase(), wave: get('wave').toUpperCase(), comp: get('comp', 'components', 'component').toLowerCase(),
+        status: FEAT_ST.indexOf(st) >= 0 ? st : (st || 'todo'), title: get('title'), depends: get('depends'), assignee: get('assignee') });
+    }
+    return out;
+  }
+  const FEAT_ST = ['todo', 'in_progress', 'in_review', 'approved', 'merged', 'blocked', 'dropped'];
   function parseBugs(t) {
     const out = new Map();
     let cols = null;
@@ -171,7 +200,7 @@
     this.seen = new Map();             // khử trùng hook ↔ transcript theo tool_use_id
     this.now = 0; this.t0 = 0;
     this.pm = { lastDispatch: 0, lastRead: 0, lastTool: 0 };
-    this.fs = { state: null, bugs: new Map(), blockers: new Map(), bugmeta: {}, reviews: {}, released: false, haveState: false, haveBugs: false, haveBlk: false };
+    this.fs = { state: null, bugs: new Map(), blockers: new Map(), features: new Map(), bugmeta: {}, reviews: {}, released: false, haveState: false, haveBugs: false, haveBlk: false, haveFeat: false };
     this.stepTimes = {}; this.log = []; this.server = { deployTs: 0, failTs: 0 };
     this.lastEditor = { role: null, ts: 0 }; this.editors = {};
     this.count = 0; this.unknownCount = 0; this.ignored = 0; this.otherSessions = new Set();
@@ -416,10 +445,10 @@
       if (r.toolHistory.length > 50) r.toolHistory.shift();
       // ai vừa sửa BUGS.md / file bug (kể cả qua Bash sed): dùng để biết ai đổi trạng thái bug
       const touched = (e.touch || []).join(' ') + ' ' + (/^(Write|Edit|MultiEdit|Bash)$/.test(e.tool) ? (e.summary || '') : '');
-      if (/BUGS\.md|BUG-\d+/.test(touched) && (!/^(Read|Grep|Glob)$/.test(e.tool))) {
+      if (/BUGS\.md|FEATURES\.md|(?:BUG|FEAT)-\d+/.test(touched) && (!/^(Read|Grep|Glob)$/.test(e.tool))) {
         this.lastEditor = { role: r.id, ts: e.ts };
         const ed = this.editors[r.id] || (this.editors[r.id] = { ts: 0, bugs: {} });
-        ed.ts = e.ts; const ids = touched.match(/BUG-\d+/g) || []; for (const id of ids) ed.bugs[id] = e.ts;
+        ed.ts = e.ts; const ids = touched.match(/(?:BUG|FEAT)-\d+/g) || []; for (const id of ids) ed.bugs[id] = e.ts;
       }
     } else {
       for (let i = r.toolHistory.length - 1; i >= 0; i--) { const h = r.toolHistory[i]; if (h.ok === null && (!e.tuid || h.tuid === e.tuid)) { h.ok = e.ok !== false; h.end = e.ts; break; } }
@@ -477,6 +506,18 @@
         }
         if (first) for (const [id, b] of nb) b.by = normRole((fs.bugmeta[id] || {}).found_by) || compRole(b.comp);
         fs.bugs = nb; fs.haveBugs = true;
+      } else if (/FEATURES\.md$/.test(f)) {
+        const nf = parseFeatures(text), first = !fs.haveFeat && !!e.init;
+        for (const [id, x] of nf) {
+          const o = fs.features.get(id);
+          if (!o) { if (!first && fs.haveFeat) this.addLog(e.ts, 'ba', '🧩', 'tính năng mới ' + id + ' ' + x.title.slice(0, 70), { source: 'fs' }); continue; }
+          if (o.status === x.status) continue;
+          const exp = FEAT_ACTOR[x.status] || 'pm', ed = this.whoEdited(id, e.ts, exp), actor = ed || exp;
+          this.addLog(e.ts, actor, x.status === 'merged' ? '🧩' : '🔁', id + ': ' + o.status + ' → ' + x.status + (x.status === 'merged' && x.wave ? ' (' + x.wave + ')' : ''), { source: 'fs', inferred: !ed });
+          this.act('feat_status', { id, from: o.status, to: x.status, by: actor, title: x.title });
+        }
+        if (!fs.haveFeat && nf.size && !first) this.addLog(e.ts, 'ba', '🧩', 'chia ' + nf.size + ' tính năng (qa/FEATURES.md)', { source: 'fs' });
+        fs.features = nf; fs.haveFeat = true;
       } else if (/BLOCKERS\.md$/.test(f)) {
         const nb = parseBlockers(text), first = !fs.haveBlk && !!e.init;
         for (const [id, b] of nb) {
@@ -519,6 +560,7 @@
     }
     return null;
   };
+  const FEAT_ACTOR = { in_progress: 'dev', in_review: 'dev', approved: 'reviewer', merged: 'devops', blocked: 'dev', dropped: 'pm', todo: 'ba' };
   function statusActor(s, finder) { return { in_progress: 'dev', in_review: 'devops', done: finder, reopened: finder, cannot_reproduce: 'dev', wontfix: 'ba' }[s] || finder || 'pm'; }
 
   // ---------- chuyển trạng thái theo thời gian ----------
@@ -597,7 +639,31 @@
     const pi = (p) => { const i = PRIS.indexOf(p); return i < 0 ? 9 : i; };
     return out.sort((a, b) => (b.inLevel - a.inLevel) || (pi(a.pri) - pi(b.pri)) || ((SO[a.status] ?? 5) - (SO[b.status] ?? 5)) || (a.id < b.id ? -1 : 1));
   };
+  // đang build: STATE có GIAI ĐOẠN: BUILD, hoặc chưa ghi giai đoạn mà đã có FEATURES.md và chưa có bug nào
+  Engine.prototype.building = function () {
+    const kv = (this.fs.state && this.fs.state.kv) || {};
+    if (kv.phase) return /BUILD/i.test(kv.phase);
+    return this.fs.features.size > 0 && this.fs.bugs.size === 0;
+  };
+  // đếm tính năng: dropped không tính vào tổng
+  Engine.prototype.featCounts = function () {
+    const c = { total: 0, dropped: 0, st: { todo: 0, in_progress: 0, in_review: 0, approved: 0, merged: 0, blocked: 0 }, waves: new Set() };
+    for (const [, x] of this.fs.features) {
+      if (x.status === 'dropped') { c.dropped++; continue; }
+      c.total++; c.st[x.status in c.st ? x.status : 'todo']++;
+      if (/^B[1-9]\d*$/.test(x.wave)) c.waves.add(x.wave); // B0 = nền móng, không tính như STATE 'Đợt build: n/total'
+    }
+    c.waveTotal = c.waves.size; delete c.waves;
+    return c;
+  };
+  // tính năng chưa ghép, xếp: blocked → đang làm → chờ review → đã duyệt → todo; rồi theo đợt, id
+  Engine.prototype.openFeatures = function () {
+    const SO = { blocked: 0, in_progress: 1, in_review: 2, approved: 3, todo: 4 }, out = [];
+    for (const [, x] of this.fs.features) if (x.status !== 'merged' && x.status !== 'dropped') out.push(x);
+    const wn = (w) => parseInt((w || '').replace(/\D/g, ''), 10) || 99;
+    return out.sort((a, b) => ((SO[a.status] ?? 5) - (SO[b.status] ?? 5)) || (wn(a.wave) - wn(b.wave)) || (a.id < b.id ? -1 : 1));
+  };
   function fmtDur(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + 'p' : '') + (s % 60) + 's'; }
 
-  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseLevel, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
+  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseLevel, parseBugs, parseBlockers, parseFeatures, parseWave, FEAT_ST, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));

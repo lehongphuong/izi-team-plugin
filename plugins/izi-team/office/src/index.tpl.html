@@ -15,7 +15,7 @@
   <span class="pill">ENV <b id="env">?</b></span>
   <span class="pill">Vòng <b id="round">0</b> · Bước <b id="step">–</b> <small id="stepText"></small></span>
   <span class="pill">Đang làm việc <b id="active">0</b></span>
-  <span class="pill" id="train" style="display:none" title="Chuyến fix hiện tại (qa/STATE.md › Chuyến hiện tại) · số dev đang chạy song song"></span>
+  <span class="pill" id="train" style="display:none" title="Chuyến fix hiện tại (qa/STATE.md › Chuyến hiện tại) — hoặc đợt build B&lt;n&gt;/tổng khi đang làm dự án mới · số dev đang chạy song song"></span>
   <span class="sp"></span>
   <nav>
     <button id="bSound" title="Âm thanh (tắt mặc định)">🔇</button>
@@ -41,6 +41,7 @@
   <aside>
     <div><h4>TRẠNG THÁI (qa/STATE.md)</h4><div id="stateBox">–</div><div id="stateSecs"></div></div>
     <div id="capWrap"><h4>TÀI NGUYÊN MÁY <small id="capAge"></small></h4><div id="cap"></div></div>
+    <div id="featWrap" style="display:none"><h4>TÍNH NĂNG (qa/FEATURES.md)</h4><div id="featStat"></div><div id="featList"></div></div>
     <div><h4>BUG (qa/BUGS.md)</h4><div id="bugs"></div><div id="bugStat"></div><div id="bugList"></div></div>
     <div><h4>BLOCKER MỞ</h4><div id="blockers"></div></div>
     <div class="logwrap"><h4>NHẬT KÝ <select id="logFilter"></select></h4><div id="log"></div></div>

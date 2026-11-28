@@ -296,6 +296,7 @@
     $('#overlay').addEventListener('click', (ev) => {
       const [lx, ly] = toLogic(ev);
       const card = app.renderer.cardAt(lx, ly);
+      if (card && /^FEAT-/.test(card)) { window.open('../FEATURES.md', '_blank'); return; }
       if (card) { const m = app.engine.fs.bugmeta[card]; window.open(m && m.file ? '../bugs/' + encodeURIComponent(m.file) : '../BUGS.md', '_blank'); return; }
       const who = app.renderer.actorAt(lx, ly) || (ev.target.closest('.au') && ev.target.closest('.au').dataset.role);
       if (who) app.ui.detail(who);

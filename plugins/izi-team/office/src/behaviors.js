@@ -175,6 +175,13 @@
         if (ac.to === 'in_review') fx.flash('server');
         break;
       }
+      case 'feat_status': {
+        if (ac.to === 'in_progress') A.dev.say('🛠', 1.2);
+        if (ac.to === 'approved') A.reviewer.say('👍', 1.4);
+        if (ac.to === 'merged') { fx.flash('server'); fx.sparkle(A.devops.px()); G.Audio && G.Audio.play('ting'); }
+        if (ac.to === 'blocked') A.dev.say('❗', 1.6);
+        break;
+      }
       case 'review': {
         const r = A.reviewer;
         if (ac.verdict === 'REQUEST_CHANGES') {

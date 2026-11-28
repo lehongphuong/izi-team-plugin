@@ -192,5 +192,36 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
   const b1 = eng.fs.blockers.get('BLK-01'), b2 = eng.fs.blockers.get('BLK-02');
   ok(b1.since === 10 && !b1.sinceKnown && b2.since === 50 && b2.sinceKnown, 'tuổi blocker');
 }
+// 6. giai đoạn build (team-build): khóa STATE, đợt B<n>, FEATURES.md, Kanban tính năng
+{
+  const E = ctx.IZI.Events;
+  const st = E.parseState('STATUS: RUNNING\n**GIAI ĐOẠN:** BUILD\nBASE: mới\nSTACK: Flutter · React · NestJS · PostgreSQL\nĐợt build: 2/4\nĐợt: 1\n\n## Đợt hiện tại\nB2: dev#1 FEAT-001; dev#2 FEAT-003 · base develop@abc\n\n## Tính năng chờ\n- FEAT-004 (chờ FEAT-001)\n\n## Chuyến hiện tại\nT1: BUG-001\n');
+  ok(st.kv.phase === 'BUILD' && st.kv.base === 'mới' && /NestJS/.test(st.kv.stack) && st.kv.waveOf === '2/4', 'khóa build: ' + JSON.stringify(st.kv));
+  ok(st.kv.batch === '1', '"Đợt build" không bị khóa "Đợt" bắt nhầm: ' + st.kv.batch);
+  ok(st.wave === 'B2' && st.train === 'T1', 'đợt B2 + chuyến T1: ' + st.wave + ' ' + st.train);
+  ok(st.sections.wave.length === 1 && st.sections.featq[0].startsWith('FEAT-004'), 'mục đợt hiện tại / tính năng chờ');
+  ok(E.parseWave('Đợt build: 3/5') === 'B3' && E.parseWave('Vòng: 1') === '', 'đợt từ dòng Đợt build');
+  const HDR = '| ID | Pri | Wave | Comp | Status | Title | Depends | Assignee |\n|---|---|---|---|---|---|---|---|\n';
+  const F1 = HDR + '| FEAT-000 | must | B0 | all | merged | Nền móng | - | dev |\n| **FEAT-001** | must | B1 | backend,mobile | `in_progress` | Đặt đơn | FEAT-000 | dev#1 |\n' +
+    '| FEAT-002 | must | B1 | web | todo | Duyệt đơn | FEAT-000 | - |\n| FEAT-003 | optional | B2 | mobile | dropped | Chia sẻ | - | - |';
+  const pf = E.parseFeatures(F1);
+  ok(pf.size === 4 && pf.get('FEAT-001').status === 'in_progress' && pf.get('FEAT-001').wave === 'B1' && pf.get('FEAT-002').title === 'Duyệt đơn', 'đọc FEATURES.md');
+  const acts = [], eng = new Engine({ onAction: a => acts.push(a) });
+  eng.ingest({ v: 2, ts: 1, ev: 'fs:change', source: 'fs', file: 'STATE.md', init: true, text: 'GIAI ĐOẠN: BUILD\nĐợt build: 1/2' });
+  eng.ingest({ v: 2, ts: 1, ev: 'fs:change', source: 'fs', file: 'FEATURES.md', init: true, text: F1 });
+  ok(eng.building() && acts.filter(a => a.type === 'feat_status').length === 0, 'nội dung có sẵn không sinh sự kiện');
+  eng.ingest({ v: 2, ts: 5, ev: 'fs:change', source: 'fs', file: 'FEATURES.md', text: F1.replace('`in_progress`', 'merged').replace('| todo |', '| in_progress |') });
+  const fa = acts.filter(a => a.type === 'feat_status');
+  ok(fa.length === 2 && fa.some(a => a.id === 'FEAT-001' && a.to === 'merged' && a.by === 'devops') && fa.some(a => a.id === 'FEAT-002' && a.to === 'in_progress'), 'đổi trạng thái tính năng: ' + JSON.stringify(fa));
+  const c = eng.featCounts();
+  ok(c.total === 3 && c.dropped === 1 && c.st.merged === 2 && c.st.in_progress === 1 && c.waveTotal === 1, 'đếm tính năng: ' + JSON.stringify(c));
+  ok(eng.openFeatures().map(x => x.id).join() === 'FEAT-002', 'tính năng chưa ghép');
+  ok(eng.log.some(l => /FEAT-001: in_progress → merged/.test(l.text)), 'nhật ký ghi tính năng đã ghép');
+  eng.ingest({ v: 2, ts: 9, ev: 'fs:change', source: 'fs', file: 'STATE.md', text: 'GIAI ĐOẠN: TEST\nVòng: 1' });
+  ok(!eng.building(), 'sang TEST thì hết chế độ build');
+  const e2 = new Engine({});
+  e2.ingest({ v: 2, ts: 1, ev: 'fs:change', source: 'fs', file: 'FEATURES.md', init: true, text: F1 });
+  ok(e2.building(), 'chưa ghi giai đoạn: có FEATURES.md, chưa có bug → coi là build');
+}
 console.log((fails ? '❌' : '✅') + ' ' + passes + ' pass, ' + fails + ' fail');
 process.exit(fails ? 1 : 0);

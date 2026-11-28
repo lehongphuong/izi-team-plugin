@@ -20,7 +20,7 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
       "Bash(php *)", "Bash(python *)", "Bash(python3 *)", "Bash(node *)", "Bash(go *)",
       "Bash(ls *)", "Bash(cat *)", "Bash(grep *)", "Bash(find *)", "Bash(tail *)", "Bash(head *)",
       "Bash(mkdir *)", "Bash(cp *)", "Bash(mv *)", "Bash(chmod *)", "Bash(sed *)", "Bash(jq *)", "Bash(zip *)", "Bash(unzip *)",
-      "Bash(fvm *)", "Bash(pod *)", "Bash(bash qa/auto/*)", "Bash(bash qa/bin/*)", "Bash(./scripts/*)", "Bash(bash scripts/*)",
+      "Bash(fvm *)", "Bash(pod *)", "Bash(composer *)", "Bash(pip *)", "Bash(pip3 *)", "Bash(nest *)", "Bash(bash qa/auto/*)", "Bash(bash qa/bin/*)", "Bash(./scripts/*)", "Bash(bash scripts/*)",
       "mcp__plugin_izi-team_mobile-mcp__*", "mcp__plugin_izi-team_playwright__*", "mcp__plugin_izi-team_e2e-playwright__*",
       "mcp__mobile-mcp__*", "mcp__playwright__*", "mcp__plane__*"
     ],
@@ -35,4 +35,4 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
 3. Kiểm tra: `node -v`, `adb devices`, `emulator -list-avds` (hoặc `xcrun simctl list devices booted`), `npx -y @playwright/mcp@latest --version`, Google Chrome đã cài (Playwright dùng channel chrome, không cần tải thêm trình duyệt). Thiếu gì in hướng dẫn cài 1 dòng.
    Kiểm MCP: trong `/mcp` phải thấy `plugin:izi-team:playwright` và `plugin:izi-team:e2e-playwright` ở trạng thái connected.
 4. Nhắc: backend trong .env phải trỏ dev/staging; nếu muốn đồng bộ Plane thì `claude mcp add --scope user --transport http plane https://mcp.plane.so/http/mcp` rồi `claude mcp login plane`.
-5. In: "Sẵn sàng. Gõ `/team` để bắt đầu (hoặc `/team mobile`, `/team web`, `/team quick`, `/team all`, `/team plane`, `/team no-release`, `/team watch`)."
+5. In: "Sẵn sàng. Gõ `/team` để test–fix dự án có sẵn (hoặc `/team mobile`, `/team web`, `/team quick`, `/team all`, `/team plane`, `/team no-release`, `/team watch`), hoặc `/team-build <yêu cầu>` để làm dự án mới từ yêu cầu (có base source thì team đọc base, chưa có thì hỏi stack rồi dựng khung)."

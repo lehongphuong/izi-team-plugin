@@ -3,6 +3,10 @@
   const M = G.MAP, S = G.Sprites, TILE = M.TILE, LW = M.W * TILE, LH = M.H * TILE;
   const PRI = { urgent: '#e33b3b', high: '#f08a24', medium: '#e9c932', low: '#9aa0a8' };
   const COL = { open: 0, reopened: 0, in_progress: 1, cannot_reproduce: 1, in_review: 2, done: 3, wontfix: 3 };
+  // giai đoạn build: Kanban đổi sang tính năng FEAT (qa/FEATURES.md)
+  const FCOL = { todo: 0, blocked: 0, in_progress: 1, in_review: 2, approved: 2, merged: 3 };
+  const FCLR = { must: '#2f6fd6', optional: '#9aa0a8', should: '#7aa7e8', could: '#9aa0a8', blocked: '#e33b3b' };
+  const FNAMES = ['TODO', 'DEV', 'REVIEW', 'MERGED'], FHEAD = ['#9aa0a8', '#f0a040', '#8a5cd6', '#5ac07a'];
   const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual', 'designer': 'wide' };
 
   function Renderer(canvas, engine, director) {
@@ -39,8 +43,10 @@
   // vị trí thẻ trong cột Kanban
   Renderer.prototype.layout = function () {
     const K = M.KANBAN, cw = K.w / 4, per = Math.floor((cw - 3) / 6), out = new Map();
-    const cols = [[], [], [], []];
-    for (const [id, b] of this.engine.fs.bugs) cols[COL[b.status] !== undefined ? COL[b.status] : 0].push(id);
+    const cols = [[], [], [], []], eng = this.engine;
+    this.featMode = eng.building() && eng.fs.features.size > 0;
+    if (this.featMode) { for (const [id, x] of eng.fs.features) if (x.status !== 'dropped') cols[FCOL[x.status] !== undefined ? FCOL[x.status] : 0].push(id); }
+    else for (const [id, b] of eng.fs.bugs) cols[COL[b.status] !== undefined ? COL[b.status] : 0].push(id);
     this.overflow = [0, 0, 0, 0];
     cols.forEach((ids, ci) => {
       ids.sort();
@@ -52,11 +58,13 @@
     return out;
   };
   Renderer.prototype.updateCards = function (dt) {
-    const L = this.layout(), bugs = this.engine.fs.bugs;
+    const L = this.layout(), bugs = this.engine.fs.bugs, feats = this.engine.fs.features;
     for (const [id, p] of L) {
       let c = this.cards.get(id);
       if (!c) { c = { x: p.x, y: p.y, shake: 0, pop: 0 }; this.cards.set(id, c); }
-      c.tx = p.x; c.ty = p.y; c.pri = bugs.get(id).pri; c.col = p.col;
+      if (this.featMode) { const x = feats.get(id); c.clr = x.status === 'blocked' ? FCLR.blocked : (FCLR[x.pri] || FCLR.must); }
+      else c.clr = PRI[bugs.get(id).pri] || PRI.low;
+      c.tx = p.x; c.ty = p.y; c.col = p.col;
       c.x += (c.tx - c.x) * Math.min(1, dt * 6); c.y += (c.ty - c.y) * Math.min(1, dt * 6);
       c.shake = Math.max(0, c.shake - dt); c.pop = Math.max(0, c.pop - dt);
     }
@@ -121,11 +129,12 @@
     S.drawClock(ctx, M.CLOCK, date);
     // Kanban
     this.updateCards(dt);
+    if (this.featMode) { const K = M.KANBAN, cw = K.w / 4; for (let i = 0; i < 4; i++) { S.R(ctx, K.x + i * cw + 2, K.y + 1, cw - 4, 6, FHEAD[i]); S.text(ctx, FNAMES[i], K.x + i * cw + cw / 2 - FNAMES[i].length * 2, K.y + 2, '#fff'); } }
     for (const [id, c] of this.cards) {
       if (this.flying.has(id)) continue;
       const sx = c.shake > 0 ? Math.round(Math.sin(c.shake * 60) * 1.5) : 0, g = c.pop > 0 ? 1 : 0;
       S.R(ctx, Math.round(c.x + sx) - g + 1, Math.round(c.y) - g + 1, 5 + g * 2, 4 + g * 2, 'rgba(0,0,0,.25)');
-      S.R(ctx, Math.round(c.x + sx) - g, Math.round(c.y) - g, 5 + g * 2, 4 + g * 2, PRI[c.pri] || PRI.low);
+      S.R(ctx, Math.round(c.x + sx) - g, Math.round(c.y) - g, 5 + g * 2, 4 + g * 2, c.clr || PRI.low);
       S.R(ctx, Math.round(c.x + sx) + 2, Math.round(c.y) - g, 1, 1, '#fff');
       if (this.hoverCard === id) { ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(c.x) - 0.5, Math.round(c.y) - 0.5, 6, 5); }
     }
