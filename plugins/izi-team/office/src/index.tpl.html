@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IZI Team Office</title>
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 <span class="px">IZI TEAM OFFICE</span> <span id="proj"></span></h1>
+  <span class="pill"><i class="live"></i><b id="mode">LIVE</b> <b id="clock">–</b></span>
+  <span class="pill">ENV <b id="env">?</b></span>
+  <span class="pill">Vòng <b id="round">0</b> · Bước <b id="step">–</b> <small id="stepText"></small></span>
+  <span class="pill">Đang làm việc <b id="active">0</b></span>
+  <span class="sp"></span>
+  <nav>
+    <button id="bSound" title="Âm thanh (tắt mặc định)">🔇</button>
+    <button id="bSpeed" title="Tốc độ hoạt ảnh">1×</button>
+    <button id="bReplay" title="Replay / về live">⏪</button>
+    <button id="bNotify" title="Thông báo trình duyệt (NEED_HUMAN, hết vòng, bug urgent)">🔔</button>
+    <button id="bTheme" title="Sáng / tối">🌓</button>
+    <button id="bBig" title="Màn hình lớn (ẩn panel)">📺</button>
+    <button id="bPanel" title="Thu gọn panel">▤</button>
+    <button id="bShot" title="Chụp ảnh">📷</button>
+    <button id="bRec" title="Bật ghi nền">⏺</button>
+    <button id="bSave" title="Xuất GIF 30 giây gần nhất (lưu vào qa/office/exports/)">💾</button>
+  </nav>
+</header>
+<div id="banner"></div>
+<div id="lostMsg">⚠ Mất kết nối với server văn phòng — đang thử nối lại…</div>
+<div id="humanMsg">🆘 CẦN NGƯỜI — team đã dừng (STATUS: NEED_HUMAN). Xem lý do trong qa/STATE.md</div>
+<main>
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="overlay"><div id="wb">Vòng 0 · Bước –</div></div>
+  </section>
+  <aside>
+    <div><h4>TRẠNG THÁI (qa/STATE.md)</h4><pre id="stateBox">–</pre></div>
+    <div><h4>BUG</h4><div id="bugs"></div></div>
+    <div><h4>BLOCKER MỞ</h4><div id="blockers"></div></div>
+    <div class="logwrap"><h4>NHẬT KÝ <select id="logFilter"></select></h4><div id="log"></div></div>
+  </aside>
+</main>
+<footer><div id="steps"></div></footer>
+<div id="replaybar">
+  <button id="rpPlay">⏸</button>
+  <select id="rpSpeed"><option value="10">10×</option><option value="30">30×</option><option value="60">60×</option></select>
+  <input id="rpRange" type="range" min="0" max="1" value="0">
+  <span id="rpTime"></span>
+  <button id="rpExit">Về live</button>
+</div>
+<div id="detail"><button class="x">✕</button><div class="body"></div></div>
+<div id="tip"></div>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>
