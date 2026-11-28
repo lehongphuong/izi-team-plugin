@@ -28,6 +28,10 @@ Claude Code ──hook──▶ scripts/log-event.sh ──append──▶ qa/of
 | `render.js` | vẽ canvas, hiệu ứng (giấy bay, thẻ bug, confetti), Kanban |
 | `ui.js`, `main.js`, `audio.js`, `gif.js` | DOM, nạp dữ liệu/replay/vòng lặp, âm thanh WebAudio, mã hoá GIF |
 
+## Lượt song song cùng vai (nhân vật phụ)
+
+`events.js` có `SLOTS` (`dev` → `dev#2..#5`, `qa-mobile#2`, `qa-web#2`, `reviewer#2`). Mỗi nhân vật phụ là một "vai" đầy đủ trong `engine.roles` (máy trạng thái, tool, báo cáo riêng). Lượt mới của vai được `slotFor()` đặt vào nhân vật chính nếu rảnh, không thì nhân vật phụ rảnh đầu tiên, hết chỗ thì dồn vào nhân vật chính. Phiếu giao việc (`ticket.role`) và `aidRole` lưu id nhân vật (`dev#3`), nên tool/báo cáo của agent nào về đúng người đó; so khớp vai dùng `base()` (`dev#3` → `dev`). `runningOf(role)` = tổng lượt đang chạy của vai. Nhân vật phụ ẩn khi rảnh: có lượt → đi từ cửa vào ghế (`Director.presence`), nộp báo cáo xong → ra cửa rồi ẩn. Ghế phụ trong `map.js` (`qa-*#2` ở QA LAB, `dev#2..5` + `reviewer#2` ở bàn dài DEV 2).
+
 ## Thêm một hành vi mới
 
 1. Trong `events.js`, tại chỗ phát hiện sự kiện, gọi `this.act('ten_moi', {role, ...})` (và `this.addLog(...)` nếu muốn hiện ở nhật ký).

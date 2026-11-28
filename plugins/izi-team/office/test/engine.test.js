@@ -21,7 +21,7 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
     eng.ingest(e); eng.tick(e.ts);
     if ((e.ev === 'PreToolUse' || e.ev === 'PostToolUse') && e.aid) {
       const owner = eng.aidRole.get(e.aid);
-      if (owner !== normRole(e.atype)) wrong++;
+      if (ctx.IZI.Events.base(owner) !== normRole(e.atype)) wrong++;
     }
     if (e.ev === 'SubagentStop') stopSeen.add(e.aid);
     // "xong" trước SubagentStop: sau PostToolUse Agent (nền) vai không được ở reporting
@@ -117,15 +117,42 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
   X({ ts: 6, ev: 'PreToolUse', sid: 'TEAM', aid: 'D1', atype: 'izi-team:dev', tool: 'Bash', tuid: 'x1', summary: 'git fetch' });   // bản trùng từ hook
   eng.tick(7);
   ok(eng.roles.guest.active.length === 0 && eng.log.every(l => !/Restyle/.test(l.text)), 'phiên khác không hiện thành khách/PM');
-  ok(eng.roles.reviewer.active.length === 2 && eng.view('reviewer').state === 'assigned', '2 reviewer song song');
+  ok(eng.roles.reviewer.active.length === 1 && eng.roles['reviewer#2'].active.length === 1 && eng.view('reviewer').state === 'assigned' && eng.view('reviewer#2').state === 'assigned' && eng.runningOf('reviewer') === 2, '2 reviewer song song → 2 nhân vật');
   ok(eng.roles.dev.state === 'working' && eng.roles.dev.toolCounts.Bash === 1 && eng.roles.dev.task.desc === 'Dev fix BUG-040', 'dev từ transcript, khử trùng hook');
   X({ ts: 8, ev: 'SubagentStop', sid: 'TEAM', aid: 'R1', atype: 'izi-team:reviewer' });
   eng.tick(20);
-  ok(eng.view('reviewer').state === 'assigned' && eng.roles.reviewer.task.desc === 'Review BUG-013/015', 'reviewer xong 1 lượt, còn lượt kia');
+  ok(/idle|reporting/.test(eng.view('reviewer').state) && eng.view('reviewer#2').state === 'assigned' && eng.roles['reviewer#2'].task.desc === 'Review BUG-013/015', 'reviewer xong 1 lượt, nhân vật phụ còn lượt kia');
   X({ ts: 21, ev: 'tx:agent', source: 'tx', sid: 'TEAM', aid: 'D1', atype: 'izi-team:dev', tuid: 't3', finished: true });
   eng.tick(30);
   ok(eng.roles.dev.state === 'idle', 'dev xong theo transcript');
   ok(!eng.log.some(l => l.inferred), 'không suy đoán');
+}
+// 8. chuyến fix 4 dev song song (hook + transcript), dev thứ 6 dồn vào nhân vật chính; xong → nhân vật phụ về idle
+{
+  const eng = new Engine();
+  const X = (o) => eng.ingest(Object.assign({ v: 2, sid: 'TEAM' }, o));
+  const n = 6;
+  for (let i = 1; i <= n; i++) {
+    X({ ts: 10 + i * 0.1, ev: 'PreToolUse', tool: 'Agent', tuid: 'd' + i, sub: 'izi-team:dev', desc: 'T2 dev' + i + ' BUG-0' + i, bg: true });
+    X({ ts: 10.05 + i * 0.1, ev: 'PostToolUse', tool: 'Agent', tuid: 'd' + i, sub: 'izi-team:dev', r_status: 'async_launched', r_agentId: 'A' + i });
+  }
+  // transcript đến không theo thứ tự, tool của từng agent
+  for (const i of [3, 1, 6, 2, 5, 4]) X({ ts: 12, ev: 'tx:agent', source: 'tx', aid: 'A' + i, atype: 'izi-team:dev', tuid: 'd' + i, desc: 'T2 dev' + i + ' BUG-0' + i, finished: false });
+  for (let i = 1; i <= n; i++) X({ ts: 13 + i, ev: 'PreToolUse', aid: 'A' + i, atype: 'izi-team:dev', tool: 'Edit', tuid: 'e' + i, summary: 'sửa BUG-0' + i });
+  eng.tick(20);
+  const ids = ['dev', 'dev#2', 'dev#3', 'dev#4', 'dev#5'];
+  ok(ids.every(id => eng.view(id).state === 'working'), '5 nhân vật dev cùng làm: ' + ids.map(id => id + '=' + eng.view(id).state).join(','));
+  ok(eng.roles.dev.active.length === 2 && ids.slice(1).every(id => eng.roles[id].active.length === 1), 'lượt thứ 6 dồn vào nhân vật chính');
+  ok(eng.roles['dev#3'].task.desc === 'T2 dev3 BUG-03' && eng.roles['dev#3'].currentSummary === 'sửa BUG-03', 'mỗi nhân vật đúng phiếu + đúng tool của mình');
+  ok(eng.runningOf('dev') === 6, 'runningOf dev = ' + eng.runningOf('dev'));
+  for (let i = 1; i <= n; i++) X({ ts: 40 + i, ev: 'tx:agent', source: 'tx', aid: 'A' + i, atype: 'izi-team:dev', tuid: 'd' + i, finished: true, msg: 'STATUS: DONE' });
+  eng.tick(60);
+  ok(ids.every(id => eng.view(id).state === 'idle') && eng.runningOf('dev') === 0, 'cả chuyến xong → idle');
+  ok(eng.log.filter(l => l.icon === '📝').length === n, 'đủ 6 báo cáo');
+  // chuyến sau: lượt mới vào nhân vật chính trước
+  X({ ts: 70, ev: 'PreToolUse', tool: 'Agent', tuid: 'd9', sub: 'izi-team:dev', desc: 'T3 dev1' });
+  ok(eng.roles.dev.active.length === 1 && eng.roles['dev#2'].active.length === 0, 'chuyến sau dùng lại nhân vật chính');
+  ok(ctx.IZI.Events.parseState('## Chuyến hiện tại\nT2: dev#1 BUG-1\n## Hàng đợi chuyến sau\nT3: x').train === 'T2', 'đọc chuyến hiện tại');
 }
 // 6. parser blocker 2 dạng
 {

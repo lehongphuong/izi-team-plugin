@@ -20,15 +20,15 @@ def ev(ts, **kw):
     events.append(e)
 
 
-state = {"round": "0", "step": "0 — Khởi tạo", "status": "RUNNING", "log": []}
+state = {"round": "0", "step": "0 — Khởi tạo", "status": "RUNNING", "log": [], "train": "(trống)"}
 bugs = {}      # id -> dict
 blockers = []  # lines
 
 
 def state_text():
     return ("# STATE — izi-team loop\n\nENV_MODE: local\nSTATUS: %s\nPhạm vi: toàn hệ thống (apps/mobile, apps/web-admin, apps/backend)\n"
-            "Tham số: (trống) → fix urgent+high; có release cuối\nVòng: %s\nBước: %s\n\n## Nhật ký\n%s\n"
-            % (state["status"], state["round"], state["step"], "\n".join("- " + l for l in state["log"])))
+            "Tham số: (trống) → fix urgent+high; có release cuối\nVòng: %s\nBước: %s\n\n## Chuyến hiện tại\n%s\n\n## Nhật ký\n%s\n"
+            % (state["status"], state["round"], state["step"], state["train"], "\n".join("- " + l for l in state["log"])))
 
 
 def bugs_text():
@@ -76,20 +76,20 @@ def pm_tool(ts, tool, summary, ok=True):
 agents = {}
 
 
-def dispatch(ts, role, desc, prompt):
+def dispatch(ts, role, desc, prompt, key=None):
     t = tuid()
     aid = "a%015x" % random.getrandbits(60)
     sub = "izi-team:" + role
     ev(ts, ev="PreToolUse", tool="Agent", tuid=t, sub=sub, desc=desc, bg=True, prompt=prompt, summary=desc)
     ev(ts + 0.3, ev="PostToolUse", tool="Agent", tuid=t, sub=sub, desc=desc, summary=desc, r_agentId=aid, r_status="async_launched", ok=True)
     ev(ts + 0.35, ev="SubagentStart", aid=aid, atype=sub)
-    agents[role] = aid
+    agents[key or role] = aid
     return aid
 
 
-def work(ts, role, steps):
-    """steps: list (gap, tool, summary, ok, dur). Trả thời điểm kết thúc."""
-    aid = agents[role]
+def work(ts, role, steps, key=None):
+    """steps: list (gap, tool, summary, ok, dur). Trả thời điểm kết thúc. key: phân biệt nhiều agent cùng vai chạy song song."""
+    aid = agents[key or role]
     for gap, tool, summary, ok, dur in steps:
         ts += gap
         t = tuid()
@@ -100,9 +100,10 @@ def work(ts, role, steps):
     return ts
 
 
-def stop(ts, role, status, extra=""):
-    ev(ts, ev="SubagentStop", aid=agents[role], atype="izi-team:" + role,
-       atp="/home/demo/.claude/projects/demo/%s/subagents/agent-%s.jsonl" % (SID, agents[role]),
+def stop(ts, role, status, extra="", key=None):
+    aid = agents[key or role]
+    ev(ts, ev="SubagentStop", aid=aid, atype="izi-team:" + role,
+       atp="/home/demo/.claude/projects/demo/%s/subagents/agent-%s.jsonl" % (SID, aid),
        msg="STATUS: %s\n%s" % (status, extra))
 
 
@@ -208,26 +209,41 @@ e = work(t + 1, "qa-e2e", [B("mcp__mobile-mcp__mobile_launch_app", "mở app vn.
 new_bug(e + 1, "qa-e2e", "BUG-004", "urgent", "bug", "e2e", "[Bug][E2E][Đơn hàng] Admin duyệt đơn, app tài xế không nhận được", "duyet-don-khong-dong-bo")
 stop(e + 3, "qa-e2e", "DONE", "BUGS: tạo BUG-004")
 
-# ---- Bước 3–4: dev fix ----
+# ---- Bước 3–4: chuyến T1 — 3 dev fix SONG SONG, mỗi dev một worktree ----
 t = e + 10
 pm_tool(t, "Read", "qa/BUGS.md")
-set_step(t + 3, "1", "4 — Dev fix BUG-002, BUG-004, BUG-001", "Bước 4: giao dev nhóm BUG-002,004,001")
+state["train"] = "T1: dev#1 BUG-002; dev#2 BUG-004; dev#3 BUG-001 · base develop@9f3c2e1"
+set_step(t + 3, "1", "4 — Chuyến T1: 3 dev song song", "Bước 4: chuyến T1 — dev#1 BUG-002, dev#2 BUG-004, dev#3 BUG-001")
 t += 6
-dispatch(t, "dev", "Dev fix BUG-002,004,001", "Fix nhóm bug urgent/high: BUG-002, BUG-004, BUG-001…")
-d = work(t + 1, "dev", [B("Read", "bugs/BUG-002-crash-dat-don-khong-anh.md"), B("Edit", "qa/BUGS.md", dur=0.4)])
-bug_status(d + 1, ["BUG-002", "BUG-004", "BUG-001"], "in_progress", "dev")
-d = work(d, "dev", [B("Grep", "uploadImages"), B("Read", "lib/order/order_form.dart"), B("Edit", "lib/order/order_form.dart"), B("Bash", "fvm flutter test test/order_test.dart", dur=22, ok=False),
-                    B("Edit", "lib/order/order_form.dart"), B("Bash", "fvm flutter test test/order_test.dart", dur=21), B("Grep", "order.approved"),
-                    B("Read", "src/orders/orders.service.ts"), B("Edit", "src/orders/orders.service.ts"), B("Bash", "pnpm --filter backend test orders", dur=18),
-                    B("Read", "pages/orders.tsx"), B("Edit", "pages/orders.tsx"), B("Bash", "git checkout -b fix/BUG-002-004-001 && git commit -am fix", dur=1.2)])
-stop(d + 3, "dev", "DONE", "DID: BUG-002 null ảnh; BUG-004 thiếu emit socket; BUG-001 sai điều kiện lọc")
+GROUPS = [
+    ("dev1", "BUG-002", "crash-dat-don-khong-anh", [B("Grep", "uploadImages"), B("Read", "lib/order/order_form.dart"), B("Edit", "lib/order/order_form.dart"),
+                                                    B("Bash", "fvm flutter test test/order_test.dart", dur=22, ok=False), B("Edit", "lib/order/order_form.dart"),
+                                                    B("Bash", "fvm flutter test test/order_test.dart", dur=21)], "null ảnh khi đặt đơn", "mobile"),
+    ("dev2", "BUG-004", "duyet-don-khong-dong-bo", [B("Grep", "order.approved"), B("Read", "src/orders/orders.service.ts"), B("Edit", "src/orders/orders.service.ts"),
+                                                    B("Bash", "pnpm --filter backend test orders", dur=18)], "thiếu emit socket khi duyệt", "backend"),
+    ("dev3", "BUG-001", "loc-don-sai", [B("Read", "pages/orders.tsx"), B("Grep", "statusFilter"), B("Edit", "pages/orders.tsx"), B("Bash", "pnpm --filter web-admin build", dur=16)],
+     "sai điều kiện lọc", "web"),
+]
+starts = []
+for i, (key, bid, slug, steps, cause, comp) in enumerate(GROUPS):
+    ts = t + i * 0.6
+    dispatch(ts, "dev", "Dev T1 · " + bid, "Chuyến T1, worktree .izi-wt/fix/%s-%s, fix %s, push nhánh, KHÔNG deploy…" % (bid, slug, bid), key=key)
+    starts.append(work(ts + 1, "dev", [B("Bash", "git worktree add .izi-wt/fix/%s -b fix/%s origin/develop" % (bid, bid), dur=1.5), B("Read", "bugs/%s-%s.md" % (bid, slug)), B("Edit", "qa/BUGS.md", dur=0.4)], key=key))
+# BUGS.md là ảnh chụp theo thời điểm sinh → đổi trạng thái cả chuyến một lần để không bị lùi trạng thái khi sắp theo ts
+bug_status(max(starts) + 1, [g[1] for g in GROUPS], "in_progress", "dev")
+ends = []
+for i, (key, bid, slug, steps, cause, comp) in enumerate(GROUPS):
+    d = work(max(starts) + 2 + i * 0.5, "dev", steps + [B("Bash", "git commit -am 'fix(%s): %s (%s)' && git push -u origin fix/%s" % (comp, cause, bid, bid), dur=2.5)], key=key)
+    stop(d + 3, "dev", "DONE", "DID: %s %s → fix/%s (đã push)\nNEEDS_DEPLOY: %s" % (bid, cause, bid, comp), key=key)
+    ends.append(d + 3)
+d = max(ends)
 
 # ---- Bước 4.5: review (lần 1 REQUEST_CHANGES BUG-004) ----
 t = d + 10
 set_step(t, "1", "4.5 — Review nhánh fix", "Bước 4.5: reviewer đọc diff")
 t += 4
-dispatch(t, "reviewer", "Review fix/BUG-002-004-001", "Đọc diff nhánh fix/BUG-002-004-001…")
-r = work(t + 1, "reviewer", [B("Bash", "git diff develop...fix/BUG-002-004-001 --stat"), B("Bash", "git diff develop...fix/BUG-002-004-001"), B("Read", "src/orders/orders.service.ts"),
+dispatch(t, "reviewer", "Review chuyến T1 (3 nhánh)", "Review MỘT lượt cả chuyến T1: fix/BUG-002, fix/BUG-004, fix/BUG-001 — kiểm xung đột chéo…")
+r = work(t + 1, "reviewer", [B("Bash", "git diff develop...fix/BUG-002 --stat"), B("Bash", "git diff develop...fix/BUG-004"), B("Bash", "git merge-tree origin/develop fix/BUG-002 fix/BUG-001"), B("Read", "src/orders/orders.service.ts"),
                               B("Grep", "emit\\('order"), B("Bash", "mkdir -p qa/reviews")])
 ev(r + 2, ev="fs:review", source="fs", id="BUG-002", verdict="APPROVE")
 ev(r + 2.2, ev="fs:review", source="fs", id="BUG-004", verdict="REQUEST_CHANGES")
@@ -247,14 +263,15 @@ stop(r + 4, "reviewer", "DONE", "VERDICT: BUG-004 APPROVE · BUG-001 APPROVE")
 t = r + 10
 set_step(t, "1", "5 — Deploy (devops)", "Bước 5: devops deploy nhánh đã APPROVE")
 t += 4
-dispatch(t, "devops", "Deploy fix BUG-001,002,004", "Merge nhánh đã APPROVE → deploy local → rebuild app → smoke test…")
-o = work(t + 1, "devops", [B("Bash", "git merge --no-ff fix/BUG-002-004-001"), B("Bash", "pnpm --filter backend build", dur=29), B("Bash", "pm2 restart backend", dur=4, ok=False),
+dispatch(t, "devops", "Deploy chuyến T1 (BUG-001,002,004)", "Merge nhánh đã APPROVE → deploy local → rebuild app → smoke test…")
+o = work(t + 1, "devops", [B("Bash", "git worktree add .izi-wt/deploy-T1 origin/develop && git merge --no-ff fix/BUG-002 fix/BUG-004 fix/BUG-001", dur=3), B("Bash", "pnpm --filter backend build", dur=29), B("Bash", "pm2 restart backend", dur=4, ok=False),
                             B("Bash", "pm2 logs backend --lines 50 --nostream"), B("Bash", "pm2 restart backend --update-env", dur=4), B("Bash", "curl -s localhost:3000/health"),
                             B("Bash", "fvm flutter build apk --debug", dur=46), B("Bash", "adb -s emulator-5554 install -r app-debug.apk", dur=6),
                             B("mcp__mobile-mcp__mobile_launch_app", "mở app vn.demo.app"), B("Edit", "qa/BUGS.md", dur=0.5)])
 bug_status(o + 1, ["BUG-001", "BUG-002", "BUG-004"], "in_review")
 stop(o + 3, "devops", "DONE", "BUGS: in_review BUG-001,002,004 · deployed abc1234")
 
+state["train"] = "(trống) — T1 đã deploy abc1234"
 # ---- Bước 6: retest ----
 t = o + 10
 set_step(t, "1", "6 — Retest bug in_review", "Bước 6: retest")

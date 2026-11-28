@@ -3,7 +3,11 @@
 // Luật ghép: xem office/FIELDS.md.
 (function (G) {
   const TEAM = ['pm', 'ba', 'qa-mobile', 'qa-web', 'qa-e2e', 'dev', 'reviewer', 'devops', 'release'];
-  const ALL = TEAM.concat(['guest']);
+  // nhân vật phụ cho lượt chạy song song cùng vai (chuyến fix nhiều dev, 2 qa-mobile Android ∥ iOS, 2 reviewer…)
+  const SLOTS = { 'dev': ['dev#2', 'dev#3', 'dev#4', 'dev#5'], 'qa-mobile': ['qa-mobile#2'], 'qa-web': ['qa-web#2'], 'reviewer': ['reviewer#2'] };
+  const EXTRA = [].concat.apply([], Object.keys(SLOTS).map(k => SLOTS[k]));
+  const ALL = TEAM.concat(EXTRA, ['guest']);
+  const base = (id) => String(id || '').split('#')[0];
   const T = { THINK: 30, REPORT: 6, SLEEP: 300, DISPATCH: 3, READ: 3, ERR: 10, PM_WORK: 30, MATCH_WIN: 5, BG_FAST: 2 };
 
   // "izi-team:qa-web" → "qa-web"; vai lạ → null
@@ -43,8 +47,15 @@
       status: g(/^\s*STATUS\s*:\s*([A-Z_]+)/m),
       round: g(/^\s*\**V[òo]ng\**\s*[:=]\s*(\d+)/mi),
       step: stepNum, stepText: stepLine.slice(0, 90),
+      train: parseTrain(t),
       lines: t.split('\n').filter(l => /^(ENV_MODE|STATUS|Phạm vi|Tham số|Vòng|Bước)\s*:/i.test(l.trim())).slice(0, 8),
     };
+  }
+  // "Chuyến hiện tại" → T<n> đầu tiên trong mục đó (cắt ở mục kế tiếp, không lấy nhầm "Hàng đợi chuyến sau")
+  function parseTrain(t) {
+    const i = t.search(/Chuy[ếe]n hi[ệe]n t[ạa]i/i); if (i < 0) return '';
+    let sec = t.slice(i, i + 600); const j = sec.slice(10).search(/\n\s*(#|\*\*|H[àa]ng đợi|Nh[ậa]t k[ýy]|Ph[âa]n thi)/i); if (j >= 0) sec = sec.slice(0, j + 10);
+    return (sec.match(/\bT(\d+)\b/) || [''])[0];
   }
   function parseBugs(t) {
     const out = new Map();
@@ -174,7 +185,7 @@
     if (e.aid) {
       if (this.aidRole.has(e.aid)) { const r = this.aidRole.get(e.aid); return r === IGNORE ? null : r; }
       const r = normRole(e.atype);
-      if (r) { this.markTeam(e.sid); this.aidRole.set(e.aid, r); this.matchTicket(e.aid, r, e.ts); return r; }
+      if (r) { this.markTeam(e.sid); const t = this.matchTicket(e.aid, r, e.ts); const rr = t ? t.role : this.slotFor(r); this.aidRole.set(e.aid, rr); return rr; }
       if (this.kind(e.sid) === 'team') { this.aidRole.set(e.aid, 'guest'); return 'guest'; }
       this.unknownCount++;
       return null;
@@ -189,10 +200,24 @@
     let best = null;
     for (const t of this.tickets) {
       if (t.aid || t.status === 'closed') continue;
-      if (role ? t.role === role : Math.abs(ts - t.ts) <= T.MATCH_WIN) if (!best || t.ts > best.ts) best = t;
+      if (role ? base(t.role) === base(role) : Math.abs(ts - t.ts) <= T.MATCH_WIN) if (!best || t.ts > best.ts) best = t;
     }
     if (best) { best.aid = aid; if (best.status === 'open') best.status = 'matched'; }
     return best;
+  };
+  // chỗ ngồi cho lượt mới của vai: nhân vật chính nếu rảnh, không thì nhân vật phụ đầu tiên đang rảnh; hết chỗ → dồn vào nhân vật chính
+  Engine.prototype.slotFor = function (role) {
+    if (!this.roles[role] || !this.roles[role].active.length) return role;
+    const sl = SLOTS[role] || [];
+    for (const s of sl) if (!this.roles[s].active.length && this.roles[s].state !== 'reporting') return s;
+    for (const s of sl) if (!this.roles[s].active.length) return s;
+    return role;
+  };
+  // số lượt đang chạy theo vai gốc (gộp nhân vật phụ)
+  Engine.prototype.runningOf = function (role) {
+    let n = this.roles[role] ? this.roles[role].active.length : 0;
+    for (const s of SLOTS[role] || []) n += this.roles[s].active.length;
+    return n;
   };
   Engine.prototype.onDispatch = function (e) {
     let role = normRole(e.sub);
@@ -200,13 +225,14 @@
     else if (this.kind(e.sid) === 'team') role = 'guest';
     else { this.markOther(e.sid); this.ignored++; return; }
     if (e.tuid && this.ticketBy(e.tuid)) return;
+    role = this.slotFor(role);
     const t = { tuid: e.tuid || ('t' + this.count), role, sub: e.sub || '', desc: e.desc || e.summary || '', prompt: e.prompt || '', ts: e.ts, bg: !!e.bg, status: 'open', aid: '' };
     this.addTicket(t);
     this.pm.lastDispatch = e.ts;
     const r = this.roles[role];
     const busy = r.active.length > 0;
     this.assign(r, t, e.ts);
-    this.addLog(e.ts, 'pm', '📋', 'Giao việc → ' + (role === 'guest' ? (e.sub || 'agent khác') : role) + ': ' + t.desc + (t.bg ? ' (nền)' : ''));
+    this.addLog(e.ts, 'pm', '📋', 'Giao việc → ' + (role === 'guest' ? (e.sub || 'agent khác') : role.replace('#', ' ')) + ': ' + t.desc + (t.bg ? ' (nền)' : ''));
     this.act('dispatch', { role, ticket: t, busy });
   };
   Engine.prototype.addTicket = function (t) { this.tickets.push(t); if (this.tickets.length > 300) this.tickets.splice(0, this.tickets.length - 300); };
@@ -223,7 +249,7 @@
   Engine.prototype.ticketBy = function (tuid) { for (let i = this.tickets.length - 1; i >= 0; i--) if (this.tickets[i].tuid === tuid) return this.tickets[i]; return null; };
   Engine.prototype.onAgentPost = function (e) {
     let t = (e.tuid && this.ticketBy(e.tuid)) || null;
-    if (!t && !e.sid) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (x.role === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
+    if (!t && !e.sid) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (base(x.role) === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
     if (!t) { if (e.r_agentId && this.kind(e.sid) !== 'team') this.aidRole.set(e.r_agentId, IGNORE); return; }
     const aid = e.r_agentId || '';
     if (aid) { this.aidRole.set(aid, t.role); if (!t.aid) t.aid = aid; }
@@ -243,6 +269,7 @@
       else { if (e.aid) this.aidRole.set(e.aid, IGNORE); this.ignored++; return; }
     }
     let t = this.tickets.find(x => x.aid === e.aid) || this.matchTicket(e.aid, role, e.ts);
+    if (t) role = t.role; else if (role === base(role)) role = this.slotFor(role);
     if (e.aid) this.aidRole.set(e.aid, role);
     const r = this.roles[role];
     if (!t) { t = { tuid: '', role, desc: e.desc || '(phiếu giao việc chưa ghi nhận)', prompt: '', ts: e.ts, status: 'running', aid: e.aid }; this.addTicket(t); }
@@ -263,7 +290,7 @@
       if (this.kind(e.sid) !== 'team' || this.txSeen) { this.ignored++; return; }
       // phiên team, không biết aid: vai có lượt mở lâu nhất
       let best = null;
-      for (const id of TEAM) { const r = this.roles[id]; if (id !== 'pm' && r.active.length) if (!best || r.active[0].ts < best.active[0].ts) best = r; }
+      for (const id of TEAM.concat(EXTRA)) { const r = this.roles[id]; if (id !== 'pm' && r.active.length) if (!best || r.active[0].ts < best.active[0].ts) best = r; }
       if (!best) return;
       role = best.id; inferred = true;
     }
@@ -278,10 +305,12 @@
     if (role) this.markTeam(e.sid);
     else if (this.kind(e.sid) === 'team') role = 'guest';
     else { this.aidRole.set(e.aid, IGNORE); return; }
-    this.aidRole.set(e.aid, role);
     let t = this.tickets.find(x => x.aid === e.aid) || (e.tuid && this.ticketBy(e.tuid)) || null;
     // phiếu chưa có aid (log v1 / hook thiếu tool_use_id): cùng vai + cùng mô tả, hoặc giao trong vòng 10 s
-    if (!t) for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (!x.aid && x.status !== 'closed' && x.role === role && ((e.desc && x.desc === e.desc) || Math.abs(x.ts - e.ts) < 10)) { t = x; t.aid = e.aid; break; } }
+    if (!t) for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (!x.aid && x.status !== 'closed' && base(x.role) === role && ((e.desc && x.desc === e.desc) || Math.abs(x.ts - e.ts) < 10)) { t = x; t.aid = e.aid; break; } }
+    if (t) role = t.role;
+    else { const known = this.aidRole.get(e.aid); role = known && known !== IGNORE && base(known) === role ? known : (e.finished ? role : this.slotFor(role)); }
+    this.aidRole.set(e.aid, role);
     this.txSeen = true;
     if (!e.finished) {
       if (!t) { t = { tuid: e.tuid || '', role, sub: e.atype, desc: e.desc || '', prompt: '', ts: e.ts, bg: true, status: 'running', aid: e.aid }; this.addTicket(t); this.addLog(e.ts, role, '▶', 'bắt đầu: ' + t.desc); }
@@ -430,7 +459,12 @@
     if (c.length === 1) return c[0];
     const byFile = c.filter(r => this.editors[r].bugs[id] && ts - this.editors[r].bugs[id] < 300);
     if (byFile.length === 1) return byFile[0];
-    if (expected && c.indexOf(expected) >= 0) return expected;
+    if (expected) {
+      const m = c.filter(r => base(r) === expected); if (m.length === 1) return m[0];
+      // nhiều dev song song: chọn người có phiếu giao việc nhắc tới bug này
+      const byTask = m.filter(r => this.roles[r].active.concat(this.roles[r].task || []).some(t => (t.desc + ' ' + (t.prompt || '')).indexOf(id) >= 0));
+      if (byTask.length === 1) return byTask[0]; if (m.length) return expected;
+    }
     return null;
   };
   function statusActor(s, finder) { return { in_progress: 'dev', in_review: 'devops', done: finder, reopened: finder, cannot_reproduce: 'dev', wontfix: 'ba' }[s] || finder || 'pm'; }
@@ -490,5 +524,5 @@
   };
   function fmtDur(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + 'p' : '') + (s % 60) + 's'; }
 
-  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, T };
+  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));

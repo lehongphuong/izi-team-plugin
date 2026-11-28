@@ -56,6 +56,8 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px
 /* lớp trên đầu nhân vật */
 .au{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform}
 .au .tag{position:absolute;left:0;bottom:2px;transform:translateX(-50%);background:rgba(16,19,28,.78);color:#fff;font:600 10px/1.2 ui-monospace,Menlo,monospace;padding:1px 5px;border-radius:3px;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.au .tag .bg{display:block;font:600 9px/1.1 ui-monospace,Menlo,monospace;color:#ffd27a;text-align:center}
+.au.two .bubble{bottom:31px}.au.two .emote{bottom:55px}
 .au .tag .inf{color:#ffd27a;font-weight:400;margin-left:3px}
 .au.sel .tag{background:#2f6fd6}
 .au.s-idle .tag,.au.s-sleeping .tag{opacity:.7}
@@ -107,6 +109,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   <span class="pill">ENV <b id="env">?</b></span>
   <span class="pill">Vòng <b id="round">0</b> · Bước <b id="step">–</b> <small id="stepText"></small></span>
   <span class="pill">Đang làm việc <b id="active">0</b></span>
+  <span class="pill" id="train" style="display:none" title="Chuyến fix hiện tại (qa/STATE.md › Chuyến hiện tại) · số dev đang chạy song song"></span>
   <span class="sp"></span>
   <nav>
     <button id="bSound" title="Âm thanh (tắt mặc định)">🔇</button>
@@ -159,14 +162,14 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', // 0
     'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', // 1
     '..............................', // 2
-    '.DDD.DDD.DDD........DDDTDDD...', // 3  QA: mobile 1-3, web 5-7, e2e 9-11 | dev 20-22, khay 23, reviewer 24-26
-    '..c...c...c..........c...c....', // 4  ghế
+    '.DDD.DDD.DDD.DDDDDD.DDDTDDD...', // 3  QA: mobile 1-3, web 5-7, e2e 9-11, phụ: mobile#2 13-15, web#2 16-18 | dev 20-22, khay 23, reviewer 24-26
+    '..c...c...c...c..c...c...c....', // 4  ghế
     '..............................', // 5
     '............BBBBBB............', // 6  bảng trắng sau lưng PM
     '..............c...............', // 7  ghế PM (quay mặt ra phòng)
     '.............DDDD.............', // 8  bàn PM
-    '..............................', // 9
-    'KK.DDD........................', // 10 kệ tài liệu + bàn BA
+    '...................DDDDDDDDDD.', // 9  bàn dài DEV 2: dev#2..#5 + reviewer#2 (chỉ có người khi chạy song song)
+    'KK.DDD..............c.c.c.c.c.', // 10 kệ tài liệu + bàn BA | ghế DEV 2
     'KK..c.........................', // 11
     '..............................', // 12
     'MM..FP...............DDD.SSS..', // 13 pantry (máy cà phê, tủ lạnh, cây) | bàn devops + tủ server
@@ -191,6 +194,13 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     'reviewer':  { seat: [25, 4],  face: 'up',   visit: [26, 4],  visitFace: 'left', desk: [24, 3, 3], name: 'Reviewer' },
     'devops':    { seat: [22, 14], face: 'up',   visit: [23, 14], visitFace: 'left', desk: [21, 13, 3], name: 'DevOps' },
     'release':   { seat: [11, 15], face: 'up',   visit: [12, 15], visitFace: 'left', desk: [10, 14, 3], name: 'Release' },
+    'qa-mobile#2': { seat: [14, 4], face: 'up', visit: [15, 4], visitFace: 'left', desk: [13, 3, 3], name: 'QA Mobile 2' },
+    'qa-web#2':    { seat: [17, 4], face: 'up', visit: [18, 4], visitFace: 'left', desk: [16, 3, 3], name: 'QA Web 2' },
+    'dev#2':       { seat: [20, 10], face: 'up', visit: [21, 11], visitFace: 'up', desk: [19, 9, 3], name: 'Dev 2' },
+    'dev#3':       { seat: [22, 10], face: 'up', visit: [23, 11], visitFace: 'up', desk: [21, 9, 3], name: 'Dev 3' },
+    'dev#4':       { seat: [24, 10], face: 'up', visit: [25, 11], visitFace: 'up', desk: [23, 9, 3], name: 'Dev 4' },
+    'dev#5':       { seat: [26, 10], face: 'up', visit: [27, 11], visitFace: 'up', desk: [25, 9, 3], name: 'Dev 5' },
+    'reviewer#2':  { seat: [28, 10], face: 'up', visit: [29, 11], visitFace: 'up', desk: [27, 9, 3], name: 'Reviewer 2' },
     'guest':     { seat: [17, 12], face: 'down', visit: [18, 12], visitFace: 'left', desk: null, name: 'Khách' },
   };
   const SPOTS = {
@@ -209,16 +219,17 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   const WINDOWS = [{ x: 2 * TILE, y: 4, w: 3 * TILE, h: 22 }, { x: 22 * TILE, y: 4, w: 3 * TILE, h: 22 }];
   // khu vực (thảm/sàn riêng + nhãn) — chỉ trang trí, không ảnh hưởng va chạm
   const ZONES = [
-    { x: 0, y: 2, w: 12, h: 4, kind: 'carpet', c: '#5f7fa8', c2: '#56759c', label: 'QA LAB', lx: 0.3, ly: 5.4 },
+    { x: 0, y: 2, w: 19, h: 4, kind: 'carpet', c: '#5f7fa8', c2: '#56759c', label: 'QA LAB', lx: 0.3, ly: 5.4 },
     { x: 19, y: 2, w: 9, h: 4, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV', lx: 19.3, ly: 5.4 },
     { x: 11, y: 7, w: 8, h: 3, kind: 'rug', c: '#8a3b3b', c2: '#c9a24a', label: '', lx: 0, ly: 0 },
+    { x: 18, y: 9, w: 12, h: 2, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV 2', lx: 18.2, ly: 9.3 },
     { x: 0, y: 9, w: 7, h: 4, kind: 'carpet', c: '#8a6a4a', c2: '#7d5f42', label: 'LIBRARY', lx: 2.3, ly: 9.3 },
     { x: 19, y: 12, w: 11, h: 4, kind: 'metal', c: '#7d8796', c2: '#6f7988', label: 'OPS', lx: 19.3, ly: 12.2 },
     { x: 0, y: 13, w: 6, h: 3, kind: 'tiles', c: '#e9dcc4', c2: '#d8c7a8', label: 'PANTRY', lx: 1.4, ly: 15.5 },
     { x: 9, y: 13, w: 6, h: 3, kind: 'carpet', c: '#a08a4a', c2: '#937e42', label: 'SHIP', lx: 12.6, ly: 15.4 },
   ];
   // vùng sáng đèn trần (tâm, bán kính theo ô)
-  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [2.5, 14, 4], [12, 14.5, 4], [23, 14, 5]];
+  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [21, 9.5, 4], [26, 9.5, 4], [15.5, 3.5, 4], [2.5, 14, 4], [12, 14.5, 4], [23, 14, 5]];
   const TRAYS = { dev: [23, 3], reviewer: [23, 3], devops: [23, 13] };
   G.MAP = { ROWS, W, H, TILE, walkable, ROLES, SPOTS, KANBAN, CLOCK, TRAYS, WINDOWS, ZONES, LAMPS };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
@@ -229,7 +240,11 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 // Luật ghép: xem office/FIELDS.md.
 (function (G) {
   const TEAM = ['pm', 'ba', 'qa-mobile', 'qa-web', 'qa-e2e', 'dev', 'reviewer', 'devops', 'release'];
-  const ALL = TEAM.concat(['guest']);
+  // nhân vật phụ cho lượt chạy song song cùng vai (chuyến fix nhiều dev, 2 qa-mobile Android ∥ iOS, 2 reviewer…)
+  const SLOTS = { 'dev': ['dev#2', 'dev#3', 'dev#4', 'dev#5'], 'qa-mobile': ['qa-mobile#2'], 'qa-web': ['qa-web#2'], 'reviewer': ['reviewer#2'] };
+  const EXTRA = [].concat.apply([], Object.keys(SLOTS).map(k => SLOTS[k]));
+  const ALL = TEAM.concat(EXTRA, ['guest']);
+  const base = (id) => String(id || '').split('#')[0];
   const T = { THINK: 30, REPORT: 6, SLEEP: 300, DISPATCH: 3, READ: 3, ERR: 10, PM_WORK: 30, MATCH_WIN: 5, BG_FAST: 2 };
 
   // "izi-team:qa-web" → "qa-web"; vai lạ → null
@@ -269,8 +284,15 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       status: g(/^\s*STATUS\s*:\s*([A-Z_]+)/m),
       round: g(/^\s*\**V[òo]ng\**\s*[:=]\s*(\d+)/mi),
       step: stepNum, stepText: stepLine.slice(0, 90),
+      train: parseTrain(t),
       lines: t.split('\n').filter(l => /^(ENV_MODE|STATUS|Phạm vi|Tham số|Vòng|Bước)\s*:/i.test(l.trim())).slice(0, 8),
     };
+  }
+  // "Chuyến hiện tại" → T<n> đầu tiên trong mục đó (cắt ở mục kế tiếp, không lấy nhầm "Hàng đợi chuyến sau")
+  function parseTrain(t) {
+    const i = t.search(/Chuy[ếe]n hi[ệe]n t[ạa]i/i); if (i < 0) return '';
+    let sec = t.slice(i, i + 600); const j = sec.slice(10).search(/\n\s*(#|\*\*|H[àa]ng đợi|Nh[ậa]t k[ýy]|Ph[âa]n thi)/i); if (j >= 0) sec = sec.slice(0, j + 10);
+    return (sec.match(/\bT(\d+)\b/) || [''])[0];
   }
   function parseBugs(t) {
     const out = new Map();
@@ -400,7 +422,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     if (e.aid) {
       if (this.aidRole.has(e.aid)) { const r = this.aidRole.get(e.aid); return r === IGNORE ? null : r; }
       const r = normRole(e.atype);
-      if (r) { this.markTeam(e.sid); this.aidRole.set(e.aid, r); this.matchTicket(e.aid, r, e.ts); return r; }
+      if (r) { this.markTeam(e.sid); const t = this.matchTicket(e.aid, r, e.ts); const rr = t ? t.role : this.slotFor(r); this.aidRole.set(e.aid, rr); return rr; }
       if (this.kind(e.sid) === 'team') { this.aidRole.set(e.aid, 'guest'); return 'guest'; }
       this.unknownCount++;
       return null;
@@ -415,10 +437,24 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     let best = null;
     for (const t of this.tickets) {
       if (t.aid || t.status === 'closed') continue;
-      if (role ? t.role === role : Math.abs(ts - t.ts) <= T.MATCH_WIN) if (!best || t.ts > best.ts) best = t;
+      if (role ? base(t.role) === base(role) : Math.abs(ts - t.ts) <= T.MATCH_WIN) if (!best || t.ts > best.ts) best = t;
     }
     if (best) { best.aid = aid; if (best.status === 'open') best.status = 'matched'; }
     return best;
+  };
+  // chỗ ngồi cho lượt mới của vai: nhân vật chính nếu rảnh, không thì nhân vật phụ đầu tiên đang rảnh; hết chỗ → dồn vào nhân vật chính
+  Engine.prototype.slotFor = function (role) {
+    if (!this.roles[role] || !this.roles[role].active.length) return role;
+    const sl = SLOTS[role] || [];
+    for (const s of sl) if (!this.roles[s].active.length && this.roles[s].state !== 'reporting') return s;
+    for (const s of sl) if (!this.roles[s].active.length) return s;
+    return role;
+  };
+  // số lượt đang chạy theo vai gốc (gộp nhân vật phụ)
+  Engine.prototype.runningOf = function (role) {
+    let n = this.roles[role] ? this.roles[role].active.length : 0;
+    for (const s of SLOTS[role] || []) n += this.roles[s].active.length;
+    return n;
   };
   Engine.prototype.onDispatch = function (e) {
     let role = normRole(e.sub);
@@ -426,13 +462,14 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     else if (this.kind(e.sid) === 'team') role = 'guest';
     else { this.markOther(e.sid); this.ignored++; return; }
     if (e.tuid && this.ticketBy(e.tuid)) return;
+    role = this.slotFor(role);
     const t = { tuid: e.tuid || ('t' + this.count), role, sub: e.sub || '', desc: e.desc || e.summary || '', prompt: e.prompt || '', ts: e.ts, bg: !!e.bg, status: 'open', aid: '' };
     this.addTicket(t);
     this.pm.lastDispatch = e.ts;
     const r = this.roles[role];
     const busy = r.active.length > 0;
     this.assign(r, t, e.ts);
-    this.addLog(e.ts, 'pm', '📋', 'Giao việc → ' + (role === 'guest' ? (e.sub || 'agent khác') : role) + ': ' + t.desc + (t.bg ? ' (nền)' : ''));
+    this.addLog(e.ts, 'pm', '📋', 'Giao việc → ' + (role === 'guest' ? (e.sub || 'agent khác') : role.replace('#', ' ')) + ': ' + t.desc + (t.bg ? ' (nền)' : ''));
     this.act('dispatch', { role, ticket: t, busy });
   };
   Engine.prototype.addTicket = function (t) { this.tickets.push(t); if (this.tickets.length > 300) this.tickets.splice(0, this.tickets.length - 300); };
@@ -449,7 +486,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   Engine.prototype.ticketBy = function (tuid) { for (let i = this.tickets.length - 1; i >= 0; i--) if (this.tickets[i].tuid === tuid) return this.tickets[i]; return null; };
   Engine.prototype.onAgentPost = function (e) {
     let t = (e.tuid && this.ticketBy(e.tuid)) || null;
-    if (!t && !e.sid) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (x.role === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
+    if (!t && !e.sid) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (base(x.role) === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
     if (!t) { if (e.r_agentId && this.kind(e.sid) !== 'team') this.aidRole.set(e.r_agentId, IGNORE); return; }
     const aid = e.r_agentId || '';
     if (aid) { this.aidRole.set(aid, t.role); if (!t.aid) t.aid = aid; }
@@ -469,6 +506,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       else { if (e.aid) this.aidRole.set(e.aid, IGNORE); this.ignored++; return; }
     }
     let t = this.tickets.find(x => x.aid === e.aid) || this.matchTicket(e.aid, role, e.ts);
+    if (t) role = t.role; else if (role === base(role)) role = this.slotFor(role);
     if (e.aid) this.aidRole.set(e.aid, role);
     const r = this.roles[role];
     if (!t) { t = { tuid: '', role, desc: e.desc || '(phiếu giao việc chưa ghi nhận)', prompt: '', ts: e.ts, status: 'running', aid: e.aid }; this.addTicket(t); }
@@ -489,7 +527,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       if (this.kind(e.sid) !== 'team' || this.txSeen) { this.ignored++; return; }
       // phiên team, không biết aid: vai có lượt mở lâu nhất
       let best = null;
-      for (const id of TEAM) { const r = this.roles[id]; if (id !== 'pm' && r.active.length) if (!best || r.active[0].ts < best.active[0].ts) best = r; }
+      for (const id of TEAM.concat(EXTRA)) { const r = this.roles[id]; if (id !== 'pm' && r.active.length) if (!best || r.active[0].ts < best.active[0].ts) best = r; }
       if (!best) return;
       role = best.id; inferred = true;
     }
@@ -504,10 +542,12 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     if (role) this.markTeam(e.sid);
     else if (this.kind(e.sid) === 'team') role = 'guest';
     else { this.aidRole.set(e.aid, IGNORE); return; }
-    this.aidRole.set(e.aid, role);
     let t = this.tickets.find(x => x.aid === e.aid) || (e.tuid && this.ticketBy(e.tuid)) || null;
     // phiếu chưa có aid (log v1 / hook thiếu tool_use_id): cùng vai + cùng mô tả, hoặc giao trong vòng 10 s
-    if (!t) for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (!x.aid && x.status !== 'closed' && x.role === role && ((e.desc && x.desc === e.desc) || Math.abs(x.ts - e.ts) < 10)) { t = x; t.aid = e.aid; break; } }
+    if (!t) for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (!x.aid && x.status !== 'closed' && base(x.role) === role && ((e.desc && x.desc === e.desc) || Math.abs(x.ts - e.ts) < 10)) { t = x; t.aid = e.aid; break; } }
+    if (t) role = t.role;
+    else { const known = this.aidRole.get(e.aid); role = known && known !== IGNORE && base(known) === role ? known : (e.finished ? role : this.slotFor(role)); }
+    this.aidRole.set(e.aid, role);
     this.txSeen = true;
     if (!e.finished) {
       if (!t) { t = { tuid: e.tuid || '', role, sub: e.atype, desc: e.desc || '', prompt: '', ts: e.ts, bg: true, status: 'running', aid: e.aid }; this.addTicket(t); this.addLog(e.ts, role, '▶', 'bắt đầu: ' + t.desc); }
@@ -656,7 +696,12 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     if (c.length === 1) return c[0];
     const byFile = c.filter(r => this.editors[r].bugs[id] && ts - this.editors[r].bugs[id] < 300);
     if (byFile.length === 1) return byFile[0];
-    if (expected && c.indexOf(expected) >= 0) return expected;
+    if (expected) {
+      const m = c.filter(r => base(r) === expected); if (m.length === 1) return m[0];
+      // nhiều dev song song: chọn người có phiếu giao việc nhắc tới bug này
+      const byTask = m.filter(r => this.roles[r].active.concat(this.roles[r].task || []).some(t => (t.desc + ' ' + (t.prompt || '')).indexOf(id) >= 0));
+      if (byTask.length === 1) return byTask[0]; if (m.length) return expected;
+    }
     return null;
   };
   function statusActor(s, finder) { return { in_progress: 'dev', in_review: 'devops', done: finder, reopened: finder, cannot_reproduce: 'dev', wontfix: 'ba' }[s] || finder || 'pm'; }
@@ -716,7 +761,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   };
   function fmtDur(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + 'p' : '') + (s % 60) + 's'; }
 
-  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, T };
+  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
 
 // ==== src/sprites.js ====
@@ -812,6 +857,13 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     'release':   { c: '#efcb4a', C: '#c3a030', w: '#fff6c8', p: '#3a3a52', h: '#b8461f', s: SKIN[1], b: '#202020' },
     'guest':     { c: '#9aa3b5', C: '#7c8598', w: '#dfe3ea', p: '#5a6274', h: '#6a6a6a', s: '#d9d0c4', b: '#444' },
   };
+  // nhân vật phụ (dev#2, qa-mobile#2…): cùng đồng phục vai, khác tóc/da để nhìn ra là người khác
+  const HAIR = ['#5a3a1a', '#151515', '#8a4b22', '#c9a15a', '#3a2a4a', '#6b6b6b'];
+  function palOf(role) {
+    if (PAL[role]) return PAL[role];
+    const [b, n] = String(role).split('#'), p = PAL[b] || PAL.guest, k = +n || 1;
+    return Object.assign({}, p, { h: HAIR[(k + b.length) % HAIR.length], s: SKIN[(SKIN.indexOf(p.s) + k) % SKIN.length] });
+  }
   const OUT = '#2a1f2e';
   const cache = new Map();
   function hex(c) { const n = parseInt(c.slice(1), 16); return c.length === 4 ? [((n >> 8) & 15) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -821,7 +873,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     let cv = cache.get(key);
     if (cv) return cv;
     const rows = template(dir, frame, pose, blink);
-    const pal = PAL[role] || PAL.guest;
+    const pal = palOf(role);
     cv = document.createElement('canvas'); cv.width = SW; cv.height = SH;
     const ctx = cv.getContext('2d'), img = ctx.createImageData(SW, SH);
     const map = { k: OUT, h: pal.h, H: shade(pal.h, 0.35), s: pal.s, S: shade(pal.s, -0.18), e: '#1a1020', m: '#a0524a', c: pal.c, C: pal.C, w: pal.w, p: pal.p, b: pal.b };
@@ -832,7 +884,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = role === 'guest' ? 150 : 255;
     }
     ctx.putImageData(img, 0, 0);
-    accessory(ctx, role, dir, pose);
+    accessory(ctx, String(role).split('#')[0], dir, pose);
     cache.set(key, cv);
     return cv;
   }
@@ -1283,6 +1335,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     this.actors = {};
     for (const id of G.Events.ALL) this.actors[id] = new Actor(id, this.world);
     this.actors.guest.hidden = true;
+    for (const id of G.Events.EXTRA) { this.actors[id].hidden = true; this.actors[id].present = false; }
     this.animate = true; this.speed = 1;
   }
   Director.prototype.seatOf = function (id) { return M.ROLES[id].seat; };
@@ -1324,7 +1377,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
         const a = A[ac.role]; if (!a || ac.role === 'pm') break;
         run(a, [{ carry: 'paper' }, { go: () => this.world.nearFree(14, 9, a.id) }, { face: 'up' },
           { fn: (me) => { fx.paper(me.px(), A.pm.px(), '#fff'); me.carry = null; A.pm.say('📝', 2.2); } },
-          { wait: 2, pose: 'stand' }, { go: a.home, face: a.homeFace }], 'report', P.report);
+          { wait: 2, pose: 'stand' }, extra(a.id) ? { go: M.SPOTS.door[1] } : { go: a.home, face: a.homeFace }], 'report', P.report);
         break;
       }
       case 'blocker_created': {
@@ -1370,7 +1423,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       case 'deployFail': A.devops.say('❌', 2); break;
       case 'step_changed': fx.whiteboard(ac); break;
       case 'done': case 'released': {
-        for (const id of G.Events.TEAM) if (id !== 'release') run(A[id], [{ wait: 3, pose: 'clap', frameAnim: true }], 'party', P.party);
+        for (const id of G.Events.TEAM.concat(G.Events.EXTRA)) if (id !== 'release' && !A[id].hidden) run(A[id], [{ wait: 3, pose: 'clap', frameAnim: true }], 'party', P.party);
         const rl = A.release;
         run(rl, [{ carry: 'box' }, { go: M.SPOTS.door[0], face: 'down' }, { go: M.SPOTS.exit[0], exact: true }, { fn: (me) => { me.carry = null; fx.confetti(me.px()); } },
           { wait: 1, pose: 'stand' }, { go: rl.home, face: rl.homeFace }], 'party', P.party);
@@ -1384,6 +1437,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       }
     }
   };
+  function extra(id) { return id.indexOf('#') > 0; }
   function faceTo(a, t) { const dx = t[0] - a.tx, dy = t[1] - a.ty; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
   function tileCenter(t) { return { x: t[0] * TILE + 8, y: t[1] * TILE + 8 }; }
 
@@ -1393,6 +1447,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     for (const id of G.Events.ALL) {
       const a = A[id], v = eng.view(id), r = eng.roles[id];
       if (id === 'guest') { a.hidden = !(r.state === 'working' || r.state === 'assigned' || r.state === 'reporting' || r.lastToolTs > eng.now - 60); if (a.hidden) continue; }
+      if (a.present !== undefined && !this.presence(a, r)) continue;
       // trạng thái cao hơn hủy kịch bản nghỉ ngơi
       const busy = v.state === 'working' || v.state === 'thinking' || v.state === 'assigned';
       if (a.script && a.script.prio === P.leisure && (busy || v.blocked)) { a.script = null; a.dest = null; }
@@ -1404,6 +1459,25 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       if (a.carry === 'coffee' && performance.now() / 1000 > a.carryUntil) a.carry = null;
     }
   };
+  // nhân vật phụ: có lượt chạy → đi từ cửa vào ngồi bàn phụ; hết lượt (đã nộp báo cáo) → ra cửa rồi ẩn. Trả false khi đang ẩn.
+  Director.prototype.presence = function (a, r) {
+    const need = r.active.length > 0;
+    if (need && !a.present) {
+      a.present = true; a.hidden = false; a.script = null; a.carry = null;
+      if (this.animate) { const e = M.SPOTS.exit[1]; this.place(a, e[0], e[1]); a.dir = 'up'; run(a, [{ go: M.SPOTS.door[1] }, { go: a.home, face: a.homeFace }], 'enter', P.work); }
+      else this.place(a, a.home[0], a.home[1]);
+    } else if (!need && a.present && !a.script) {
+      if (!this.animate) { this.hide(a); return false; }
+      const self = this;
+      run(a, [{ go: M.SPOTS.door[1] }, { go: M.SPOTS.exit[1], exact: true }, { fn: (me) => self.hide(me) }], 'leave', P.leisure);
+    }
+    return a.present;
+  };
+  Director.prototype.place = function (a, x, y) {
+    this.world.release(a.tx, a.ty, a.id); a.path = []; a.dest = null;
+    a.tx = x; a.ty = y; a.fx = x; a.fy = y; this.world.claim(x, y, a.id);
+  };
+  Director.prototype.hide = function (a) { a.present = false; a.hidden = true; a.script = null; a.carry = null; this.place(a, a.home[0], a.home[1]); a.dir = a.homeFace; };
   Director.prototype.base = function (a, v, r, dt) {
     const eng = this.engine;
     if (!a.atHome()) { a.goTo(a.home[0], a.home[1]); return; }
@@ -1453,6 +1527,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       this.world.release(a.tx, a.ty, id);
       a.tx = a.home[0]; a.ty = a.home[1]; a.fx = a.tx; a.fy = a.ty; a.dir = a.homeFace;
       this.world.claim(a.tx, a.ty, id);
+      if (a.present !== undefined) { a.present = this.engine.roles[id].active.length > 0; a.hidden = !a.present; }
     }
   };
   G.Behaviors = { Actor, Director, P };
@@ -1544,7 +1619,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     S.drawSunbeams(ctx, M, sky);
     // màn hình các bàn
     const glows = [];
-    for (const id of G.Events.TEAM) {
+    for (const id of G.Events.TEAM.concat(G.Events.EXTRA)) {
       const R = M.ROLES[id]; if (!R.desk) continue;
       const v = eng.view(id), a = D.actors[id];
       const on = (v.state === 'working' || v.state === 'thinking' || v.state === 'assigned') && a.atHome();
@@ -1557,10 +1632,10 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
         if (pmOn) glows.push([cx - 2, top + 8, 14]);
         continue;
       }
-      const mode = screenMode(eng, id, on, a);
-      S.drawMonitor(ctx, cx, top + 11, mode, t + id.length, MONITOR[id]);
+      const mode = a.hidden ? 'off' : screenMode(eng, id, on, a);
+      S.drawMonitor(ctx, cx, top + 11, mode, t + id.length, MONITOR[G.Events.base(id)]);
       if (on) glows.push([cx, top + 6, 16]);
-      if (id === 'qa-mobile') {
+      if (G.Events.base(id) === 'qa-mobile') {
         const r = eng.roles[id], lit = on && /mobile-mcp/.test(r.currentTool) && eng.now - r.toolTs < 4;
         S.R(ctx, cx + 12, top + 3, 5, 8, '#111'); S.R(ctx, cx + 13, top + 4, 3, 6, lit ? (Math.sin(t * 12) > 0 ? '#fff' : '#7ff') : '#233');
       }
@@ -1793,13 +1868,13 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const ov = $('#overlay');
     for (const id of E.ALL) {
       const d = document.createElement('div'); d.className = 'au'; d.dataset.role = id;
-      d.innerHTML = '<div class="emote"></div><div class="bubble"><span class="ic"></span><span class="tx"></span><i class="spin"></i></div><div class="tag"><b></b><span class="inf">(suy đoán)</span></div><div class="bar"><i></i><span></span></div>';
+      d.innerHTML = '<div class="emote"></div><div class="bubble"><span class="ic"></span><span class="tx"></span><i class="spin"></i></div><div class="tag"><b></b><span class="inf">(suy đoán)</span><small class="bg"></small></div><div class="bar"><i></i><span></span></div>';
       d.querySelector('.tag b').textContent = ROLE_NAME(id);
       ov.appendChild(d);
-      this.els[id] = { root: d, emote: d.querySelector('.emote'), bubble: d.querySelector('.bubble'), ic: d.querySelector('.ic'), tx: d.querySelector('.tx'), bar: d.querySelector('.bar i'), barT: d.querySelector('.bar span'), inf: d.querySelector('.inf'), cache: {} };
+      this.els[id] = { name: d.querySelector('.tag b'), sub: d.querySelector('.tag .bg'), root: d, emote: d.querySelector('.emote'), bubble: d.querySelector('.bubble'), ic: d.querySelector('.ic'), tx: d.querySelector('.tx'), bar: d.querySelector('.bar i'), barT: d.querySelector('.bar span'), inf: d.querySelector('.inf'), cache: {} };
     }
     const sel = $('#logFilter');
-    sel.innerHTML = '<option value="">Tất cả vai</option>' + E.ALL.map(id => '<option value="' + id + '">' + ROLE_NAME(id) + '</option>').join('');
+    sel.innerHTML = '<option value="">Tất cả vai</option>' + E.ALL.filter(id => E.EXTRA.indexOf(id) < 0).map(id => '<option value="' + id + '">' + ROLE_NAME(id) + '</option>').join('');
     sel.onchange = () => { this.filter = sel.value; this.logSig = ''; };
     $('#steps').innerHTML = STEPS.map((s, i) => '<div class="st" data-i="' + i + '"><b>' + i + '</b><span>' + s + '</span></div>').join('');
     $('#detail .x').onclick = () => { this.sel = null; $('#detail').classList.remove('open'); };
@@ -1814,8 +1889,15 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       set(el.root, c, 'disp', '', 'display');
       el.root.style.transform = 'translate(' + Math.round(a.screen.x * scale) + 'px,' + Math.round(a.screen.y * scale) + 'px)';
       const st = id === 'pm' ? r.state : v.state;
-      el.root.className = 'au s-' + st + (a.atHome() ? ' home' : '') + (v.blocked ? ' blocked' : '') + (v.error ? ' err' : '') + (this.sel === id ? ' sel' : '');
+      el.root.className = 'au s-' + st + (c.sub ? ' two' : '') + (a.atHome() ? ' home' : '') + (v.blocked ? ' blocked' : '') + (v.error ? ' err' : '') + (this.sel === id ? ' sel' : '');
       set(el.inf, c, 'inf', v.inferred ? '' : 'none', 'display');
+      // nhiều lượt song song cùng vai → nhãn kèm bug đang làm: "Dev 2 · BUG-012,015"
+      const b0 = E.base(id), multi = E.SLOTS[b0] && eng.runningOf(b0) > 1;
+      const bugs = multi && r.task ? (String(r.task.desc + ' ' + (r.task.prompt || '').slice(0, 300)).match(/BUG-\d+/g) || []) : [];
+      const uniq = bugs.filter((x, i) => bugs.indexOf(x) === i);
+      const nm = ROLE_NAME(id) + (multi && id === b0 ? ' 1' : ''), sb = uniq.slice(0, 3).map(x => x.replace('BUG-', '#')).join(' ') + (uniq.length > 3 ? '…' : '');
+      set(el.name, c, 'name', nm); set(el.sub, c, 'sub', sb); set(el.sub, c, 'subd', sb ? '' : 'none', 'display');
+      el.label = nm + (sb ? ' ' + sb : '');
       // bong bóng: tool hiện tại (ẩn sau 4 s nếu không có sự kiện mới)
       let ic = '', tx = '', spin = false;
       const last = r.toolHistory[r.toolHistory.length - 1];
@@ -1848,7 +1930,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 
   // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
   UI.prototype.version = function () {
-    const page = '0.3.2', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const page = '0.3.3', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
     const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
     let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
     if (team && base && team !== base) {
@@ -1872,8 +1954,12 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     $('#round').textContent = st.round || '0';
     $('#step').textContent = st.step || '–';
     $('#stepText').textContent = st.stepText || '';
-    let active = 0; for (const id of E.TEAM) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
+    let active = 0; for (const id of E.TEAM.concat(E.EXTRA)) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
     $('#active').textContent = active;
+    // chuyến fix hiện tại + số dev song song
+    const nd = eng.runningOf('dev'), tr = st.train || '';
+    const trTxt = (tr || nd > 1) ? '🚂 ' + (tr ? 'Chuyến ' + tr : 'Chuyến') + (nd ? ' · ' + nd + ' dev' : '') : '';
+    const te = $('#train'); if (te && te.textContent !== trTxt) { te.textContent = trTxt; te.style.display = trTxt ? '' : 'none'; }
     $('#clock').textContent = app.mode === 'replay' ? fmtT(eng.now) : new Date().toLocaleTimeString('vi-VN', { hour12: false });
     // whiteboard
     const wb = 'Vòng ' + (st.round || '0') + ' · Bước ' + (st.step || '–');
@@ -1897,8 +1983,8 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       this.logSig = sig;
       const rows = [], S = L.slice().sort((a, b) => a.ts - b.ts);   // sự kiện nạp bù có thể đến trễ → sắp theo thời gian
       for (let i = S.length - 1; i >= 0 && rows.length < 100; i--) {
-        const l = S[i]; if (this.filter && l.role !== this.filter) continue;
-        rows.push('<div class="lg' + (l.source === 'fs' ? ' fs' : '') + '"><span class="t">' + fmtT(l.ts) + '</span><b class="r-' + l.role + '">' + esc(ROLE_NAME(l.role)) + '</b> ' + l.icon + ' ' + esc(l.text) + (l.inferred ? ' <em>(suy đoán)</em>' : '') + '</div>');
+        const l = S[i]; if (this.filter && E.base(l.role) !== this.filter) continue;
+        rows.push('<div class="lg' + (l.source === 'fs' ? ' fs' : '') + '"><span class="t">' + fmtT(l.ts) + '</span><b class="r-' + E.base(l.role) + '">' + esc(ROLE_NAME(l.role)) + '</b> ' + l.icon + ' ' + esc(l.text) + (l.inferred ? ' <em>(suy đoán)</em>' : '') + '</div>');
       }
       $('#log').innerHTML = rows.join('') || '<div class="muted">chưa có sự kiện</div>';
     }
@@ -2146,7 +2232,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       const a = app.director.actors[id], el = app.ui.els[id]; if (a.hidden || !a.screen) continue;
       const tx = Math.round(a.screen.x * s), ty = Math.round(a.screen.y * s) - 3;
       const pill = (txt, y, bg, fg, font) => { x.font = font; const w = Math.ceil(x.measureText(txt).width) + 8; x.fillStyle = bg; x.fillRect(tx - w / 2, y - 11, w, 14); x.fillStyle = fg; x.fillText(txt, tx, y); };
-      pill(G.UI.ROLE_NAME(id), id === 'pm' && a.atHome() ? ty + 36 * s + 12 : ty, 'rgba(16,19,28,.8)', '#fff', 'bold 10px ui-monospace,Menlo,monospace');
+      pill(el.label || G.UI.ROLE_NAME(id), id === 'pm' && a.atHome() ? ty + 36 * s + 12 : ty, 'rgba(16,19,28,.8)', '#fff', 'bold 10px ui-monospace,Menlo,monospace');
       if (el.bubble.style.display !== 'none' && el.tx.textContent) pill((el.ic.textContent + ' ' + el.tx.textContent).slice(0, 40), ty - 20, '#fff', '#111', '10px -apple-system,Segoe UI,sans-serif');
       if (el.emote.textContent) pill(el.emote.textContent, ty - 38, 'rgba(0,0,0,0)', el.emote.textContent === '❗' ? '#ff3030' : '#fff', 'bold 13px ui-monospace,Menlo,monospace');
     }

@@ -49,6 +49,8 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px
 /* lớp trên đầu nhân vật */
 .au{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform}
 .au .tag{position:absolute;left:0;bottom:2px;transform:translateX(-50%);background:rgba(16,19,28,.78);color:#fff;font:600 10px/1.2 ui-monospace,Menlo,monospace;padding:1px 5px;border-radius:3px;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.au .tag .bg{display:block;font:600 9px/1.1 ui-monospace,Menlo,monospace;color:#ffd27a;text-align:center}
+.au.two .bubble{bottom:31px}.au.two .emote{bottom:55px}
 .au .tag .inf{color:#ffd27a;font-weight:400;margin-left:3px}
 .au.sel .tag{background:#2f6fd6}
 .au.s-idle .tag,.au.s-sleeping .tag{opacity:.7}

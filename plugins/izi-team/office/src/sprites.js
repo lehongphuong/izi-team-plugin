@@ -90,6 +90,13 @@
     'release':   { c: '#efcb4a', C: '#c3a030', w: '#fff6c8', p: '#3a3a52', h: '#b8461f', s: SKIN[1], b: '#202020' },
     'guest':     { c: '#9aa3b5', C: '#7c8598', w: '#dfe3ea', p: '#5a6274', h: '#6a6a6a', s: '#d9d0c4', b: '#444' },
   };
+  // nhân vật phụ (dev#2, qa-mobile#2…): cùng đồng phục vai, khác tóc/da để nhìn ra là người khác
+  const HAIR = ['#5a3a1a', '#151515', '#8a4b22', '#c9a15a', '#3a2a4a', '#6b6b6b'];
+  function palOf(role) {
+    if (PAL[role]) return PAL[role];
+    const [b, n] = String(role).split('#'), p = PAL[b] || PAL.guest, k = +n || 1;
+    return Object.assign({}, p, { h: HAIR[(k + b.length) % HAIR.length], s: SKIN[(SKIN.indexOf(p.s) + k) % SKIN.length] });
+  }
   const OUT = '#2a1f2e';
   const cache = new Map();
   function hex(c) { const n = parseInt(c.slice(1), 16); return c.length === 4 ? [((n >> 8) & 15) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -99,7 +106,7 @@
     let cv = cache.get(key);
     if (cv) return cv;
     const rows = template(dir, frame, pose, blink);
-    const pal = PAL[role] || PAL.guest;
+    const pal = palOf(role);
     cv = document.createElement('canvas'); cv.width = SW; cv.height = SH;
     const ctx = cv.getContext('2d'), img = ctx.createImageData(SW, SH);
     const map = { k: OUT, h: pal.h, H: shade(pal.h, 0.35), s: pal.s, S: shade(pal.s, -0.18), e: '#1a1020', m: '#a0524a', c: pal.c, C: pal.C, w: pal.w, p: pal.p, b: pal.b };
@@ -110,7 +117,7 @@
       img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = role === 'guest' ? 150 : 255;
     }
     ctx.putImageData(img, 0, 0);
-    accessory(ctx, role, dir, pose);
+    accessory(ctx, String(role).split('#')[0], dir, pose);
     cache.set(key, cv);
     return cv;
   }

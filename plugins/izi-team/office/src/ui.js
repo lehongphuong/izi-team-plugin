@@ -14,13 +14,13 @@
     const ov = $('#overlay');
     for (const id of E.ALL) {
       const d = document.createElement('div'); d.className = 'au'; d.dataset.role = id;
-      d.innerHTML = '<div class="emote"></div><div class="bubble"><span class="ic"></span><span class="tx"></span><i class="spin"></i></div><div class="tag"><b></b><span class="inf">(suy đoán)</span></div><div class="bar"><i></i><span></span></div>';
+      d.innerHTML = '<div class="emote"></div><div class="bubble"><span class="ic"></span><span class="tx"></span><i class="spin"></i></div><div class="tag"><b></b><span class="inf">(suy đoán)</span><small class="bg"></small></div><div class="bar"><i></i><span></span></div>';
       d.querySelector('.tag b').textContent = ROLE_NAME(id);
       ov.appendChild(d);
-      this.els[id] = { root: d, emote: d.querySelector('.emote'), bubble: d.querySelector('.bubble'), ic: d.querySelector('.ic'), tx: d.querySelector('.tx'), bar: d.querySelector('.bar i'), barT: d.querySelector('.bar span'), inf: d.querySelector('.inf'), cache: {} };
+      this.els[id] = { name: d.querySelector('.tag b'), sub: d.querySelector('.tag .bg'), root: d, emote: d.querySelector('.emote'), bubble: d.querySelector('.bubble'), ic: d.querySelector('.ic'), tx: d.querySelector('.tx'), bar: d.querySelector('.bar i'), barT: d.querySelector('.bar span'), inf: d.querySelector('.inf'), cache: {} };
     }
     const sel = $('#logFilter');
-    sel.innerHTML = '<option value="">Tất cả vai</option>' + E.ALL.map(id => '<option value="' + id + '">' + ROLE_NAME(id) + '</option>').join('');
+    sel.innerHTML = '<option value="">Tất cả vai</option>' + E.ALL.filter(id => E.EXTRA.indexOf(id) < 0).map(id => '<option value="' + id + '">' + ROLE_NAME(id) + '</option>').join('');
     sel.onchange = () => { this.filter = sel.value; this.logSig = ''; };
     $('#steps').innerHTML = STEPS.map((s, i) => '<div class="st" data-i="' + i + '"><b>' + i + '</b><span>' + s + '</span></div>').join('');
     $('#detail .x').onclick = () => { this.sel = null; $('#detail').classList.remove('open'); };
@@ -35,8 +35,15 @@
       set(el.root, c, 'disp', '', 'display');
       el.root.style.transform = 'translate(' + Math.round(a.screen.x * scale) + 'px,' + Math.round(a.screen.y * scale) + 'px)';
       const st = id === 'pm' ? r.state : v.state;
-      el.root.className = 'au s-' + st + (a.atHome() ? ' home' : '') + (v.blocked ? ' blocked' : '') + (v.error ? ' err' : '') + (this.sel === id ? ' sel' : '');
+      el.root.className = 'au s-' + st + (c.sub ? ' two' : '') + (a.atHome() ? ' home' : '') + (v.blocked ? ' blocked' : '') + (v.error ? ' err' : '') + (this.sel === id ? ' sel' : '');
       set(el.inf, c, 'inf', v.inferred ? '' : 'none', 'display');
+      // nhiều lượt song song cùng vai → nhãn kèm bug đang làm: "Dev 2 · BUG-012,015"
+      const b0 = E.base(id), multi = E.SLOTS[b0] && eng.runningOf(b0) > 1;
+      const bugs = multi && r.task ? (String(r.task.desc + ' ' + (r.task.prompt || '').slice(0, 300)).match(/BUG-\d+/g) || []) : [];
+      const uniq = bugs.filter((x, i) => bugs.indexOf(x) === i);
+      const nm = ROLE_NAME(id) + (multi && id === b0 ? ' 1' : ''), sb = uniq.slice(0, 3).map(x => x.replace('BUG-', '#')).join(' ') + (uniq.length > 3 ? '…' : '');
+      set(el.name, c, 'name', nm); set(el.sub, c, 'sub', sb); set(el.sub, c, 'subd', sb ? '' : 'none', 'display');
+      el.label = nm + (sb ? ' ' + sb : '');
       // bong bóng: tool hiện tại (ẩn sau 4 s nếu không có sự kiện mới)
       let ic = '', tx = '', spin = false;
       const last = r.toolHistory[r.toolHistory.length - 1];
@@ -93,8 +100,12 @@
     $('#round').textContent = st.round || '0';
     $('#step').textContent = st.step || '–';
     $('#stepText').textContent = st.stepText || '';
-    let active = 0; for (const id of E.TEAM) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
+    let active = 0; for (const id of E.TEAM.concat(E.EXTRA)) { const s = eng.view(id).state; if (id !== 'pm' && (s === 'working' || s === 'thinking' || s === 'assigned')) active++; }
     $('#active').textContent = active;
+    // chuyến fix hiện tại + số dev song song
+    const nd = eng.runningOf('dev'), tr = st.train || '';
+    const trTxt = (tr || nd > 1) ? '🚂 ' + (tr ? 'Chuyến ' + tr : 'Chuyến') + (nd ? ' · ' + nd + ' dev' : '') : '';
+    const te = $('#train'); if (te && te.textContent !== trTxt) { te.textContent = trTxt; te.style.display = trTxt ? '' : 'none'; }
     $('#clock').textContent = app.mode === 'replay' ? fmtT(eng.now) : new Date().toLocaleTimeString('vi-VN', { hour12: false });
     // whiteboard
     const wb = 'Vòng ' + (st.round || '0') + ' · Bước ' + (st.step || '–');
@@ -118,8 +129,8 @@
       this.logSig = sig;
       const rows = [], S = L.slice().sort((a, b) => a.ts - b.ts);   // sự kiện nạp bù có thể đến trễ → sắp theo thời gian
       for (let i = S.length - 1; i >= 0 && rows.length < 100; i--) {
-        const l = S[i]; if (this.filter && l.role !== this.filter) continue;
-        rows.push('<div class="lg' + (l.source === 'fs' ? ' fs' : '') + '"><span class="t">' + fmtT(l.ts) + '</span><b class="r-' + l.role + '">' + esc(ROLE_NAME(l.role)) + '</b> ' + l.icon + ' ' + esc(l.text) + (l.inferred ? ' <em>(suy đoán)</em>' : '') + '</div>');
+        const l = S[i]; if (this.filter && E.base(l.role) !== this.filter) continue;
+        rows.push('<div class="lg' + (l.source === 'fs' ? ' fs' : '') + '"><span class="t">' + fmtT(l.ts) + '</span><b class="r-' + E.base(l.role) + '">' + esc(ROLE_NAME(l.role)) + '</b> ' + l.icon + ' ' + esc(l.text) + (l.inferred ? ' <em>(suy đoán)</em>' : '') + '</div>');
       }
       $('#log').innerHTML = rows.join('') || '<div class="muted">chưa có sự kiện</div>';
     }

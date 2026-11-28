@@ -105,6 +105,7 @@
     this.actors = {};
     for (const id of G.Events.ALL) this.actors[id] = new Actor(id, this.world);
     this.actors.guest.hidden = true;
+    for (const id of G.Events.EXTRA) { this.actors[id].hidden = true; this.actors[id].present = false; }
     this.animate = true; this.speed = 1;
   }
   Director.prototype.seatOf = function (id) { return M.ROLES[id].seat; };
@@ -146,7 +147,7 @@
         const a = A[ac.role]; if (!a || ac.role === 'pm') break;
         run(a, [{ carry: 'paper' }, { go: () => this.world.nearFree(14, 9, a.id) }, { face: 'up' },
           { fn: (me) => { fx.paper(me.px(), A.pm.px(), '#fff'); me.carry = null; A.pm.say('📝', 2.2); } },
-          { wait: 2, pose: 'stand' }, { go: a.home, face: a.homeFace }], 'report', P.report);
+          { wait: 2, pose: 'stand' }, extra(a.id) ? { go: M.SPOTS.door[1] } : { go: a.home, face: a.homeFace }], 'report', P.report);
         break;
       }
       case 'blocker_created': {
@@ -192,7 +193,7 @@
       case 'deployFail': A.devops.say('❌', 2); break;
       case 'step_changed': fx.whiteboard(ac); break;
       case 'done': case 'released': {
-        for (const id of G.Events.TEAM) if (id !== 'release') run(A[id], [{ wait: 3, pose: 'clap', frameAnim: true }], 'party', P.party);
+        for (const id of G.Events.TEAM.concat(G.Events.EXTRA)) if (id !== 'release' && !A[id].hidden) run(A[id], [{ wait: 3, pose: 'clap', frameAnim: true }], 'party', P.party);
         const rl = A.release;
         run(rl, [{ carry: 'box' }, { go: M.SPOTS.door[0], face: 'down' }, { go: M.SPOTS.exit[0], exact: true }, { fn: (me) => { me.carry = null; fx.confetti(me.px()); } },
           { wait: 1, pose: 'stand' }, { go: rl.home, face: rl.homeFace }], 'party', P.party);
@@ -206,6 +207,7 @@
       }
     }
   };
+  function extra(id) { return id.indexOf('#') > 0; }
   function faceTo(a, t) { const dx = t[0] - a.tx, dy = t[1] - a.ty; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
   function tileCenter(t) { return { x: t[0] * TILE + 8, y: t[1] * TILE + 8 }; }
 
@@ -215,6 +217,7 @@
     for (const id of G.Events.ALL) {
       const a = A[id], v = eng.view(id), r = eng.roles[id];
       if (id === 'guest') { a.hidden = !(r.state === 'working' || r.state === 'assigned' || r.state === 'reporting' || r.lastToolTs > eng.now - 60); if (a.hidden) continue; }
+      if (a.present !== undefined && !this.presence(a, r)) continue;
       // trạng thái cao hơn hủy kịch bản nghỉ ngơi
       const busy = v.state === 'working' || v.state === 'thinking' || v.state === 'assigned';
       if (a.script && a.script.prio === P.leisure && (busy || v.blocked)) { a.script = null; a.dest = null; }
@@ -226,6 +229,25 @@
       if (a.carry === 'coffee' && performance.now() / 1000 > a.carryUntil) a.carry = null;
     }
   };
+  // nhân vật phụ: có lượt chạy → đi từ cửa vào ngồi bàn phụ; hết lượt (đã nộp báo cáo) → ra cửa rồi ẩn. Trả false khi đang ẩn.
+  Director.prototype.presence = function (a, r) {
+    const need = r.active.length > 0;
+    if (need && !a.present) {
+      a.present = true; a.hidden = false; a.script = null; a.carry = null;
+      if (this.animate) { const e = M.SPOTS.exit[1]; this.place(a, e[0], e[1]); a.dir = 'up'; run(a, [{ go: M.SPOTS.door[1] }, { go: a.home, face: a.homeFace }], 'enter', P.work); }
+      else this.place(a, a.home[0], a.home[1]);
+    } else if (!need && a.present && !a.script) {
+      if (!this.animate) { this.hide(a); return false; }
+      const self = this;
+      run(a, [{ go: M.SPOTS.door[1] }, { go: M.SPOTS.exit[1], exact: true }, { fn: (me) => self.hide(me) }], 'leave', P.leisure);
+    }
+    return a.present;
+  };
+  Director.prototype.place = function (a, x, y) {
+    this.world.release(a.tx, a.ty, a.id); a.path = []; a.dest = null;
+    a.tx = x; a.ty = y; a.fx = x; a.fy = y; this.world.claim(x, y, a.id);
+  };
+  Director.prototype.hide = function (a) { a.present = false; a.hidden = true; a.script = null; a.carry = null; this.place(a, a.home[0], a.home[1]); a.dir = a.homeFace; };
   Director.prototype.base = function (a, v, r, dt) {
     const eng = this.engine;
     if (!a.atHome()) { a.goTo(a.home[0], a.home[1]); return; }
@@ -275,6 +297,7 @@
       this.world.release(a.tx, a.ty, id);
       a.tx = a.home[0]; a.ty = a.home[1]; a.fx = a.tx; a.fy = a.ty; a.dir = a.homeFace;
       this.world.claim(a.tx, a.ty, id);
+      if (a.present !== undefined) { a.present = this.engine.roles[id].active.length > 0; a.hidden = !a.present; }
     }
   };
   G.Behaviors = { Actor, Director, P };

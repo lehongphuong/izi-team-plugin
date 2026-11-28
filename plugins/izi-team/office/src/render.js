@@ -83,7 +83,7 @@
     S.drawSunbeams(ctx, M, sky);
     // màn hình các bàn
     const glows = [];
-    for (const id of G.Events.TEAM) {
+    for (const id of G.Events.TEAM.concat(G.Events.EXTRA)) {
       const R = M.ROLES[id]; if (!R.desk) continue;
       const v = eng.view(id), a = D.actors[id];
       const on = (v.state === 'working' || v.state === 'thinking' || v.state === 'assigned') && a.atHome();
@@ -96,10 +96,10 @@
         if (pmOn) glows.push([cx - 2, top + 8, 14]);
         continue;
       }
-      const mode = screenMode(eng, id, on, a);
-      S.drawMonitor(ctx, cx, top + 11, mode, t + id.length, MONITOR[id]);
+      const mode = a.hidden ? 'off' : screenMode(eng, id, on, a);
+      S.drawMonitor(ctx, cx, top + 11, mode, t + id.length, MONITOR[G.Events.base(id)]);
       if (on) glows.push([cx, top + 6, 16]);
-      if (id === 'qa-mobile') {
+      if (G.Events.base(id) === 'qa-mobile') {
         const r = eng.roles[id], lit = on && /mobile-mcp/.test(r.currentTool) && eng.now - r.toolTs < 4;
         S.R(ctx, cx + 12, top + 3, 5, 8, '#111'); S.R(ctx, cx + 13, top + 4, 3, 6, lit ? (Math.sin(t * 12) > 0 ? '#fff' : '#7ff') : '#233');
       }

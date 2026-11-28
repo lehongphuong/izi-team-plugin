@@ -202,7 +202,7 @@
       const a = app.director.actors[id], el = app.ui.els[id]; if (a.hidden || !a.screen) continue;
       const tx = Math.round(a.screen.x * s), ty = Math.round(a.screen.y * s) - 3;
       const pill = (txt, y, bg, fg, font) => { x.font = font; const w = Math.ceil(x.measureText(txt).width) + 8; x.fillStyle = bg; x.fillRect(tx - w / 2, y - 11, w, 14); x.fillStyle = fg; x.fillText(txt, tx, y); };
-      pill(G.UI.ROLE_NAME(id), id === 'pm' && a.atHome() ? ty + 36 * s + 12 : ty, 'rgba(16,19,28,.8)', '#fff', 'bold 10px ui-monospace,Menlo,monospace');
+      pill(el.label || G.UI.ROLE_NAME(id), id === 'pm' && a.atHome() ? ty + 36 * s + 12 : ty, 'rgba(16,19,28,.8)', '#fff', 'bold 10px ui-monospace,Menlo,monospace');
       if (el.bubble.style.display !== 'none' && el.tx.textContent) pill((el.ic.textContent + ' ' + el.tx.textContent).slice(0, 40), ty - 20, '#fff', '#111', '10px -apple-system,Segoe UI,sans-serif');
       if (el.emote.textContent) pill(el.emote.textContent, ty - 38, 'rgba(0,0,0,0)', el.emote.textContent === '❗' ? '#ff3030' : '#fff', 'bold 13px ui-monospace,Menlo,monospace');
     }
