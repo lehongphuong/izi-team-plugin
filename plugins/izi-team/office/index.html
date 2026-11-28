@@ -252,8 +252,9 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   }
   function shortTool(tool) {
     if (!tool) return '';
-    const m = tool.match(/__([^_].*)$/); // mcp__x__mobile_take_screenshot → mobile_take_screenshot
-    return m ? m[1].replace(/^(mobile_|browser_)/, '') : tool;
+    // mcp__x__mobile_take_screenshot / mcp__plugin_izi-team_playwright__browser_click → phần sau dấu __ CUỐI
+    if (!/^mcp__/.test(tool)) return tool;
+    return tool.split('__').pop().replace(/^(mobile_|browser_)/, '');
   }
 
   // ---------- parser file qa/ ----------

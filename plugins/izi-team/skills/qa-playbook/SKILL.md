@@ -12,8 +12,9 @@ Tham số tùy chọn: `$ARGUMENTS`
 - Mô tả khác (vd: "luồng đặt đơn và duyệt đơn") → chỉ test phạm vi đó, nhưng vẫn test xuyên hệ thống nếu luồng đi qua nhiều thành phần.
 
 # CÔNG CỤ
-- **Mobile**: MCP `mobile-mcp` (Android emulator ưu tiên, iOS simulator nếu không có Android).
-- **Web admin / web app**: MCP `playwright` (trình duyệt headed để chụp được màn hình; viewport 1440×900, thêm 1 lượt kiểm tra ở 1024×768 cho màn chính).
+- **Mobile**: MCP `mobile-mcp` (Android emulator ưu tiên, iOS simulator nếu không có Android). Emulator/simulator chạy nền — xem mục THIẾT BỊ.
+- **Web admin / web app**: MCP `playwright` của plugin (chạy ẩn hoặc trong Chrome dùng chung — xem mục TRÌNH DUYỆT; viewport 1440×900, thêm 1 lượt kiểm tra ở 1024×768 cho màn chính). Screenshot vẫn chụp được dù chạy ẩn.
+- **Test tự động chạy lại**: `qa/auto/` — xem mục TEST TỰ ĐỘNG.
 - **Backend / DB / server**: shell, curl, psql/mysql, ssh — theo thông tin trong .env/config của repo.
 - **Bug tracker**: thư mục `qa/` trong repo theo TRACKER.md (Plane chỉ là đồng bộ tùy chọn).
 
@@ -44,7 +45,7 @@ Chỉ hỏi tôi khi: repo không có bất kỳ thông tin kết nối server n
 - **Tracker**: tạo thư mục `qa/bugs`, `qa/evidence/screens/{mobile,web}` nếu chưa có; đọc `qa/BUGS.md` hiện có để biết bug đang mở.
 - **Backend**: chạy local nếu được (docker compose / lệnh dev), xác nhận health endpoint trả OK. Chạy local không được → dùng dev/staging.
 - **Mobile**: boot emulator, build debug, cài, xóa data app, bật logcat chạy nền.
-- **Web admin**: chạy dev server hoặc mở URL dev/staging bằng playwright; mở DevTools console & network để bắt lỗi JS và API 4xx/5xx.
+- **Web admin**: chạy dev server hoặc mở URL dev/staging bằng playwright MCP; theo dõi `browser_console_messages` & `browser_network_requests` để bắt lỗi JS và API 4xx/5xx.
 - Bất kỳ thành phần nào không build/chạy được → ghi bug urgent ngay kèm log; nếu thành phần khác vẫn chạy được thì tiếp tục test phần đó.
 
 # GIAI ĐOẠN 2 — TEST KHÁM PHÁ TỪNG THÀNH PHẦN (như người dùng mới)
@@ -111,6 +112,37 @@ Ghi vào `qa/UX_REVIEW.md`, với mỗi vấn đề mô tả AS-IS → đề xu�
 4. Vấn đề UI (type ui) và UX (type ux) cũng ghi ngay khi nhận ra, dùng phần "Đề xuất TO-BE" thay "Kết quả mong đợi".
 Tiêu đề: `[Bug|UI|UX][Mobile|Web|API|Chéo][Màn hình] Mô tả ngắn`. Priority theo TRACKER.md. Mỗi bug bắt buộc ≥1 screenshot.
 
+# TRÌNH DUYỆT — KHÔNG CHIẾM MÀN HÌNH NGƯỜI DÙNG
+Người dùng vẫn đang làm việc trên máy. Trình duyệt bật lên rồi tắt liên tục sẽ giành chuột/bàn phím của họ.
+- Chỉ điều khiển trình duyệt qua MCP của plugin: `playwright` (qa-web) và `e2e-playwright` (qa-e2e). Mỗi server có trình duyệt riêng, mở MỘT lần cho cả phiên, chế độ theo `qa/.browser-mode`:
+  - `headless` (mặc định) — chạy ẩn hoàn toàn.
+  - `watch` — nối vào MỘT Chrome dùng chung mở nền (`scripts/browser.sh`, cổng 9222), mỗi agent một context/cửa sổ riêng. Người dùng muốn xem thì mở Chrome đó ra; muốn làm việc thì thu nhỏ hoặc kéo sang màn hình/Space khác — team vẫn chạy bình thường.
+  - `headed` — kiểu cũ, mỗi server một cửa sổ (vẫn chỉ mở 1 lần).
+  Đổi chế độ: ghi `qa/.browser-mode` rồi khởi động lại phiên Claude Code (MCP đọc lúc khởi động).
+- Đầu lượt mở tab riêng (`browser_tabs` new), cuối lượt chỉ đóng tab của mình. KHÔNG `browser_close`.
+- Một server trình duyệt chỉ phục vụ MỘT agent tại một thời điểm (các agent cùng server dùng chung "tab hiện tại"). qa-web và qa-e2e chạy song song được vì dùng hai server khác nhau.
+- CẤM tự viết script `chromium.launch({headless:false})`, `channel:'chrome'` có cửa sổ, `open -a "Google Chrome"`. Cần chạy hàng loạt → spec trong `qa/auto/web/` chạy headless; hoặc ở chế độ watch: `chromium.connectOverCDP('http://127.0.0.1:9222')` → `browser.newContext()` → xong `context.close()` (không `browser.close()`).
+
+# THIẾT BỊ — EMULATOR/SIMULATOR CHẠY NỀN, CHIA CHO TỪNG AGENT
+- Android: `emulator -avd <avd> -no-window -no-audio -no-boot-anim &` (mobile-mcp vẫn chụp màn hình, thao tác bình thường). Người dùng muốn xem → bỏ `-no-window`.
+- iOS: `xcrun simctl boot <udid>`; KHÔNG `open -a Simulator` (simulator vẫn chạy, chỉ không có cửa sổ).
+- Điều phối ghi mục "Phân thiết bị" trong `qa/STATE.md`: thiết bị nào ↔ agent nào ↔ SĐT/tài khoản nào. Mỗi thiết bị chỉ MỘT agent dùng tại một thời điểm. Có Android + iOS → 2 bản qa-mobile chạy song song, mỗi bản một shard test case.
+- Đọc màn hình bằng `mobile_list_elements_on_screen` (chữ), gom thao tác bằng `mobile_batch_commands`; screenshot chỉ để review UI (1 lần/màn) và làm bằng chứng.
+
+# TEST TỰ ĐỘNG — VÒNG SAU CHẠY LẠI TRONG VÀI PHÚT
+Vòng 1 QA thao tác tay để khám phá; cái gì đã pass thì lưu lại để vòng 2+ chạy máy thay vì bấm tay lại.
+```
+qa/auto/
+  api-smoke.sh            # bash + curl + jq; mỗi case 1 dòng kết quả "PASS|FAIL <id> <mô tả>"; exit 1 nếu có FAIL
+  web/playwright.config.ts
+  web/<luong>.spec.ts     # Playwright Test, headless, baseURL lấy từ biến môi trường WEB_URL
+  README.md               # cách chạy, biến môi trường, tài khoản dùng (tham chiếu TEST_ACCOUNTS.md)
+```
+- `api-smoke.sh`: đăng nhập từng vai lấy token → kiểm mã HTTP + trường JSON cho các API chính, phân quyền (vai thấp gọi API vai cao phải 401/403), IDOR, các bug API đã fix (mỗi bug 1 case `BUG-xxx`). Đọc URL/tài khoản từ `qa/ENV.md`/biến môi trường, không hardcode mật khẩu thật.
+- `web/*.spec.ts`: đăng nhập từng vai, mở các trang chính (không lỗi console, không 4xx/5xx), luồng chính của web, các bug web đã fix. `playwright.config.ts` đặt `use: { headless: true, channel: 'chrome', viewport: { width: 1440, height: 900 } }`, `reporter: 'line'`, `retries: 0`.
+- Chạy: `bash qa/auto/api-smoke.sh` · `WEB_URL=… npx -y -p @playwright/test playwright test -c qa/auto/web` (headless, không bật cửa sổ).
+- Test fail mà UI thật vẫn đúng (selector đổi do redesign) → sửa test, không ghi bug. Fail thật → ghi bug như bình thường.
+
 # GIAI ĐOẠN 5 — BÁO CÁO
 Xuất `qa/QA_REPORT.md`:
 - Tóm tắt theo thành phần (Mobile / Web admin / API / Luồng chéo): test case pass/fail, bug theo mức độ, vấn đề UI, vấn đề UX.
@@ -123,10 +155,11 @@ In phần tóm tắt ra chat.
 # QUY TẮC BẮT BUỘC
 - KHÔNG sửa code, KHÔNG commit trong lúc test. Chỉ ghi nhận.
 - Tuân thủ `ENV_MODE` (TRACKER.md): dữ liệu test luôn có tiền tố `ZQA_` và ghi manifest; ở server-live KHÔNG sửa/xóa dữ liệu thật, KHÔNG gửi SMS/push/email thật.
-- KHÔNG kết luận "pass" nếu chưa thực sự thao tác và nhìn kết quả bằng screenshot (mobile) hoặc snapshot/screenshot (web).
+- KHÔNG kết luận "pass" nếu chưa thực sự thao tác và nhìn kết quả bằng `mobile_list_elements_on_screen`/screenshot (mobile) hoặc snapshot/screenshot (web), hoặc test tự động trong `qa/auto` đã chạy PASS.
 - Luồng chéo chỉ được tính pass khi đã kiểm tra CẢ HAI phía và dữ liệu trong DB/API khớp.
 - Mỗi bug tái hiện 2 lần rồi log NGAY.
 - Máy ảo/trình duyệt treo quá 3 lần thử → dừng, báo tôi, không loop.
+- KHÔNG bao giờ mở cửa sổ trình duyệt/simulator lên màn hình người dùng (mục TRÌNH DUYỆT, THIẾT BỊ).
 
 # HỎI TÔI KHI NÀO (chỉ những trường hợp này)
 - Chưa có `ENV_MODE` và không xác định được môi trường.

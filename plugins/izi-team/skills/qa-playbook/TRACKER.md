@@ -4,7 +4,8 @@ Toàn bộ bug, bằng chứng, trạng thái nằm trong repo, không cần cô
 
 ```
 qa/
-  STATE.md                 # trạng thái vòng lặp (chỉ điều phối ghi)
+  STATE.md                 # trạng thái vòng lặp, chuyến fix, phân thiết bị (chỉ điều phối ghi)
+  BRIEF.md                 # tóm tắt ≤60 dòng cho agent dev/retest (BA viết sau Bước 0, điều phối cập nhật)
   BLOCKERS.md              # QA kẹt gì, dev/devops gỡ
   BUGS.md                  # BẢNG TỔNG — 1 dòng / bug, cập nhật mỗi khi đổi trạng thái
   bugs/
@@ -15,6 +16,9 @@ qa/
     BUG-002/  ...
     screens/  mobile/<ten-man>.png   web/<ten-trang>.png     # ảnh review UI toàn bộ màn
   reviews/   BUG-001.md     # kết quả reviewer đọc diff
+  auto/      api-smoke.sh  web/*.spec.ts   # test tự động chạy lại mỗi vòng (playbook "TEST TỰ ĐỘNG")
+  .browser-mode            # headless (mặc định) | watch | headed — chế độ trình duyệt của QA
+  .playwright/             # file tạm của Playwright MCP (không commit)
   release/   RELEASE_NOTES.md  app-release.apk  web-build.zip
   TEST_DATA_MANIFEST.md    # server-live: mọi bản ghi test đã tạo (bảng, id, tạo lúc) để dọn
   office/                  # events.jsonl + index.html của văn phòng theo dõi
@@ -23,7 +27,12 @@ qa/
 ```
 
 ## Cấp ID
-`BUG-<3 chữ số>` tăng dần. Lấy số kế tiếp = số lớn nhất trong `qa/bugs/` + 1 (dùng `ls qa/bugs | sort | tail -1`). Issue UI/UX cũng dùng BUG-xxx, phân biệt bằng `type`.
+`BUG-<3 chữ số>` tăng dần. Issue UI/UX cũng dùng BUG-xxx, phân biệt bằng `type`. Nhiều agent QA chạy song song nên phải giữ chỗ ID bằng `mkdir` (nguyên tử — hai agent không lấy trùng số):
+```bash
+mkdir -p qa/.ids; n=$( (ls qa/bugs; ls qa/.ids) 2>/dev/null | grep -o 'BUG-[0-9]*' | tr -dc '0-9\n' | sort -n | tail -1 ); n=$((10#${n:-0}+1))
+while ! mkdir "qa/.ids/BUG-$(printf %03d $n)" 2>/dev/null; do n=$((n+1)); done; printf 'BUG-%03d\n' $n
+```
+In ra ID nào thì dùng đúng ID đó, tạo file bug ngay.
 
 ## File bug `qa/bugs/BUG-xxx-<slug>.md`
 ```markdown
@@ -40,6 +49,7 @@ found_at: 2026-11-28 11:40
 build: <branch@sha đang test>
 assignee: -                    # dev ghi tên mình khi nhận
 fix_branch: -                  # dev ghi
+train: -                       # chuyến fix T<n> (dev ghi khi nhận)
 deployed_build: -              # devops ghi
 retest_count: 0
 ---
@@ -91,7 +101,7 @@ Ai đổi `status` trong file bug thì PHẢI cập nhật dòng tương ứng �
 - **Bằng chứng bắt buộc** cho mỗi bug: ≥1 screenshot (mobile/web) đặt trong `qa/evidence/BUG-xxx/`, tên file có số thứ tự + mô tả ngắn; crash kèm log; lỗi API kèm request/response. Không có bằng chứng = không được tạo bug.
 - **Ảnh review UI toàn bộ màn** lưu `qa/evidence/screens/<mobile|web>/<ten-man>.png` để reviewer/BA/người dùng xem lại sau.
 - **Priority**: crash / mất-sai dữ liệu / lỗ hổng phân quyền / luồng chéo đứt → urgent; luồng chính không hoàn thành / vỡ layout che nội dung → high; sai nhưng có cách khác / lệch design / không nhất quán → medium; cosmetic, chính tả, tinh chỉnh thẩm mỹ → low.
-- **Vòng đời**: open → (dev nhận) in_progress → (devops deploy) in_review → (QA retest pass) done | (fail) reopened (+1 retest_count, về hàng đợi dev). Dev không tái hiện được → cannot_reproduce + ghi rõ đã thử gì → điều phối giao BA/QA xác minh lại. BA quyết không sửa → wontfix + lý do.
+- **Vòng đời**: open → (dev nhận) in_progress → (devops deploy cả chuyến) in_review → (QA retest pass) done | (fail) reopened (+1 retest_count, vào chuyến sau). Bug thuần API devops retest bằng curl PASS ngay sau deploy → done luôn. Dev không tái hiện được → cannot_reproduce + ghi rõ đã thử gì → điều phối giao BA/QA xác minh lại. BA quyết không sửa → wontfix + lý do.
 - Mỗi bước đổi trạng thái ghi 1 dòng vào **Nhật ký** (ai, lúc nào, làm gì).
 
 ## Đồng bộ Plane (tùy chọn)

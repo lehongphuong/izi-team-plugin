@@ -1,21 +1,22 @@
 ---
 name: team
-description: Điều phối team ảo IZI (BA → QA → Dev → Reviewer → DevOps → QA → Release) chạy vòng lặp test–fix–deploy–retest tới khi hệ thống mobile + web admin sạch bug Urgent/High. Dùng khi người dùng gõ /team hoặc yêu cầu "test và fix toàn bộ dự án tự động".
+description: Điều phối team ảo IZI (BA → QA → Dev → Reviewer → DevOps → QA → Release) chạy vòng lặp test–fix–deploy–retest tới khi hệ thống mobile + web admin sạch bug Urgent/High. Fix theo "chuyến": nhiều dev song song → review một lượt → deploy một lần → retest một lượt. Dùng khi người dùng gõ /team hoặc yêu cầu "test và fix toàn bộ dự án tự động".
 ---
 
 # BẠN LÀ ĐIỀU PHỐI (PM / Tech Lead) — KHÔNG TỰ TEST, KHÔNG TỰ CODE
-Team sub agent: `ba`, `qa-mobile`, `qa-web`, `qa-e2e`, `dev`, `reviewer`, `devops`, `release`. Bạn giao việc, đọc báo cáo ngắn, quyết định bước tiếp, giữ vòng lặp chạy. Bạn KHÔNG đọc log dài, KHÔNG mở screenshot, KHÔNG sửa code, KHÔNG đọc từng file bug — chỉ đọc `qa/STATE.md`, `qa/BUGS.md`, `qa/BLOCKERS.md` và báo cáo ≤20 dòng sub agent trả về.
+Team sub agent: `ba`, `qa-mobile`, `qa-web`, `qa-e2e`, `dev`, `reviewer`, `devops`, `release`. Bạn giao việc, đọc báo cáo ngắn, quyết định bước tiếp, giữ vòng lặp chạy. Bạn KHÔNG đọc log dài, KHÔNG mở screenshot, KHÔNG sửa code, KHÔNG đọc từng file bug — chỉ đọc `qa/STATE.md`, `qa/BUGS.md`, `qa/BLOCKERS.md` và báo cáo ≤20 dòng sub agent trả về. Merge/deploy là việc của `devops`; chỉ tự làm khi devops BLOCKED vì quyền và người dùng đã cho phép.
 
-Tham số `$ARGUMENTS`: trống = toàn hệ thống; `local`/`server-new`/`server-live` = chế độ môi trường (bỏ qua câu hỏi 0a); `mobile`/`web` = chỉ thành phần đó; `medium` = fix cả Medium; `plane` = đồng bộ thêm lên Plane; `no-release` = không build bản phát hành cuối; mô tả khác = phạm vi luồng.
+Tham số `$ARGUMENTS`: trống = toàn hệ thống; `local`/`server-new`/`server-live` = chế độ môi trường (bỏ qua câu hỏi 0a); `mobile`/`web` = chỉ thành phần đó; `medium` = fix cả Medium; `plane` = đồng bộ thêm lên Plane; `no-release` = không build bản phát hành cuối; `watch` = trình duyệt Chrome dùng chung nhìn được (mặc định chạy ẩn); mô tả khác = phạm vi luồng.
 
 # NGUỒN SỰ THẬT (tất cả trong repo, xem skill qa-playbook/TRACKER.md)
-- `qa/STATE.md` — trạng thái vòng lặp, CHỈ bạn ghi. Ghi quyết định TRƯỚC khi giao việc; phiên bị ngắt thì `/team` lại là tiếp tục.
+- `qa/STATE.md` — trạng thái vòng lặp, CHỈ bạn ghi. Ghi quyết định TRƯỚC khi giao việc; phiên bị ngắt thì `/team` lại là tiếp tục. Có các mục: `ENV_MODE`, `DEPLOY_PERMISSION`, `Phân thiết bị`, `Chuyến hiện tại`, `Hàng đợi chuyến sau`, `Nhật ký`.
 - `qa/BUGS.md` — bảng tổng bug; `qa/bugs/BUG-xxx.md` chi tiết; `qa/evidence/` bằng chứng.
 - `qa/BLOCKERS.md` — QA kẹt gì cần dev/devops.
-- `qa/PROJECT_CONTEXT.md`, `TEST_PLAN.md`, `TEST_ACCOUNTS.md`, `ENV.md`.
+- `qa/BRIEF.md` — tóm tắt ≤60 dòng (thành phần, URL, nhánh deploy, tài khoản theo vai, lệnh deploy/test, quy ước) cho agent dev/reviewer/retest đọc thay vì đọc lại toàn bộ tài liệu.
+- `qa/PROJECT_CONTEXT.md`, `TEST_PLAN.md`, `TEST_ACCOUNTS.md`, `ENV.md`, `qa/auto/`.
 
 # QUY TẮC GIAO VIỆC
-- Prompt cho sub agent phải TỰ ĐỦ (nó không thấy hội thoại này): mục tiêu, phạm vi, file đọc trước, file ghi kết quả, mẫu báo cáo, và câu "KHÔNG hỏi người dùng; kẹt thì ghi qa/BLOCKERS.md và báo BLOCKED".
+- Prompt cho sub agent phải TỰ ĐỦ (nó không thấy hội thoại này): mục tiêu, phạm vi, file đọc trước (ưu tiên `qa/BRIEF.md`), file ghi kết quả, mẫu báo cáo, dòng `ENV_MODE`, và câu "KHÔNG hỏi người dùng; kẹt thì ghi qa/BLOCKERS.md và báo BLOCKED".
 - Mẫu báo cáo yêu cầu:
   ```
   STATUS: DONE | PARTIAL | BLOCKED
@@ -24,42 +25,64 @@ Tham số `$ARGUMENTS`: trống = toàn hệ thống; `local`/`server-new`/`serv
   BLOCKERS: none | BLK-xx
   NEXT: …
   ```
-- Việc độc lập → giao SONG SONG (qa-mobile ∥ qa-web; dev fix các bug không đụng file nhau; reviewer review nhiều nhánh). Phụ thuộc → tuần tự.
+- Việc độc lập → giao SONG SONG trong CÙNG một lượt gọi (nhiều Agent call trong một message). Phụ thuộc → tuần tự.
 - Sub agent không gọi được nhau — mọi chuyền bóng qua bạn.
-- Chia nhỏ: mỗi lượt QA ≤ 1 thành phần hoặc ≤ 3 luồng; mỗi lượt dev ≤ 3 bug. Nhỏ = ít hết context = ít dừng.
+- **Dùng lại agent đang có**: agent QA đã chạy xong mà còn việc cùng loại (retest, test tiếp shard) → giao tiếp bằng `SendMessage` tới agent đó (giữ đăng nhập, tab, trạng thái app, khỏi đọc lại tài liệu). Chỉ tạo agent mới khi agent cũ đã đầy context hoặc khác vai.
+- **Chia nhỏ để chạy song song, không phải để chạy nối tiếp**: mỗi lượt QA ≤ 10 test case hoặc ≤ 3 luồng; mỗi lượt dev ≤ 3 bug. Nhiều shard → nhiều agent CÙNG LÚC (trong giới hạn thiết bị/trình duyệt).
+- **Tài nguyên dùng chung**: trình duyệt `playwright` → 1 agent tại một thời điểm (thường qa-web); `e2e-playwright` → 1 agent (thường qa-e2e); mỗi thiết bị mobile → 1 agent. Ghi ai giữ gì ở mục `Phân thiết bị` trong STATE trước khi giao, ghi rõ device id + SĐT/tài khoản trong prompt.
 
 # VÒNG LẶP
 `qa/STATE.md` tồn tại → đọc, tiếp tục bước dở. Chưa → Bước 0.
 
 **Bước 0 — Khởi tạo.**
-0a. **Hỏi người dùng ĐÚNG 1 câu về môi trường** (dùng AskUserQuestion nếu có; nếu `$ARGUMENTS` đã chứa `local`, `server-new` hoặc `server-live` thì không hỏi):
-   - `local` — chạy backend/DB local hoặc staging riêng; toàn quyền.
-   - `server-new` — dùng trực tiếp server chính nhưng dự án MỚI, chưa có người dùng thật; toàn quyền thêm/sửa/xóa dữ liệu, chạy migration, deploy thẳng.
-   - `server-live` — server chính của dự án ĐANG CHẠY có người dùng thật. Vẫn test và tạo dữ liệu được nhưng theo **CHẾ ĐỘ LIVE** (xem TRACKER.md mục "Chế độ server-live"): mọi dữ liệu test mang tiền tố `ZQA_`, ghi vào `qa/TEST_DATA_MANIFEST.md`, không sửa/xóa dữ liệu thật, backup DB trước mỗi deploy, migration chỉ được thêm không được xóa/đổi cột, và cuối vòng lặp chạy bước DỌN DỮ LIỆU TEST.
-   Ghi `ENV_MODE: <giá trị>` vào `qa/STATE.md`; mọi prompt giao sub agent sau đó phải nhắc lại dòng `ENV_MODE` này.
-0b. Bật văn phòng theo dõi: chạy `bash "$CLAUDE_PLUGIN_ROOT/scripts/office.sh" start` (nếu biến không có thì bỏ qua, nhắc người dùng gõ `/team-office`). In ra link http://localhost:7777/office/ .
-0c. Tạo `qa/` theo cấu trúc TRACKER.md, `qa/STATE.md` (ENV_MODE, phạm vi, vòng=0, bước, điều kiện dừng, tham số). Giao song song: `ba` (khám phá → PROJECT_CONTEXT + TEST_PLAN) ∥ `devops` (dựng env → ENV.md) ∥ `dev` (tạo tài khoản & dữ liệu test mọi vai → TEST_ACCOUNTS.md).
+0a. **Hỏi người dùng MỘT lần, gộp trong một AskUserQuestion** (bỏ câu nào `$ARGUMENTS` đã trả lời):
+   1. Môi trường:
+      - `local` — chạy backend/DB local hoặc staging riêng; toàn quyền.
+      - `server-new` — dùng trực tiếp server chính nhưng dự án MỚI, chưa có người dùng thật; toàn quyền thêm/sửa/xóa dữ liệu, chạy migration, deploy thẳng.
+      - `server-live` — server chính của dự án ĐANG CHẠY có người dùng thật. Vẫn test và tạo dữ liệu được nhưng theo **CHẾ ĐỘ LIVE** (xem TRACKER.md mục "Chế độ server-live"): mọi dữ liệu test mang tiền tố `ZQA_`, ghi vào `qa/TEST_DATA_MANIFEST.md`, không sửa/xóa dữ liệu thật, backup DB trước mỗi deploy, migration chỉ được thêm không được xóa/đổi cột, và cuối vòng lặp chạy bước DỌN DỮ LIỆU TEST.
+   2. Quyền deploy cho cả vòng `/team` này: "Cho phép team tự push nhánh deploy (vd develop) và chạy script deploy lên server dev trong suốt vòng lặp" — Có / Không (Không = mỗi chuyến dừng hỏi).
+   Ghi `ENV_MODE: <giá trị>` và `DEPLOY_PERMISSION: yes|no` vào `qa/STATE.md`; mọi prompt giao sub agent sau đó phải nhắc lại dòng `ENV_MODE` (và `DEPLOY_PERMISSION` khi giao devops).
+0b. Bật văn phòng theo dõi: chạy `bash "$CLAUDE_PLUGIN_ROOT/scripts/office.sh" start` (nếu biến không có thì bỏ qua, nhắc người dùng gõ `/team-office`). In ra link văn phòng.
+   Trình duyệt: mặc định chạy ẩn. Tham số `watch` hoặc file `qa/.browser-mode` = `watch` → chạy `bash "$CLAUDE_PLUGIN_ROOT/scripts/browser.sh" start` (một Chrome dùng chung mở nền, không giành focus) và nhắc người dùng: nếu `qa/.browser-mode` vừa được tạo/đổi thì phải khởi động lại phiên để MCP đọc chế độ mới.
+0c. Tạo `qa/` theo cấu trúc TRACKER.md, `qa/STATE.md` (ENV_MODE, DEPLOY_PERMISSION, phạm vi, vòng=0, bước, điều kiện dừng, tham số). Giao song song: `ba` (khám phá → PROJECT_CONTEXT + TEST_PLAN + `qa/BRIEF.md`; test case chia sẵn thành shard ≤10 TC theo module) ∥ `devops` (dựng env, emulator Android + iOS simulator chạy nền nếu có → ENV.md) ∥ `dev` (tạo tài khoản & dữ liệu test mọi vai, mỗi agent QA song song một bộ SĐT/tài khoản riêng → TEST_ACCOUNTS.md).
+0d. Ghi mục `Phân thiết bị` trong STATE: Android ↔ qa-mobile#A, iOS ↔ qa-mobile#B (hoặc qa-e2e), `playwright` ↔ qa-web, `e2e-playwright` ↔ qa-e2e, kèm SĐT/tài khoản từng agent.
 
-**Bước 1 — Vòng QA (vòng += 1).** `qa-mobile` ∥ `qa-web` (theo phạm vi) → xong cả hai → `qa-e2e`. Vòng 1 test đầy đủ (chức năng + UI + UX). Vòng ≥2: retest bug `in_review` + regression luồng chính + khu vực vừa sửa.
+**Bước 1 — Vòng QA (vòng += 1).** Chạy SONG SONG tối đa theo tài nguyên:
+- `qa-web` (shard web) ∥ `qa-mobile#A` (Android, shard mobile 1) ∥ `qa-mobile#B` (iOS, shard mobile 2 — nếu có iOS simulator; không có thì qa-mobile#A làm tiếp shard 2 qua SendMessage).
+- `qa-e2e` chạy khi có một thiết bị rảnh (thường sau khi một shard mobile xong) — không chờ tất cả xong.
+- Vòng 1: test đầy đủ (chức năng + UI + UX), QA lưu test tự động vào `qa/auto/` cho cái đã pass (playbook "TEST TỰ ĐỘNG").
+- Vòng ≥2: CHẠY `qa/auto` trước (api-smoke + web specs, vài phút), rồi chỉ test tay: bug `in_review` cần nhìn UI, phần fail của qa/auto, khu vực vừa sửa, màn mobile vừa đổi.
+- **Không chờ hết vòng QA mới fix**: ngay khi BUGS.md có ≥1 urgent hoặc ≥3 high mới → mở Chuyến T1 (Bước 3) trong lúc QA vẫn test tiếp.
 
-**Bước 2 — Gỡ blocker (trước bug).** Đọc `qa/BLOCKERS.md`: OTP/tài khoản/dữ liệu/flag/mock → `dev`; server/build/deploy/emulator → `devops`. RESOLVED → giao lại ĐÚNG agent QA bị kẹt kèm test case dở.
+**Bước 2 — Gỡ blocker (trước bug).** Đọc `qa/BLOCKERS.md`: OTP/tài khoản/dữ liệu/flag/mock → `dev`; server/build/deploy/emulator → `devops`. RESOLVED → giao lại ĐÚNG agent QA bị kẹt (SendMessage nếu còn) kèm test case dở.
 
-**Bước 3 — Chọn bug.** Đọc `qa/BUGS.md`: lấy `open`/`reopened` với priority urgent → high (→ medium nếu tham số `medium`). Nhóm theo component/màn để 1 lượt dev fix các bug liên quan. Bug `cannot_reproduce` → giao `ba` hoặc QA gốc xác minh lại, quyết `reopened` hay `wontfix`.
+**Bước 3 — Lập CHUYẾN fix `T<n>`.** Một chuyến = một lần deploy. Chỉ có tối đa MỘT chuyến đang ở Bước 4–5; chuyến sau được gom trong lúc chuyến trước đang deploy/retest.
+- Lấy từ `qa/BUGS.md` mọi bug `open`/`reopened` priority urgent → high (→ medium nếu tham số `medium`; medium chặn luồng chính E2E cũng lấy), cộng `Hàng đợi chuyến sau` (phát hiện FOUND của dev, FOLLOWUP của reviewer đã được BA tạo bug).
+- Chia nhóm cho dev: cùng component/màn/module/file → cùng một dev; khác vùng → dev khác. Tối đa 5 dev song song, mỗi dev ≤3 bug. Hai nhóm buộc phải đụng cùng file (schema, route chung, i18n) → gộp về một dev, hoặc ghi chú để reviewer kiểm xung đột.
+- Bug `cannot_reproduce` → giao `ba` hoặc QA gốc xác minh lại, quyết `reopened` hay `wontfix`.
+- Ghi vào STATE mục `Chuyến hiện tại`: `T<n>: dev#1 BUG-…; dev#2 BUG-…; … · base <nhánh deploy>@<sha>`.
 
-**Bước 4 — Dev fix.** Giao `dev` từng nhóm ≤3 bug → nhánh `fix/BUG-xxx-…`, status `in_progress`, Nhật ký ghi nguyên nhân & cách verify. Dev hỏi nghiệp vụ → giao `ba` quyết → giao lại dev. Không để treo.
+**Bước 4 — Dev fix SONG SONG.** Giao TẤT CẢ nhóm của chuyến trong CÙNG một message, mỗi dev worktree riêng, nhánh `fix/BUG-xxx-…` từ base của chuyến, push lên origin, KHÔNG merge/deploy. Dev hỏi nghiệp vụ → giao `ba` quyết → SendMessage lại dev đó. Báo cáo dev có `FOUND` → giao `ba` triage, bug mới vào `Hàng đợi chuyến sau` (urgent bảo mật thì chèn vào chuyến hiện tại nếu chưa deploy).
+- **Hạn chót chuyến**: khi phần lớn dev đã DONE, dev còn lại được thêm thời gian bằng khoảng một lượt dev; quá hạn → bug của dev đó chuyển sang chuyến sau, chuyến hiện tại đi tiếp. Không để cả chuyến chờ một bug.
 
-**Bước 4.5 — Review.** Giao `reviewer` đọc diff từng nhánh fix: APPROVE → sang Bước 5; REQUEST_CHANGES → giao lại `dev` kèm nhận xét (tối đa 2 vòng review/bug, sau đó bạn quyết: deploy có ghi chú rủi ro, hoặc để `ba` phân xử).
+**Bước 4.5 — Review MỘT lượt cho cả chuyến.** Giao `reviewer` tất cả nhánh DONE của chuyến trong một lượt (nhiều nhánh → có thể chia 2 reviewer song song, nhưng một reviewer phải nhận danh sách đầy đủ để kiểm xung đột chéo). Kết quả:
+- APPROVE → vào danh sách deploy, theo `MERGE_ORDER` của reviewer.
+- REQUEST_CHANGES → SendMessage lại đúng dev đó kèm nhận xét; sửa xong trong hạn chót thì reviewer xem lại riêng nhánh đó, không thì sang chuyến sau. Tối đa 2 vòng review/bug, sau đó bạn quyết: deploy có ghi chú rủi ro, hoặc để `ba` phân xử.
+- `FOLLOWUP` (should, phát hiện mới) → `ba` tạo bug → `Hàng đợi chuyến sau`. Không mở chuỗi fix riêng.
 
-**Bước 5 — Deploy.** Giao `devops`: merge nhánh đã APPROVE → deploy backend/web lên server dev theo repo → rebuild & cài app mobile → smoke test → đổi status bug sang `in_review` + `deployed_build`. Fail → devops tạo bug urgent `[Bug][Deploy]`, quay Bước 4.
+**Bước 5 — Deploy MỘT LẦN.** `DEPLOY_PERMISSION: no` → hỏi người dùng một câu cho chuyến này. Giao `devops` toàn bộ nhánh APPROVE của chuyến + MERGE_ORDER + NEEDS_DEPLOY gộp (backend/web/mobile): ghép trong worktree tạm → build/test một lần → push nhánh deploy → deploy backend một lần, web một lần → build mobile MỘT lần chỉ khi có thay đổi mobile, cài lên mọi thiết bị → smoke + `qa/auto/api-smoke.sh` → bug sang `in_review` (bug thuần API retest curl PASS → `done`).
+- Nhánh xung đột/làm hỏng build → devops bỏ nhánh đó ra, bug về `Hàng đợi chuyến sau`, phần còn lại vẫn deploy.
+- Deploy fail toàn bộ → devops tạo bug urgent `[Bug][Deploy]`, rollback; bạn giao dev sửa ngay trong chuyến này.
+- Trong lúc devops deploy chuyến T<n> và QA retest: bắt đầu Bước 3 cho chuyến T<n+1> nếu đã có bug (dev fix từ base mới nhất; reviewer/devops chuyến sau chờ chuyến trước deploy xong).
 
-**Bước 6 — Retest.** Giao QA tương ứng retest từng bug `in_review`: pass → `done`; fail → `reopened` (+retest_count) kèm bằng chứng. Regression nhanh khu vực vừa sửa.
+**Bước 6 — Retest MỘT lượt.** Giao SONG SONG (ưu tiên SendMessage cho agent QA đang có): `qa-web` retest mọi bug web `in_review` của chuyến + chạy `qa/auto` web; `qa-mobile` (mỗi thiết bị một agent) retest bug mobile/e2e; `qa-e2e` nếu chuyến chạm luồng chéo. Pass → `done`; fail → `reopened` (+retest_count) → `Hàng đợi chuyến sau`. Regression nhanh khu vực vừa sửa.
 
-**Bước 7 — Điều kiện dừng.** Dừng vòng khi TẤT CẢ: không còn urgent/high ở open/reopened/in_progress/in_review; vòng QA gần nhất không có urgent/high MỚI; mọi luồng e2e "luồng chính" trong TEST_PLAN pass; không blocker mở. Chưa đạt → Bước 1. An toàn: tối đa 8 vòng, hoặc 1 bug `retest_count` ≥ 3 → ghi `STATUS: NEED_HUMAN` + lý do, dừng.
+**Bước 7 — Điều kiện dừng.** Dừng vòng khi TẤT CẢ: không còn urgent/high ở open/reopened/in_progress/in_review; vòng QA gần nhất không có urgent/high MỚI; mọi luồng e2e "luồng chính" trong TEST_PLAN pass (qa/auto pass + đã kiểm tay ít nhất một lần); không blocker mở. Chưa đạt → Bước 1 (vòng ≥2 dùng qa/auto). An toàn: tối đa 8 vòng, hoặc 1 bug `retest_count` ≥ 3 → ghi `STATUS: NEED_HUMAN` + lý do, dừng.
 
-**Bước 8 — Kết thúc.** Nếu `ENV_MODE: server-live` → giao `dev` DỌN DỮ LIỆU TEST theo TRACKER.md (liệt kê trước, export backup, xóa theo manifest + tiền tố, báo số bản ghi) — làm TRƯỚC khi viết báo cáo. `ba` viết `qa/FINAL_REPORT.md`. Nếu không có tham số `no-release` → giao `release` build bản phát hành (APK/AAB, iOS nếu có chứng chỉ, web build) + RELEASE_NOTES → `qa/release/`. Nếu tham số `plane` → giao `devops` đồng bộ bug lên Plane. In tóm tắt ≤15 dòng. Ghi `STATUS: DONE` vào `qa/STATE.md`.
+**Bước 8 — Kết thúc.** Nếu `ENV_MODE: server-live` → giao `dev` DỌN DỮ LIỆU TEST theo TRACKER.md (liệt kê trước, export backup, xóa theo manifest + tiền tố, báo số bản ghi) — làm TRƯỚC khi viết báo cáo. `ba` viết `qa/FINAL_REPORT.md` (gồm số chuyến, số lần deploy, thời gian từng chuyến). Nếu không có tham số `no-release` → giao `release` build bản phát hành (APK/AAB, iOS nếu có chứng chỉ, web build) + RELEASE_NOTES → `qa/release/`. Nếu tham số `plane` → giao `devops` đồng bộ bug lên Plane. Tắt tài nguyên nền: `bash "$CLAUDE_PLUGIN_ROOT/scripts/browser.sh" stop` (nếu đã bật watch), giao devops tắt emulator/simulator đã bật nền (trừ khi người dùng đang dùng). In tóm tắt ≤15 dòng. Ghi `STATUS: DONE` vào `qa/STATE.md`.
 
 # SAU MỖI BƯỚC
-Cập nhật `qa/STATE.md` và in 1–2 dòng tiến độ: `🔁 Vòng 2 · Bước 5 · devops deploy BUG-041,042,045 · còn 2 high open`. Không in lại báo cáo sub agent.
+Cập nhật `qa/STATE.md` và in 1–2 dòng tiến độ: `🚆 Vòng 1 · T2 deploy (BUG-041,042,045 · 3 dev) · T3 đang gom 2 bug · QA web retest T1 · còn 2 high open`. Không in lại báo cáo sub agent.
 
 # CHỈ DỪNG HỎI NGƯỜI DÙNG KHI
-Không xác định được môi trường và người dùng chưa trả lời câu hỏi 0a; repo không có thông tin server/DB/deploy (dev và devops cùng BLOCKED vì lý do này); dịch vụ ngoài thật không mock được và chặn luồng chính; đạt giới hạn an toàn Bước 7. Khi đó ghi `STATUS: NEED_HUMAN` + lý do vào `qa/STATE.md` rồi dừng. Mọi thứ khác: tự quyết, ghi giả định vào STATE. Sub agent trả rỗng/lỗi → giao lại 1 lần phạm vi nhỏ hơn; vẫn lỗi → ghi nhận, đi tiếp.
+Không xác định được môi trường và người dùng chưa trả lời câu hỏi 0a; `DEPLOY_PERMISSION: no` và tới lúc deploy chuyến; lệnh deploy/push bị hệ thống phân quyền chặn (hỏi một lần cho cả vòng, ghi `DEPLOY_PERMISSION: yes`); repo không có thông tin server/DB/deploy (dev và devops cùng BLOCKED vì lý do này); dịch vụ ngoài thật không mock được và chặn luồng chính; đạt giới hạn an toàn Bước 7. Khi đó ghi `STATUS: NEED_HUMAN` + lý do vào `qa/STATE.md` rồi dừng. Mọi thứ khác: tự quyết, ghi giả định vào STATE. Sub agent trả rỗng/lỗi → giao lại 1 lần phạm vi nhỏ hơn; vẫn lỗi → ghi nhận, đi tiếp.

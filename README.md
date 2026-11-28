@@ -46,14 +46,16 @@ Mỗi vai là một sub agent với context riêng. Điều phối chỉ giữ t
 ## Vòng lặp
 
 ```
-Bước 0   hỏi 1 câu: môi trường local / server-new / server-live  →  ba ∥ devops ∥ dev chuẩn bị
-Bước 1   qa-mobile ∥ qa-web  →  qa-e2e                       (ghi bug + bằng chứng vào qa/ NGAY)
+Bước 0   hỏi 1 lần: môi trường + quyền deploy  →  ba ∥ devops ∥ dev chuẩn bị (emulator/simulator chạy nền)
+Bước 1   qa-web ∥ qa-mobile#Android ∥ qa-mobile#iOS  →  qa-e2e khi có thiết bị rảnh
+         (ghi bug + bằng chứng vào qa/ NGAY; cái đã pass lưu thành test tự động qa/auto/)
 Bước 2   QA kẹt gì? → dev (OTP, tài khoản, data) / devops (server) gỡ → giao lại QA tiếp
-Bước 3   gom bug urgent/high từ qa/BUGS.md
-Bước 4   dev fix (≤3 bug/lượt, song song nếu độc lập) → nhánh fix/BUG-xxx
-Bước 4.5 reviewer đọc diff → APPROVE hay trả lại dev
-Bước 5   devops deploy + rebuild app → bug sang in_review
-Bước 6   QA retest → done / reopened
+Bước 3   lập CHUYẾN fix T1: gom mọi bug urgent/high, chia nhóm không đụng file nhau
+Bước 4   tối đa 5 dev fix SONG SONG, mỗi dev một worktree → nhánh fix/BUG-xxx
+Bước 4.5 reviewer duyệt cả chuyến một lượt (kiểm luôn xung đột giữa các nhánh)
+Bước 5   devops ghép tất cả → deploy MỘT lần → build app MỘT lần (nếu có đổi mobile) → in_review
+Bước 6   QA retest MỘT lượt song song → done / reopened (vào chuyến sau)
+         ↳ trong lúc chuyến T1 deploy/retest, chuyến T2 đã bắt đầu fix
 Bước 7   còn urgent/high hoặc có bug mới? → quay lại Bước 1 (tối đa 8 vòng)
 Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → release build bản gửi khách
 ```
@@ -67,7 +69,7 @@ Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT �
 /plugin marketplace add lehongphuong/izi-team-plugin
 /plugin install izi-team@izisoft
 ```
-Plugin mang theo sẵn 2 MCP: `mobile-mcp` (điều khiển emulator) và `playwright` (điều khiển trình duyệt). Không cần cài thêm.
+Plugin mang theo sẵn MCP: `mobile-mcp` (điều khiển emulator) và hai trình duyệt `playwright` (cho qa-web) + `e2e-playwright` (cho qa-e2e). Không cần cài thêm, chỉ cần có Google Chrome.
 
 **2. Mở Claude Code ở thư mục cha chứa các repo của dự án** (mobile + web + backend nằm cạnh nhau là tốt nhất):
 ```
@@ -100,7 +102,28 @@ Nó sẽ hỏi đúng một câu về môi trường (xem bên dưới), bật t
 | `server-new` | dùng thẳng server chính, nhưng dự án **mới**, chưa có người dùng thật | toàn quyền thêm/sửa/xóa, migration, deploy thẳng |
 | `server-live` | server chính của dự án **đang chạy** có người dùng thật | vẫn test & tạo dữ liệu, nhưng: mọi dữ liệu test mang tiền tố **`ZQA_`** và được ghi vào `qa/TEST_DATA_MANIFEST.md`; không sửa/xóa dữ liệu thật; backup DB trước deploy; migration chỉ được thêm; không gửi SMS/push/email thật; **tự dọn sạch dữ liệu test khi xong** |
 
-Truyền thẳng để khỏi hỏi: `/team server-live`.
+Truyền thẳng để khỏi hỏi: `/team server-live`. Cùng lúc đó `/team` hỏi luôn **quyền deploy cho cả vòng** (push nhánh deploy + chạy script deploy) để không phải dừng giữa chừng xin quyền.
+
+## Không chiếm máy của bạn
+
+Team chạy trong lúc bạn vẫn làm việc bình thường:
+
+| | Mặc định | Muốn nhìn thấy |
+|---|---|---|
+| Trình duyệt | **chạy ẩn** (headless), mở 1 lần cho cả phiên, không cửa sổ nào bật lên | ghi `watch` vào `qa/.browser-mode` (hoặc `/team watch`): **một** Chrome dùng chung mở nền không giành focus, mỗi agent một cửa sổ/tab riêng, chỉ tắt khi `/team` xong |
+| Android emulator | `-no-window` | bỏ `-no-window` trong `qa/ENV.md` |
+| iOS simulator | boot không mở Simulator.app | `open -a Simulator` |
+
+Đổi `qa/.browser-mode` xong cần khởi động lại phiên Claude Code (MCP đọc chế độ lúc khởi động). Tắt Chrome dùng chung bằng tay: `bash <plugin>/scripts/browser.sh stop`.
+
+## Vì sao nhanh
+
+- **Fix theo chuyến:** nhiều dev song song → review một lượt → **deploy một lần** → retest một lượt. Bug fail retest hoặc lỗi phát hiện thêm đi chuyến sau, không mở chuỗi fix–deploy riêng.
+- **QA song song theo shard:** BA chia test case thành shard ≤10 TC; Android và iOS chạy hai agent cùng lúc.
+- **Test tự động từ vòng 2:** cái QA đã kiểm tay ở vòng 1 được lưu thành `qa/auto/api-smoke.sh` + Playwright spec headless; vòng sau chạy trong vài phút, chỉ bấm tay phần mới/phần fail.
+- **Ít ảnh, nhiều chữ:** QA đọc màn hình bằng cây phần tử (mobile) / snapshot (web); chỉ chụp ảnh để review UI và làm bằng chứng.
+- **Bug thuần API** được devops retest bằng curl ngay sau deploy → `done` luôn, không chờ QA.
+- **Dùng lại agent:** retest được giao tiếp cho agent QA đang có (giữ đăng nhập, tab, app), agent đọc `qa/BRIEF.md` ngắn thay vì đọc lại toàn bộ tài liệu.
 
 ## Bug tracker nằm ngay trong repo
 
@@ -114,7 +137,9 @@ qa/
   evidence/screens/          ảnh review UI của MỌI màn mobile & web
   reviews/BUG-001.md         kết quả reviewer đọc diff
   BLOCKERS.md                QA đang kẹt gì → dev/devops gỡ
-  STATE.md                   trạng thái vòng lặp — phiên bị ngắt, gõ /team là chạy tiếp
+  STATE.md                   trạng thái vòng lặp, chuyến fix, phân thiết bị — phiên bị ngắt, gõ /team là chạy tiếp
+  BRIEF.md                   tóm tắt ngắn cho agent dev/reviewer/retest
+  auto/                      test tự động chạy lại mỗi vòng (api-smoke.sh, web/*.spec.ts)
   TEST_DATA_MANIFEST.md      (server-live) mọi bản ghi test đã tạo, để dọn
   release/                   APK/AAB/web build + RELEASE_NOTES.md
   PROJECT_CONTEXT.md · TEST_PLAN.md · TEST_ACCOUNTS.md · TEST_CASES.md · UI_REVIEW.md · UX_REVIEW.md · FINAL_REPORT.md
@@ -193,14 +218,14 @@ claude --plugin-dir ./plugins/izi-team
 .claude-plugin/marketplace.json      ← để /plugin marketplace add
 plugins/izi-team/
   .claude-plugin/plugin.json
-  .mcp.json                          mobile-mcp + playwright
+  .mcp.json                          mobile-mcp + playwright + e2e-playwright (qua scripts/playwright-mcp.sh)
   skills/team/                       /team — điều phối
   skills/team-setup/                 /team-setup
   skills/team-office/                /team-office
   skills/qa-playbook/                checklist + TRACKER.md
   agents/                            ba · qa-mobile · qa-web · qa-e2e · dev · reviewer · devops · release
   hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
-  scripts/                           keep-going.sh · log-event.sh · office.sh
+  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh
   office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/
 ```
 
