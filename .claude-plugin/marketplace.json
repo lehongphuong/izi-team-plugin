@@ -1,0 +1,14 @@
+{
+  "name": "izisoft",
+  "owner": { "name": "IZI Software", "url": "https://github.com/lehongphuong" },
+  "metadata": { "description": "Plugin của IZI Software cho Claude Code" },
+  "plugins": [
+    {
+      "name": "izi-team",
+      "source": "./plugins/izi-team",
+      "description": "Team ảo BA/QA/Dev/Reviewer/DevOps/Release tự test–fix–deploy app mobile + web admin tới khi sạch bug",
+      "version": "0.1.0",
+      "category": "testing"
+    }
+  ]
+}
