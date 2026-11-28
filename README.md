@@ -50,13 +50,14 @@ Bước 0   hỏi 1 lần: môi trường + quyền deploy  →  ba ∥ devops �
 Bước 1   qa-web ∥ qa-mobile#Android ∥ qa-mobile#iOS  →  qa-e2e khi có thiết bị rảnh
          (ghi bug + bằng chứng vào qa/ NGAY; cái đã pass lưu thành test tự động qa/auto/)
 Bước 2   QA kẹt gì? → dev (OTP, tài khoản, data) / devops (server) gỡ → giao lại QA tiếp
-Bước 3   lập CHUYẾN fix T1: gom mọi bug urgent/high, chia nhóm không đụng file nhau
+Bước 3   lập CHUYẾN fix T1: gom bug urgent/high/medium (mặc định), chia nhóm không đụng file nhau
 Bước 4   tối đa 5 dev fix SONG SONG, mỗi dev một worktree → nhánh fix/BUG-xxx
 Bước 4.5 reviewer duyệt cả chuyến một lượt (kiểm luôn xung đột giữa các nhánh)
 Bước 5   devops ghép tất cả → deploy MỘT lần → build app MỘT lần (nếu có đổi mobile) → in_review
 Bước 6   QA retest MỘT lượt song song → done / reopened (vào chuyến sau)
          ↳ trong lúc chuyến T1 deploy/retest, chuyến T2 đã bắt đầu fix
-Bước 7   còn urgent/high hoặc có bug mới? → quay lại Bước 1 (tối đa 8 vòng)
+Bước 7   còn bug trong mức fix hoặc có bug mới? → quay lại (tối đa 8 vòng)
+Bước 7.5 còn bug ngoài mức fix (vd low)? → hỏi bạn: fix luôn hay dừng build bản phát hành
 Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → release build bản gửi khách
 ```
 
@@ -171,11 +172,13 @@ Trên trang: click nhân vật → việc đang nhận, 20 tool gần nhất; ho
 | `/team mobile` · `/team web` | chỉ một thành phần |
 | `/team "luồng đặt đơn và duyệt đơn"` | chỉ một phạm vi luồng (vẫn test xuyên hệ thống) |
 | `/team local` · `server-new` · `server-live` | chọn môi trường, bỏ qua câu hỏi |
-| `/team medium` | fix cả bug Medium (mặc định chỉ Urgent/High) |
+| `/team` (mặc định) | fix Urgent + High + **Medium** |
+| `/team quick` | chỉ fix Urgent + High (cần bản demo gấp) |
+| `/team all` | fix tất cả, kể cả Low |
 | `/team plane` | đồng bộ bug lên Plane (cần MCP `plane`) |
 | `/team no-release` | không build bản phát hành cuối |
 
-Có thể ghép: `/team server-live medium no-release`.
+Có thể ghép: `/team server-live all no-release`. Đã chạy xong mà muốn fix thêm mức thấp hơn: gõ lại `/team all` — team mở đợt mới trên dữ liệu cũ, không khám phá/test lại từ đầu.
 
 ## Vì sao nó không dừng giữa chừng
 

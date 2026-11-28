@@ -33,4 +33,4 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
 3. Kiểm tra: `node -v`, `adb devices`, `emulator -list-avds` (hoặc `xcrun simctl list devices booted`), `npx -y @playwright/mcp@latest --version`, Google Chrome đã cài (Playwright dùng channel chrome, không cần tải thêm trình duyệt). Thiếu gì in hướng dẫn cài 1 dòng.
    Kiểm MCP: trong `/mcp` phải thấy `plugin:izi-team:playwright` và `plugin:izi-team:e2e-playwright` ở trạng thái connected.
 4. Nhắc: backend trong .env phải trỏ dev/staging; nếu muốn đồng bộ Plane thì `claude mcp add --scope user --transport http plane https://mcp.plane.so/http/mcp` rồi `claude mcp login plane`.
-5. In: "Sẵn sàng. Gõ `/team` để bắt đầu (hoặc `/team mobile`, `/team web`, `/team medium`, `/team plane`, `/team no-release`, `/team watch`)."
+5. In: "Sẵn sàng. Gõ `/team` để bắt đầu (hoặc `/team mobile`, `/team web`, `/team quick`, `/team all`, `/team plane`, `/team no-release`, `/team watch`)."
