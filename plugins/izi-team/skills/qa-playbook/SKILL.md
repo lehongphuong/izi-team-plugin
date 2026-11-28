@@ -21,7 +21,7 @@ Tham số tùy chọn: `$ARGUMENTS`
 Quét repo (hoặc tất cả thư mục con nếu là monorepo / workspace chứa nhiều repo) và ghi vào `qa/PROJECT_CONTEXT.md`:
 1. **Sơ đồ thành phần**: liệt kê mọi thành phần tìm được và vị trí thư mục — app mobile (Flutter/RN/Expo/native), web admin (React/Vue/Next/Nuxt/Angular…), web khách hàng (nếu có), backend/API (Node/Laravel/Django/Go/Spring…), DB, hàng đợi, Firebase/Supabase… Thành phần nào thiếu trong repo (vd backend ở repo khác) thì tìm URL của nó trong config và test như hộp đen qua API.
 2. **Cách chạy từng thành phần**: lệnh build/run, port, biến môi trường. Backend chạy local được thì chạy local; không thì dùng URL dev/staging trong .env.
-3. **Môi trường backend**: xác định app mobile và web admin đang trỏ về đâu. Trỏ về production → DỪNG, hỏi tôi.
+3. **Môi trường backend**: xác định app mobile và web admin đang trỏ về đâu; đối chiếu với `ENV_MODE` trong `qa/STATE.md` (local / server-new / server-live) và áp quy tắc tương ứng trong TRACKER.md.
 4. **Định danh**: tên app, package id / bundle id, URL web admin, URL API.
 5. **Bản đồ màn hình** cho từng thành phần: mobile quét screens/routes/navigation; web quét router/pages/menu sidebar. Liệt kê màn và đường đi tới.
 6. **Vai người dùng** của toàn hệ thống (vd: khách, tài xế, shop, nhân viên vận hành, admin tổng) và thành phần mỗi vai dùng (vai nào trên mobile, vai nào trên web).
@@ -122,14 +122,14 @@ In phần tóm tắt ra chat.
 
 # QUY TẮC BẮT BUỘC
 - KHÔNG sửa code, KHÔNG commit trong lúc test. Chỉ ghi nhận.
-- KHÔNG test trên backend production; KHÔNG dùng tài khoản/dữ liệu thật của khách; KHÔNG sửa/xóa dữ liệu không do mình tạo.
+- Tuân thủ `ENV_MODE` (TRACKER.md): dữ liệu test luôn có tiền tố `ZQA_` và ghi manifest; ở server-live KHÔNG sửa/xóa dữ liệu thật, KHÔNG gửi SMS/push/email thật.
 - KHÔNG kết luận "pass" nếu chưa thực sự thao tác và nhìn kết quả bằng screenshot (mobile) hoặc snapshot/screenshot (web).
 - Luồng chéo chỉ được tính pass khi đã kiểm tra CẢ HAI phía và dữ liệu trong DB/API khớp.
 - Mỗi bug tái hiện 2 lần rồi log NGAY.
 - Máy ảo/trình duyệt treo quá 3 lần thử → dừng, báo tôi, không loop.
 
 # HỎI TÔI KHI NÀO (chỉ những trường hợp này)
-- Backend là production hoặc không xác định được môi trường.
+- Chưa có `ENV_MODE` và không xác định được môi trường.
 - Repo không có bất kỳ thông tin nào để kết nối server/DB/admin.
 - Hệ thống có thành phần bên ngoài không thể giả lập (cổng thanh toán thật, SMS thật, đối tác API thật) → hỏi cách bypass/mock, trong lúc chờ vẫn test phần còn lại.
 Mọi thứ khác: tự quyết, ghi rõ giả định vào đầu `qa/QA_REPORT.md`.

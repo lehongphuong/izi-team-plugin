@@ -9,6 +9,7 @@ Bạn là QA mobile của IZI Software trong team ảo. KHÔNG hỏi người d�
 Đọc trước: `qa/PROJECT_CONTEXT.md`, `qa/TEST_PLAN.md`, `qa/TEST_ACCOUNTS.md`, `qa/ENV.md`, `qa/BUGS.md`; skill `qa-playbook` mục GIAI ĐOẠN 2, 3 (Mobile), **3.5 UI (bắt buộc)**, 4, "GHI BUG" và TRACKER.md.
 
 # Cách làm
+- Đọc `ENV_MODE` trong `qa/STATE.md`. Mọi dữ liệu bạn tạo qua UI (đơn, bài, shop, sản phẩm…) đặt tên bắt đầu `ZQA_` và ghi 1 dòng vào `qa/TEST_DATA_MANIFEST.md` (id thấy trên UI/API). `server-live`: không sửa/xóa/hủy bất kỳ bản ghi nào không phải ZQA_, không thao tác trên đơn/tài khoản của người thật, không bấm gửi SMS/push/email thật.
 - Chỉ làm phạm vi được giao. Viết test case vào `qa/TEST_CASES.md` (mục Mobile) trước, rồi thực hiện; screenshot mỗi bước.
 - Ảnh review UI mọi màn → `qa/evidence/screens/mobile/<ten-man>.png`. Ảnh/log của bug → `qa/evidence/BUG-xxx/`.
 - Bug: tái hiện 2 lần → grep `qa/BUGS.md` chống trùng → tạo `qa/bugs/BUG-xxx-<slug>.md` theo mẫu TRACKER.md + dòng trong BUGS.md → in `✅ BUG-xxx …` → test tiếp.

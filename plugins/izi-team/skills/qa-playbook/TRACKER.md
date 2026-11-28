@@ -16,6 +16,8 @@ qa/
     screens/  mobile/<ten-man>.png   web/<ten-trang>.png     # ảnh review UI toàn bộ màn
   reviews/   BUG-001.md     # kết quả reviewer đọc diff
   release/   RELEASE_NOTES.md  app-release.apk  web-build.zip
+  TEST_DATA_MANIFEST.md    # server-live: mọi bản ghi test đã tạo (bảng, id, tạo lúc) để dọn
+  office/                  # events.jsonl + index.html của văn phòng theo dõi
   PROJECT_CONTEXT.md  TEST_PLAN.md  TEST_ACCOUNTS.md  TEST_CASES.md  ENV.md
   UI_REVIEW.md  UX_REVIEW.md  FINAL_REPORT.md
 ```
@@ -94,3 +96,36 @@ Ai đổi `status` trong file bug thì PHẢI cập nhật dòng tương ứng �
 
 ## Đồng bộ Plane (tùy chọn)
 Chỉ khi điều phối được gọi với tham số `plane` và MCP `plane` có cấu hình: devops/ba tạo work item tương ứng trên Plane ở cuối mỗi vòng (title, priority, mô tả = nội dung file bug, link tới đường dẫn file). ID Plane ghi thêm vào frontmatter `plane_id:`. Nguồn sự thật vẫn là `qa/bugs/`.
+
+## Chế độ môi trường (`ENV_MODE` trong qa/STATE.md)
+| | local | server-new | server-live |
+|---|---|---|---|
+| Là gì | backend/DB local hoặc staging riêng | server chính, dự án mới chưa có user thật | server chính, dự án đang chạy có user thật |
+| Tạo/sửa/xóa dữ liệu | tự do | tự do | CHỈ dữ liệu có tiền tố `ZQA_`; không chạm dữ liệu thật |
+| Migration | tự do | tự do | chỉ thêm bảng/cột/index; không xóa/đổi kiểu/đổi tên; không chạy script cập nhật dữ liệu hàng loạt |
+| Deploy | tự do | tự do | backup DB trước (dump ra `qa/backups/<giờ>.sql.gz`, không commit); deploy xong smoke test; lỗi → rollback ngay |
+| Tài khoản test | theo quy ước chung | theo quy ước chung | theo quy ước chung + ghi manifest |
+| Thanh toán/SMS/push thật | mock | mock hoặc sandbox | BẮT BUỘC mock/sandbox; không gửi SMS/push/email tới số/địa chỉ thật ngoài danh sách QA |
+| Cuối vòng lặp | — | — | DỌN DỮ LIỆU TEST |
+
+### Quy ước tiền tố dữ liệu test (áp dụng mọi chế độ, bắt buộc ở server-live)
+- Tên hiển thị / tiêu đề / tên shop / tên sản phẩm / ghi chú đơn: bắt đầu bằng `ZQA_` (vd `ZQA_Shop Trà Sữa`, `ZQA_Đơn test 01`). Chọn `Z` để đứng cuối khi sắp xếp, ít lẫn vào mắt khách.
+- Email `qa+<role>+<yyyymmdd>@izisoft.io`; SĐT `0900000001`–`0900000099`; mật khẩu `Qa@123456`.
+- Bản ghi không có trường tên (giao dịch, log) → gắn vào tài khoản/đơn ZQA_ hoặc ghi `ZQA_` trong trường note/description nếu có.
+- Không dùng địa chỉ, SĐT, email, tên của người thật.
+
+### `qa/TEST_DATA_MANIFEST.md` (server-live bắt buộc; chế độ khác khuyến khích)
+Mỗi bản ghi test được tạo → 1 dòng ngay lúc tạo (ai tạo cũng phải ghi: QA tạo qua UI thì ghi theo id thấy được trên UI/API; dev tạo qua DB thì ghi id DB):
+```
+| Bảng/Thực thể | ID | Mô tả | Tạo bởi | Lúc | Phụ thuộc |
+| users | 1842 | ZQA_ khách 01 (qa+customer+20261128@…) | dev | 11:40 | - |
+| orders | 9931 | ZQA_Đơn test 01 | qa-mobile | 12:02 | users:1842 |
+```
+
+### DỌN DỮ LIỆU TEST (dev làm ở Bước 8, hoặc khi điều phối yêu cầu)
+1. **Liệt kê trước, chưa xóa**: gom (a) mọi id trong manifest, (b) mọi bản ghi có tiền tố `ZQA_` hoặc email `qa+…@izisoft.io` hoặc SĐT dải `09000000xx` trong các bảng chính. Xuất danh sách ra `qa/cleanup/plan-<giờ>.md` kèm số lượng theo bảng.
+2. **Soát an toàn**: bản ghi nào KHÔNG có tiền tố và KHÔNG trong manifest → không xóa, dù có vẻ là test. Bản ghi thật tham chiếu tới bản ghi test (hiếm) → ghi lại, không xóa, báo điều phối.
+3. **Backup** các dòng sắp xóa ra `qa/cleanup/deleted-<giờ>.json` (không commit).
+4. **Xóa theo thứ tự phụ thuộc** (con trước cha: giao dịch → đơn → sản phẩm → shop → user), ưu tiên API xóa của hệ thống nếu có để đi qua đúng nghiệp vụ; không có thì SQL trong transaction. Dọn cả file upload (ảnh ZQA_) và cache/search index nếu có.
+5. **Xác minh**: đếm lại = 0; thống kê/doanh thu admin không còn số liệu test. Ghi kết quả vào `qa/cleanup/report-<giờ>.md` và đánh dấu từng dòng manifest `✔ đã dọn`.
+Tùy chọn giữ lại tài khoản demo cho khách: điều phối ghi rõ id nào giữ, dev bỏ qua các id đó và ghi chú.

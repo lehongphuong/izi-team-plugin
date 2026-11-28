@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>IZI Team Office</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1f2a;--floor:#2a3142;--wall:#394259;--desk:#8b5e3c;--desk2:#6f4a2f;--ink:#e8ecf4;--muted:#8d97ad;--ok:#3ddc84;--busy:#ffb020;--idle:#5a6478;--bad:#ff5c5c;--card:#232838}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;image-rendering:pixelated}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#141822;border-bottom:3px solid #0c0f16}
+header h1{font-size:16px;margin:0;letter-spacing:1px}
+header .pill{background:var(--card);padding:4px 10px;border-radius:4px;font-size:12px;color:var(--muted)}
+header .pill b{color:var(--ink)}
+.live{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:6px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.2}}
+main{display:grid;grid-template-columns:1fr 340px;gap:0;min-height:calc(100vh - 52px)}
+.office{position:relative;background:
+ repeating-linear-gradient(0deg,transparent 0 30px,rgba(0,0,0,.12) 30px 32px),
+ repeating-linear-gradient(90deg,transparent 0 30px,rgba(0,0,0,.12) 30px 32px),var(--floor);
+ padding:28px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:150px;grid-auto-rows:200px;gap:22px}
+.office::before{content:"";position:absolute;inset:0 0 auto 0;height:18px;background:var(--wall);border-bottom:3px solid #222838}
+.room{position:relative;background:var(--card);border:3px solid #10131c;border-radius:6px;padding:10px;display:flex;flex-direction:column;box-shadow:0 6px 0 #10131c}
+.room.pm{grid-column:span 3;background:#2b2f45}
+.room h3{margin:0;font-size:12px;letter-spacing:1px;color:var(--muted);display:flex;justify-content:space-between}
+.room h3 .st{font-size:10px;padding:2px 6px;border-radius:3px;background:var(--idle);color:#fff}
+.room.working h3 .st{background:var(--busy);color:#1b1f2a}
+.room.done h3 .st{background:var(--ok);color:#1b1f2a}
+.room.blocked h3 .st{background:var(--bad)}
+.scene{flex:1;position:relative;margin-top:8px}
+.desk{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:110px;height:26px;background:var(--desk);border-bottom:6px solid var(--desk2);border-radius:3px}
+.desk::after{content:"";position:absolute;left:34px;top:-24px;width:42px;height:26px;background:#cfd8ea;border:3px solid #10131c;border-radius:2px}
+.working .desk::after{background:#9ad1ff;box-shadow:0 0 12px #9ad1ff}
+.person{position:absolute;left:calc(50% - 46px);bottom:30px;transform:translateX(-50%);font-size:36px;line-height:1;z-index:2;filter:drop-shadow(0 3px 0 rgba(0,0,0,.4))}
+.working .person{animation:type .5s infinite alternate}
+@keyframes type{from{transform:translateX(-50%) translateY(0)}to{transform:translateX(-50%) translateY(-3px)}}
+.idle .person{opacity:.45;animation:sway 3s ease-in-out infinite}
+@keyframes sway{50%{transform:translateX(-50%) rotate(4deg)}}
+.zz{position:absolute;left:calc(50% - 24px);bottom:66px;font-size:12px;color:var(--muted);display:none}
+.idle .zz{display:block;animation:up 2.4s infinite}
+@keyframes up{0%{opacity:0;transform:translateY(6px)}30%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.bubble{position:absolute;left:8px;right:8px;top:0;background:#fff;color:#1b1f2a;font-size:11px;line-height:1.35;padding:6px 8px;border-radius:6px;border:2px solid #10131c;max-height:58px;overflow:hidden;display:none}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-8px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.working .bubble{display:block}
+.timer{position:absolute;right:6px;bottom:4px;font-size:10px;color:var(--muted)}
+.meta{font-size:10px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between}
+aside{background:#141822;border-left:3px solid #0c0f16;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+aside h4{margin:0 0 6px;font-size:11px;letter-spacing:1px;color:var(--muted)}
+.board{background:#f4e9c9;color:#2b2416;border:4px solid #7a5a2a;padding:10px;border-radius:3px;font-size:12px;white-space:pre-wrap;max-height:260px;overflow:auto;font-family:inherit}
+.bugs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bug{background:var(--card);padding:8px 6px;border-radius:4px;text-align:center}
+.bug b{display:block;font-size:20px}.bug span{font-size:10px;color:var(--muted)}
+.bug.u b{color:var(--bad)}.bug.h b{color:var(--busy)}.bug.d b{color:var(--ok)}
+.log{font-size:11px;line-height:1.5;color:var(--muted);flex:1;overflow:auto;min-height:120px}
+.log div b{color:var(--ink)}
+.log .t{color:#5a6478;margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 IZI TEAM OFFICE</h1>
+  <span class="pill"><span class="live"></span>live · cập nhật <b id="clock">–</b></span>
+  <span class="pill">ENV <b id="env">?</b></span>
+  <span class="pill">Vòng <b id="round">0</b> · Bước <b id="step">–</b></span>
+  <span class="pill">Đang làm việc <b id="active">0</b></span>
+</header>
+<main>
+  <section class="office" id="office"></section>
+  <aside>
+    <div><h4>BẢNG TRẠNG THÁI (qa/STATE.md)</h4><div class="board" id="board">chưa có qa/STATE.md</div></div>
+    <div><h4>BUG (qa/BUGS.md)</h4><div class="bugs" id="bugs"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column"><h4>NHẬT KÝ</h4><div class="log" id="log"></div></div>
+  </aside>
+</main>
+<script>
+const ROLES=[
+ {id:'pm',name:'ĐIỀU PHỐI (PM)',emoji:'🧑‍💼',pm:true},
+ {id:'ba',name:'BA',emoji:'🧑‍🏫'},
+ {id:'qa-mobile',name:'QA MOBILE',emoji:'🧑‍🔬'},
+ {id:'qa-web',name:'QA WEB',emoji:'👩‍💻'},
+ {id:'qa-e2e',name:'QA E2E',emoji:'🕵️'},
+ {id:'dev',name:'DEV',emoji:'👨‍💻'},
+ {id:'reviewer',name:'REVIEWER',emoji:'🧐'},
+ {id:'devops',name:'DEVOPS',emoji:'🧑‍🔧'},
+ {id:'release',name:'RELEASE',emoji:'🚀'},
+];
+const office=document.getElementById('office');
+const state={};   // role -> {status, desc, since, runs, lastDone}
+for(const r of ROLES){
+  state[r.id]={status:'idle',desc:'',since:0,runs:0};
+  const el=document.createElement('div'); el.className='room idle'+(r.pm?' pm':''); el.id='room-'+r.id;
+  el.innerHTML=`<h3><span>${r.emoji} ${r.name}</span><span class="st">nghỉ</span></h3>
+  <div class="scene"><div class="bubble"></div><div class="zz">z z</div><div class="person">${r.emoji}</div><div class="desk"></div><div class="timer"></div></div>
+  <div class="meta"><span class="runs">0 lượt</span><span class="last"></span></div>`;
+  office.appendChild(el);
+}
+const BYLEN=[...ROLES].sort((x,y)=>y.id.length-x.id.length);
+function norm(a){a=(a||'').toLowerCase();if(!a)return null;for(const r of BYLEN){if(r.id===a)return r.id;}for(const r of BYLEN){if(new RegExp('(^|[^a-z-])'+r.id+'([^a-z-]|$)').test(a))return r.id;}return null;}
+let seen=0, logEl=document.getElementById('log');
+function addLog(ts,who,txt){const d=document.createElement('div');d.innerHTML=`<span class="t">${new Date(ts*1000).toLocaleTimeString('vi-VN')}</span><b>${who}</b> ${txt}`;logEl.prepend(d);while(logEl.children.length>80)logEl.lastChild.remove();}
+async function poll(){
+  try{
+    const txt=await (await fetch('events.jsonl?'+Date.now())).text();
+    const lines=txt.trim()?txt.trim().split('\n'):[];
+    for(let i=seen;i<lines.length;i++){
+      let e;try{e=JSON.parse(lines[i])}catch{continue}
+      const role=norm(e.agent)||norm(e.desc)||norm(e.prompt);
+      const ev=e.event||'';
+      if(!role){ if(ev)addLog(e.ts,'PM',ev+' '+(e.desc||'')); continue;}
+      const s=state[role];
+      if(ev==='PreToolUse'||ev==='SubagentStart'){ if(s.status!=='working'){s.status='working';s.since=e.ts;s.runs++;} s.desc=e.desc||s.desc||'đang làm việc…'; addLog(e.ts,role,'▶ '+(e.desc||'bắt đầu')); state.pm.status='working';state.pm.desc='đang điều phối: '+role;state.pm.since=state.pm.since||e.ts;}
+      if(ev==='PostToolUse'||ev==='SubagentStop'){ s.status='done';s.lastDone=e.ts; addLog(e.ts,role,'✔ xong'); setTimeout(()=>{if(s.status==='done'){s.status='idle';render();}},8000);}
+    }
+    seen=lines.length;
+  }catch{}
+  try{
+    const st=await (await fetch('../STATE.md?'+Date.now())).text();
+    document.getElementById('board').textContent=st.slice(0,1800);
+    const env=(st.match(/ENV_MODE:\s*([\w-]+)/)||[])[1]; if(env)document.getElementById('env').textContent=env;
+    const r=(st.match(/[Vv]òng\s*[:=]?\s*(\d+)/)||[])[1]; if(r)document.getElementById('round').textContent=r;
+    const b=(st.match(/[Bb]ước\s*[:=]?\s*([\d.]+[^\n]{0,40})/)||[])[1]; if(b)document.getElementById('step').textContent=b.trim();
+    if(/STATUS:\s*(DONE|NEED_HUMAN)/.test(st)){state.pm.status=/DONE/.test(st)?'done':'blocked';state.pm.desc=/DONE/.test(st)?'Hoàn tất 🎉':'Cần người thật xử lý';}
+  }catch{}
+  try{
+    const bugs=await (await fetch('../BUGS.md?'+Date.now())).text();
+    const rows=bugs.split('\n').filter(l=>/^\|\s*BUG-/.test(l));
+    const c={u:0,h:0,o:0,d:0};
+    for(const l of rows){const cells=l.split('|').map(x=>x.trim());const pri=(cells[2]||'').toLowerCase(),stt=(cells[5]||'').toLowerCase();
+      if(stt==='done')c.d++;else{c.o++;if(pri==='urgent')c.u++;if(pri==='high')c.h++;}}
+    document.getElementById('bugs').innerHTML=`<div class="bug u"><b>${c.u}</b><span>urgent mở</span></div><div class="bug h"><b>${c.h}</b><span>high mở</span></div><div class="bug"><b>${c.o}</b><span>tổng mở</span></div><div class="bug d"><b>${c.d}</b><span>done</span></div>`;
+  }catch{}
+  render();
+}
+function fmt(sec){sec=Math.max(0,sec|0);return (sec>=60?Math.floor(sec/60)+'m':'')+(sec%60)+'s';}
+function render(){
+  const now=Date.now()/1000;let active=0;
+  const anyWorking=ROLES.some(r=>!r.pm&&state[r.id].status==='working');
+  if(!anyWorking&&state.pm.status==='working'){state.pm.status='idle';state.pm.since=0;}
+  for(const r of ROLES){const s=state[r.id],el=document.getElementById('room-'+r.id);
+    el.className='room '+(r.pm?'pm ':'')+s.status;
+    el.querySelector('.st').textContent={idle:'nghỉ',working:'đang làm',done:'xong',blocked:'cần người'}[s.status];
+    el.querySelector('.bubble').textContent=s.desc;
+    el.querySelector('.timer').textContent=s.status==='working'&&s.since?fmt(now-s.since):'';
+    el.querySelector('.runs').textContent=s.runs+' lượt';
+    el.querySelector('.last').textContent=s.lastDone?'xong lúc '+new Date(s.lastDone*1000).toLocaleTimeString('vi-VN'):'';
+    if(s.status==='working'&&!r.pm)active++;}
+  document.getElementById('active').textContent=active;
+  document.getElementById('clock').textContent=new Date().toLocaleTimeString('vi-VN');
+}
+poll();setInterval(poll,2000);setInterval(render,1000);
+</script>
+</body>
+</html>

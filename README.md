@@ -30,8 +30,20 @@ Bug, screenshot, log, review, bản build đều nằm trong thư mục **`qa/`*
 ```
 MCP `mobile-mcp` và `playwright` đi kèm plugin (`.mcp.json`). Cần sẵn: Node ≥ 18, Android SDK (`adb`, 1 AVD) hoặc Xcode, và backend/web chạy được theo README của dự án.
 
+## Chế độ môi trường (hỏi 1 lần khi bắt đầu, hoặc truyền thẳng)
+| Chế độ | Khi nào | Quyền |
+|---|---|---|
+| `local` | backend/DB local hoặc staging riêng | toàn quyền |
+| `server-new` | server chính nhưng dự án mới, chưa có user thật | toàn quyền |
+| `server-live` | server chính của dự án đang chạy | chỉ tạo dữ liệu có tiền tố `ZQA_`, ghi `qa/TEST_DATA_MANIFEST.md`, không chạm dữ liệu thật, backup trước deploy, migration chỉ thêm, **tự dọn dữ liệu test khi xong** |
+
 ## Tham số
-`/team` · `/team mobile` · `/team web` · `/team medium` (fix cả Medium) · `/team plane` (đồng bộ lên Plane) · `/team no-release` · `/team "luồng đặt đơn và duyệt đơn"`
+`/team` · `/team server-live` · `/team mobile` · `/team web` · `/team medium` (fix cả Medium) · `/team plane` (đồng bộ lên Plane) · `/team no-release` · `/team "luồng đặt đơn và duyệt đơn"`
+
+## 🏢 Văn phòng theo dõi (`/team-office`)
+Trang web hoạt hình tại `http://localhost:7777/office/` hiển thị từng vai đang làm gì (bong bóng việc, đồng hồ, số lượt), vòng/bước hiện tại, số bug và nhật ký — dữ liệu lấy từ hooks `SubagentStart/Stop` + `qa/STATE.md` + `qa/BUGS.md`, tự cập nhật mỗi 2 giây. `/team` tự bật khi bắt đầu; tắt bằng `/team-office stop`.
+
+![office](docs/office.png)
 
 ## Thư mục qa/ sinh ra
 ```
