@@ -1,0 +1,416 @@
+// events.js — đọc sự kiện v2, ghép danh tính, máy trạng thái mỗi vai, suy diễn sự kiện từ file qa/.
+// Không phụ thuộc DOM: chạy được trong trình duyệt và trong node (test).
+// Luật ghép: xem office/FIELDS.md.
+(function (G) {
+  const TEAM = ['pm', 'ba', 'qa-mobile', 'qa-web', 'qa-e2e', 'dev', 'reviewer', 'devops', 'release'];
+  const ALL = TEAM.concat(['guest']);
+  const T = { THINK: 30, REPORT: 6, SLEEP: 300, DISPATCH: 3, READ: 3, ERR: 10, PM_WORK: 30, MATCH_WIN: 5, BG_FAST: 2 };
+
+  // "izi-team:qa-web" → "qa-web"; vai lạ → null
+  function normRole(s) {
+    if (!s) return null;
+    s = String(s).toLowerCase().trim();
+    const i = s.lastIndexOf(':'); if (i >= 0) s = s.slice(i + 1);
+    return TEAM.indexOf(s) > 0 ? s : null;      // 'pm' không phải sub agent
+  }
+  function toolIcon(tool, summary) {
+    tool = tool || '';
+    if (tool === 'Bash') return '🔨';
+    if (tool === 'Read') return '📄';
+    if (/^(Write|Edit|MultiEdit|NotebookEdit)$/.test(tool)) return '✏️';
+    if (/^(Grep|Glob)$/.test(tool)) return '🔍';
+    if (/mobile-mcp/.test(tool)) return '📱';
+    if (/playwright/.test(tool)) return '🌐';
+    if (/^(Agent|Task)$/.test(tool)) return '📋';
+    if (/^(WebFetch|WebSearch)$/.test(tool)) return '🌍';
+    if (/^Todo/.test(tool)) return '🗒️';
+    return '🔧';
+  }
+  function shortTool(tool) {
+    if (!tool) return '';
+    const m = tool.match(/__([^_].*)$/); // mcp__x__mobile_take_screenshot → mobile_take_screenshot
+    return m ? m[1].replace(/^(mobile_|browser_)/, '') : tool;
+  }
+
+  // ---------- parser file qa/ ----------
+  function parseState(t) {
+    const g = (re) => { const m = t.match(re); return m ? m[1].trim() : ''; };
+    const stepLine = g(/^\s*\**B[ưu][ớo]c\**\s*[:=]\s*(.+)$/mi);
+    const stepNum = (stepLine.match(/^(\d+(?:\.\d+)?)/) || [])[1] || '';
+    return {
+      env: g(/ENV_MODE\s*:\s*([\w-]+)/),
+      status: g(/^\s*STATUS\s*:\s*([A-Z_]+)/m),
+      round: g(/^\s*\**V[òo]ng\**\s*[:=]\s*(\d+)/mi),
+      step: stepNum, stepText: stepLine.slice(0, 90),
+      lines: t.split('\n').filter(l => /^(ENV_MODE|STATUS|Phạm vi|Tham số|Vòng|Bước)\s*:/i.test(l.trim())).slice(0, 8),
+    };
+  }
+  function parseBugs(t) {
+    const out = new Map();
+    let cols = null;
+    for (const line of t.split('\n')) {
+      if (!/^\s*\|/.test(line)) continue;
+      const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      if (/^ID$/i.test(cells[0])) { cols = cells.map(c => c.toLowerCase()); continue; }
+      if (!/^BUG-\d+/i.test(cells[0])) continue;
+      const c = cols || ['id', 'pri', 'type', 'comp', 'status', 'title', 'assignee'];
+      const get = (...names) => { for (const n of names) { const i = c.indexOf(n); if (i >= 0) return cells[i] || ''; } return ''; };
+      const id = cells[0].toUpperCase();
+      out.set(id, { id, pri: get('pri', 'priority').toLowerCase(), type: get('type').toLowerCase(), comp: get('comp', 'component').toLowerCase(),
+        status: get('status').toLowerCase(), title: get('title'), assignee: get('assignee') });
+    }
+    return out;
+  }
+  // Hỗ trợ 2 dạng: "- [ ] BLK-01 | giờ | qa-mobile | cần gì | chặn: …" / "- [x] BLK-01 | RESOLVED | …"
+  // và dạng tiêu đề "## BLK-01 — tiêu đề — RESOLVED" + các dòng "- … devops: …"
+  function parseBlockers(t) {
+    const out = new Map();
+    const lines = t.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      let m = l.match(/^\s*[-*]\s*\[( |x|X)\]\s*(BLK-\d+)\s*\|?(.*)$/);
+      if (m) {
+        const parts = m[3].split('|').map(s => s.trim());
+        const done = m[1].toLowerCase() === 'x' || /RESOLVED/i.test(m[3]);
+        const prev = out.get(m[2]) || {};
+        const by = parts.map(normRole).find(Boolean) || prev.by || null;
+        out.set(m[2], { id: m[2], by, text: (done ? prev.text : parts.slice(2).join(' | ')) || parts.join(' | '), resolved: done, raw: m[3] });
+        continue;
+      }
+      m = l.match(/^\s*#{2,4}\s*(BLK-\d+)\s*[—–:-]*\s*(.*)$/);
+      if (m) {
+        let body = '', j = i + 1;
+        for (; j < lines.length && !/^\s*#{1,4}\s/.test(lines[j]); j++) body += lines[j] + '\n';
+        const who = (body.match(/\b(qa-mobile|qa-web|qa-e2e|ba|dev|devops|reviewer|release)\s*:/) || [])[1] || null;
+        out.set(m[1], { id: m[1], by: who, text: m[2].replace(/[—–-]\s*RESOLVED\s*$/i, '').trim(), resolved: /RESOLVED/i.test(m[2]) || /^\s*-\s*RESOLVED/mi.test(body), raw: body });
+      }
+    }
+    return out;
+  }
+  function blockerHelper(b) { return /server|deploy|build|emulator|simulator|docker|pm2|ssh|gradle|xcode/i.test(b.text + ' ' + (b.raw || '')) ? 'devops' : 'dev'; }
+  function compRole(comp) { return { mobile: 'qa-mobile', web: 'qa-web', e2e: 'qa-e2e', admin: 'qa-web', 'web-admin': 'qa-web' }[comp] || null; }
+
+  // ---------- Engine ----------
+  function Engine(opts) {
+    opts = opts || {};
+    this.onAction = opts.onAction || function () {};
+    this.reset();
+  }
+  Engine.prototype.reset = function () {
+    this.roles = {};
+    for (const id of ALL) this.roles[id] = {
+      id, state: 'idle', idleSince: 0, task: null, pending: [], currentTool: '', currentSummary: '', toolTs: 0, lastToolTs: 0,
+      toolHistory: [], toolCounts: {}, runs: 0, lastError: 0, inferred: false, stopTs: 0, startTs: 0, bugsCreated: 0, bugsFixed: 0, blocked: [], report: '',
+    };
+    this.tickets = [];
+    this.aidRole = new Map(); this.tpRole = new Map(); this.sidRole = new Map();
+    this.mainSid = ''; this.now = 0; this.t0 = 0;
+    this.pm = { lastDispatch: 0, lastRead: 0, lastTool: 0 };
+    this.fs = { state: null, bugs: new Map(), blockers: new Map(), bugmeta: {}, reviews: {}, released: false, haveState: false, haveBugs: false, haveBlk: false };
+    this.stepTimes = {}; this.log = []; this.server = { deployTs: 0, failTs: 0 };
+    this.lastEditor = { role: null, ts: 0 }; this.editors = {};
+    this.count = 0; this.unknownCount = 0;
+  };
+  Engine.prototype.addLog = function (ts, role, icon, text, extra) {
+    this.log.push(Object.assign({ ts, role, icon, text }, extra || {}));
+    if (this.log.length > 300) this.log.splice(0, this.log.length - 300);
+  };
+  Engine.prototype.act = function (type, data) { this.onAction(Object.assign({}, data || {}, { type, ts: this.now })); };
+
+  // chuẩn hóa sự kiện v1 (bản cũ) → v2
+  function upgrade(e) {
+    if (e.v === 2) return e;
+    return { v: 1, ts: e.ts, ev: e.event, tool: e.tool, sub: e.agent, atype: e.event && e.event.indexOf('Subagent') === 0 ? e.agent : '', desc: e.desc, prompt: e.prompt,
+      aid: e.event && e.event.indexOf('Subagent') === 0 ? e.agent_id : '', r_agentId: e.event === 'PostToolUse' ? e.agent_id : '', sid: '', tp: '' };
+  }
+
+  Engine.prototype.ingest = function (e) {
+    if (!e || typeof e.ts !== 'number') return;
+    e = upgrade(e);
+    if (!this.t0) this.t0 = e.ts;
+    if (e.ts > this.now) this.now = e.ts;
+    this.count++;
+    const ev = e.ev || '';
+    if (ev.indexOf('fs:') === 0) return this.ingestFs(e);
+    if (ev === 'SessionStart' || ev === 'UserPromptSubmit') { if (e.sid && !e.aid) this.mainSid = e.sid; if (ev === 'UserPromptSubmit') this.addLog(e.ts, 'pm', '💬', 'Người dùng gửi yêu cầu'); return; }
+    if (ev === 'Stop') { if (!e.aid) this.addLog(e.ts, 'pm', '⏸', 'Phiên chính dừng lượt'); return; }
+    if (ev === 'SubagentStart') return this.onSubStart(e);
+    if (ev === 'SubagentStop') return this.onSubStop(e);
+    if (ev === 'PreToolUse' || ev === 'PostToolUse' || ev === 'PostToolUseFailure') {
+      const isAgent = e.tool === 'Agent' || e.tool === 'Task';
+      const owner = this.ownerOf(e);
+      if (isAgent && owner === 'pm') return ev === 'PreToolUse' ? this.onDispatch(e) : this.onAgentPost(e);
+      return this.onTool(owner, e);
+    }
+  };
+
+  // Ai sở hữu một sự kiện tool? aid → tp → sid khác phiên chính → (không aid, cùng phiên chính) PM → không rõ: guest
+  Engine.prototype.ownerOf = function (e) {
+    if (e.aid) {
+      if (this.aidRole.has(e.aid)) return this.aidRole.get(e.aid);
+      const r = normRole(e.atype);
+      const role = r || 'guest';
+      this.aidRole.set(e.aid, role);
+      if (r) this.matchTicket(e.aid, r, e.ts);
+      return role;
+    }
+    if (e.tp && this.tpRole.has(e.tp)) return this.tpRole.get(e.tp);
+    if (e.sid && this.sidRole.has(e.sid)) return this.sidRole.get(e.sid);
+    if (!e.sid || !this.mainSid || e.sid === this.mainSid) { if (e.sid && !this.mainSid) this.mainSid = e.sid; return 'pm'; }
+    this.unknownCount++;
+    return 'guest';
+  };
+  Engine.prototype.matchTicket = function (aid, role, ts) {
+    // phiếu gần nhất chưa ghép cùng vai; không có vai → phiếu gần nhất chưa ghép trong 5 s
+    let best = null;
+    for (const t of this.tickets) {
+      if (t.aid || t.status === 'closed') continue;
+      if (role ? t.role === role : Math.abs(ts - t.ts) <= T.MATCH_WIN) if (!best || t.ts > best.ts) best = t;
+    }
+    if (best) { best.aid = aid; if (best.status === 'open') best.status = 'matched'; }
+    return best;
+  };
+  Engine.prototype.onDispatch = function (e) {
+    const role = normRole(e.sub) || 'guest';
+    const t = { tuid: e.tuid || ('t' + this.count), role, sub: e.sub || '', desc: e.desc || e.summary || '', prompt: e.prompt || '', ts: e.ts, bg: !!e.bg, status: 'open', aid: '' };
+    this.tickets.push(t); if (this.tickets.length > 200) this.tickets.splice(0, this.tickets.length - 200);
+    this.pm.lastDispatch = e.ts;
+    const r = this.roles[role];
+    const busy = r.state === 'working' || r.state === 'assigned';
+    if (busy) r.pending.push(t); else this.assign(r, t, e.ts);
+    this.addLog(e.ts, 'pm', '📋', 'Giao việc → ' + (role === 'guest' ? (e.sub || 'agent khác') : role) + ': ' + t.desc + (t.bg ? ' (nền)' : ''));
+    this.act('dispatch', { role, ticket: t, busy });
+  };
+  Engine.prototype.assign = function (r, t, ts) {
+    r.task = t; r.state = 'assigned'; r.startTs = ts; r.runs++; r.inferred = false; r.report = '';
+    r.currentTool = ''; r.currentSummary = ''; r.toolTs = 0;
+  };
+  Engine.prototype.ticketBy = function (tuid) { for (let i = this.tickets.length - 1; i >= 0; i--) if (this.tickets[i].tuid === tuid) return this.tickets[i]; return null; };
+  Engine.prototype.onAgentPost = function (e) {
+    let t = (e.tuid && this.ticketBy(e.tuid)) || null;
+    if (!t) { const rl = normRole(e.sub) || 'guest'; for (let i = this.tickets.length - 1; i >= 0; i--) { const x = this.tickets[i]; if (x.role === rl && x.status !== 'closed') { t = x; break; } } }   // v1 không có tool_use_id
+    const role = (t && t.role) || normRole(e.sub) || 'guest';
+    const aid = e.r_agentId || '';
+    if (aid && !this.aidRole.has(aid)) this.aidRole.set(aid, role);
+    if (t && aid && !t.aid) t.aid = aid;
+    const fast = t ? (e.ts - t.ts) < T.BG_FAST : false;
+    const bg = /async|launch|queued|background|running/i.test((e.r_status || '') + ' ' + (e.r_text || '')) || (t && t.bg) || (fast && aid && !(e.r_status === 'completed'));
+    if (bg) { if (t && t.status !== 'closed') t.status = 'running'; this.addLog(e.ts, role, '🚀', 'chạy nền'); return; }
+    // chạy đồng bộ: Post đến khi agent đã xong → kết thúc như SubagentStop (nếu Stop chưa đến)
+    const r = this.roles[role];
+    if (t && t.status === 'closed') return;
+    if (t) t.status = 'closed';
+    if (r.task && (!t || r.task === t) && r.state !== 'reporting') this.finish(r, e.ts, false, '');
+  };
+  Engine.prototype.onSubStart = function (e) {
+    let role = normRole(e.atype);
+    let t = null;
+    if (e.aid && this.aidRole.has(e.aid)) { role = this.aidRole.get(e.aid); t = this.tickets.find(x => x.aid === e.aid) || null; }
+    if (!t) t = this.matchTicket(e.aid, role, e.ts);
+    if (!role) role = t ? t.role : 'guest';
+    if (e.aid) this.aidRole.set(e.aid, role);
+    if (e.tp && e.sid !== this.mainSid && e.tp.indexOf('agent-') >= 0) this.tpRole.set(e.tp, role);
+    const r = this.roles[role];
+    if (t && r.task !== t && r.state !== 'working') this.assign(r, t, t.ts);
+    else if (!r.task) { this.assign(r, { tuid: '', role, desc: '(không có phiếu giao việc)', prompt: '', ts: e.ts, status: 'matched', aid: e.aid }, e.ts); r.inferred = !t; }
+    this.addLog(e.ts, role, '▶', 'bắt đầu' + (t ? ': ' + t.desc : ''), { inferred: !t && !normRole(e.atype) });
+  };
+  Engine.prototype.onSubStop = function (e) {
+    let role = e.aid && this.aidRole.get(e.aid);
+    let inferred = false;
+    if (!role) role = normRole(e.atype);
+    if (!role) {
+      // không biết aid: vai đang working lâu nhất có phiếu còn mở
+      let best = null;
+      for (const id of TEAM) { const r = this.roles[id]; if (id !== 'pm' && (r.state === 'working' || r.state === 'assigned') && r.task && r.task.status !== 'closed') if (!best || r.startTs < best.startTs) best = r; }
+      if (!best) { this.addLog(e.ts, 'guest', '⏹', 'SubagentStop không xác định được vai', { inferred: true }); return; }
+      role = best.id; inferred = true;
+    }
+    const r = this.roles[role];
+    const t = (e.aid && this.tickets.find(x => x.aid === e.aid)) || r.task;
+    if (t && t.status === 'closed' && r.state !== 'working' && r.state !== 'assigned') return;   // đã kết thúc bởi PostToolUse đồng bộ
+    if (t) t.status = 'closed';
+    this.finish(r, e.ts, inferred, e.msg || '');
+  };
+  Engine.prototype.finish = function (r, ts, inferred, msg) {
+    r.state = 'reporting'; r.stopTs = ts; r.inferred = inferred; r.report = msg || '';
+    this.pm.lastRead = ts;
+    const dur = r.startTs ? ts - r.startTs : 0;
+    const st = (msg.match(/STATUS:\s*(\w+)/) || [])[1] || '';
+    this.addLog(ts, r.id, '📝', 'nộp báo cáo' + (st ? ' (' + st + ')' : '') + ' sau ' + fmtDur(dur), { inferred });
+    this.act('report', { role: r.id, inferred, status: st });
+  };
+  Engine.prototype.onTool = function (role, e) {
+    const r = this.roles[role];
+    const pre = e.ev === 'PreToolUse';
+    if (role === 'pm') this.pm.lastTool = e.ts;
+    if (role !== 'pm') {
+      const was = r.state;
+      if (was === 'idle' || was === 'sleeping' || was === 'reporting') {
+        if (was === 'reporting') return this.trackTool(r, e, pre);   // sự kiện trễ sau Stop: chỉ ghi lại
+        if (!r.task) { r.task = { desc: '(không thấy phiếu giao việc)', prompt: '', ts: e.ts }; r.startTs = e.ts; r.inferred = true; }
+      }
+      if (was !== 'working') { r.state = 'working'; this.act('firstTool', { role }); }
+    }
+    this.trackTool(r, e, pre);
+    if (role === 'devops' && pre && /deploy|build|docker|pm2|ssh|rsync|scp|systemctl|nginx/i.test(e.summary || '')) { this.server.deployTs = e.ts; this.act('deploy', { role }); }
+  };
+  Engine.prototype.trackTool = function (r, e, pre) {
+    if (pre) {
+      r.currentTool = e.tool || ''; r.currentSummary = e.summary || ''; r.toolTs = e.ts;
+      r.toolCounts[e.tool] = (r.toolCounts[e.tool] || 0) + 1;
+      r.toolHistory.push({ ts: e.ts, tool: e.tool, summary: e.summary || '', ok: null, tuid: e.tuid });
+      if (r.toolHistory.length > 50) r.toolHistory.shift();
+      if (/^(Write|Edit|MultiEdit)$/.test(e.tool) && /BUGS\.md|BUG-\d+/.test(e.summary || '')) {
+        this.lastEditor = { role: r.id, ts: e.ts };
+        const ed = this.editors[r.id] || (this.editors[r.id] = { ts: 0, bugs: {} });
+        ed.ts = e.ts; const m = (e.summary || '').match(/BUG-\d+/); if (m) ed.bugs[m[0]] = e.ts;
+      }
+    } else {
+      for (let i = r.toolHistory.length - 1; i >= 0; i--) { const h = r.toolHistory[i]; if (h.ok === null && (!e.tuid || h.tuid === e.tuid)) { h.ok = e.ok !== false; h.end = e.ts; break; } }
+      if (e.ok === false) {
+        r.lastError = e.ts;
+        this.addLog(e.ts, r.id, '❌', 'lỗi ' + shortTool(e.tool) + (e.summary ? ': ' + e.summary : ''));
+        if (r.id === 'devops' && e.ts - this.server.deployTs < 120) { this.server.failTs = e.ts; this.act('deployFail', { role: 'devops' }); }
+      }
+    }
+    r.lastToolTs = e.ts;
+  };
+
+  // ---------- sự kiện suy diễn từ file (ev "fs:*", source fs) ----------
+  Engine.prototype.ingestFs = function (e) {
+    const fs = this.fs;
+    if (e.ev === 'fs:change') {
+      const f = e.file || '', text = e.text || '';
+      if (/STATE\.md$/.test(f)) {
+        const s = parseState(text), p = fs.state;
+        fs.state = s;
+        if (!p || p.step !== s.step || p.round !== s.round) {
+          const key = (s.round || '0') + ':' + (s.step || '');
+          if (!this.stepTimes[key]) this.stepTimes[key] = e.ts;
+          this.stepTimes['step' + (s.step || '').split('.')[0]] = e.ts;
+          if (p) { this.addLog(e.ts, 'pm', '🗂', 'Vòng ' + (s.round || '?') + ' · Bước ' + (s.stepText || s.step), { source: 'fs' }); this.act('step_changed', { round: s.round, step: s.step, text: s.stepText }); }
+        }
+        if ((!p || p.status !== s.status) && /DONE|NEED_HUMAN/.test(s.status)) {
+          this.addLog(e.ts, 'pm', s.status === 'DONE' ? '🎉' : '🆘', 'STATUS: ' + s.status, { source: 'fs' });
+          if (p) this.act(s.status === 'DONE' ? 'done' : 'need_human', {});
+        }
+        fs.haveState = true;
+      } else if (/BUGS\.md$/.test(f)) {
+        const nb = parseBugs(text), first = !fs.haveBugs && !!e.init;
+        for (const [id, b] of nb) {
+          const o = fs.bugs.get(id);
+          if (!o) {
+            if (first) continue;
+            const meta = fs.bugmeta[id] || {};
+            let by = normRole(meta.found_by);
+            if (!by && this.lastEditor.role && e.ts - this.lastEditor.ts < 90 && /^qa-/.test(this.lastEditor.role)) by = this.lastEditor.role;
+            if (!by) by = compRole(b.comp);
+            b.by = by;
+            if (by && this.roles[by]) this.roles[by].bugsCreated++;
+            this.addLog(e.ts, by || 'pm', '🐞', 'bug mới ' + id + ' [' + b.pri + '] ' + b.title.slice(0, 70), { source: 'fs' });
+            this.act('bug_created', { id, pri: b.pri, btype: b.type, comp: b.comp, by, title: b.title });
+          } else if (o.status !== b.status) {
+            b.by = o.by;
+            if (b.status === 'done' && this.roles.dev) this.roles.dev.bugsFixed++;
+            // ai đổi trạng thái: vai vừa sửa BUGS.md/file bug (sự kiện tool thật); không có → đoán theo quy trình, gắn cờ suy đoán
+            const ed = this.whoEdited(id, e.ts, statusActor(b.status, o.by));
+            const actor = ed || statusActor(b.status, o.by);
+            this.addLog(e.ts, actor, '🔁', id + ': ' + o.status + ' → ' + b.status, { source: 'fs', inferred: !ed });
+            this.act('bug_status', { id, from: o.status, to: b.status, by: o.by || compRole(b.comp), pri: b.pri });
+          } else b.by = o.by;
+        }
+        if (first) for (const [id, b] of nb) b.by = normRole((fs.bugmeta[id] || {}).found_by) || compRole(b.comp);
+        fs.bugs = nb; fs.haveBugs = true;
+      } else if (/BLOCKERS\.md$/.test(f)) {
+        const nb = parseBlockers(text), first = !fs.haveBlk && !!e.init;
+        for (const [id, b] of nb) {
+          const o = fs.blockers.get(id);
+          if (!o && !b.resolved && !first) { this.addLog(e.ts, b.by || 'pm', '❗', id + ' kẹt: ' + b.text.slice(0, 80), { source: 'fs' }); this.act('blocker_created', { id, by: b.by, text: b.text, helper: blockerHelper(b) }); }
+          if (o && !o.resolved && b.resolved) {
+            const res = /devops/i.test(b.raw) ? 'devops' : (/\bdev\b/i.test(b.raw) ? 'dev' : blockerHelper(o));
+            b.resolver = res;
+            this.addLog(e.ts, res, '🔑', id + ' đã gỡ cho ' + (o.by || '?'), { source: 'fs' });
+            this.act('blocker_resolved', { id, by: o.by, resolver: res });
+          }
+        }
+        fs.blockers = nb; fs.haveBlk = true;
+        for (const id of ALL) this.roles[id].blocked = [];
+        for (const [, b] of nb) if (!b.resolved && b.by && this.roles[b.by]) this.roles[b.by].blocked.push(b.id);
+      }
+    } else if (e.ev === 'fs:bugmeta') {
+      Object.assign(fs.bugmeta, e.bugs || {});
+    } else if (e.ev === 'fs:review') {
+      const o = fs.reviews[e.id];
+      fs.reviews[e.id] = e.verdict;
+      if (o !== e.verdict && e.verdict) { this.addLog(e.ts, 'reviewer', e.verdict === 'APPROVE' ? '👍' : '🟥', e.id + ': ' + e.verdict, { source: 'fs' }); this.act('review', { id: e.id, verdict: e.verdict }); }
+    } else if (e.ev === 'fs:release') {
+      if (!fs.released) { fs.released = true; this.addLog(e.ts, 'release', '📦', 'RELEASE_NOTES.md đã có', { source: 'fs' }); this.act('released', {}); }
+    }
+  };
+  // vai đã sửa BUGS.md trong 90 s gần nhất: 1 vai → chắc chắn; nhiều vai song song → vai đã sửa file của chính bug đó,
+  // rồi vai theo quy trình (expected) nếu nằm trong số đó; vẫn mơ hồ → null (hiển thị suy đoán)
+  Engine.prototype.whoEdited = function (id, ts, expected) {
+    const c = Object.keys(this.editors).filter(r => ts - this.editors[r].ts < 90);
+    if (c.length === 1) return c[0];
+    const byFile = c.filter(r => this.editors[r].bugs[id] && ts - this.editors[r].bugs[id] < 300);
+    if (byFile.length === 1) return byFile[0];
+    if (expected && c.indexOf(expected) >= 0) return expected;
+    return null;
+  };
+  function statusActor(s, finder) { return { in_progress: 'dev', in_review: 'devops', done: finder, reopened: finder, cannot_reproduce: 'dev', wontfix: 'ba' }[s] || finder || 'pm'; }
+
+  // ---------- chuyển trạng thái theo thời gian ----------
+  Engine.prototype.tick = function (now) {
+    this.now = Math.max(this.now, now);
+    now = this.now;
+    let anyBusy = false;
+    for (const id of ALL) {
+      if (id === 'pm') continue;
+      const r = this.roles[id];
+      if (r.state === 'reporting' && now - r.stopTs >= T.REPORT) {
+        r.state = 'idle'; r.idleSince = now; r.task = null; r.currentTool = ''; r.currentSummary = '';
+        const nx = r.pending.shift(); if (nx && nx.status !== 'closed') this.assign(r, nx, now);
+      }
+      if (r.state === 'idle' && r.idleSince && now - r.idleSince > T.SLEEP) r.state = 'sleeping';
+      if (r.state === 'idle' && !r.idleSince) r.idleSince = now;
+      if (r.state === 'working' || r.state === 'assigned') anyBusy = true;
+    }
+    const pm = this.roles.pm, st = this.fs.state;
+    let s = 'idle';
+    if (st && st.status === 'DONE') s = 'done';
+    else if (st && st.status === 'NEED_HUMAN') s = 'need_human';
+    if (now - this.pm.lastDispatch < T.DISPATCH) s = 'dispatching';
+    else if (now - this.pm.lastRead < T.READ) s = 'reading';
+    else if (now - this.pm.lastTool < T.PM_WORK && s === 'idle') s = 'working';
+    else if (s === 'idle' && !anyBusy && st && st.status !== 'DONE') s = 'waiting';
+    pm.state = s;
+  };
+  // trạng thái hiển thị (gồm trạng thái con)
+  Engine.prototype.view = function (id) {
+    const r = this.roles[id], now = this.now;
+    let s = r.state;
+    if (s === 'working' && now - r.lastToolTs > T.THINK) s = 'thinking';
+    return { state: s, blocked: r.blocked.length > 0, error: now - r.lastError < T.ERR, inferred: r.inferred };
+  };
+  Engine.prototype.serverLight = function () {
+    const now = this.now;
+    if (now - this.server.failTs < T.ERR) return 'red';
+    for (const [, b] of this.fs.blockers) if (!b.resolved && blockerHelper(b) === 'devops' && /server|deploy/i.test(b.text)) return 'red';
+    const d = this.roles.devops;
+    if ((d.state === 'working' || d.state === 'thinking') && now - this.server.deployTs < 30) return 'yellow';
+    return 'green';
+  };
+  Engine.prototype.bugCounts = function () {
+    const c = { urgent: 0, high: 0, open: 0, done: 0, total: 0 };
+    for (const [, b] of this.fs.bugs) {
+      c.total++;
+      if (b.status === 'done' || b.status === 'wontfix') { c.done++; continue; }
+      c.open++; if (b.pri === 'urgent') c.urgent++; if (b.pri === 'high') c.high++;
+    }
+    return c;
+  };
+  function fmtDur(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + 'p' : '') + (s % 60) + 's'; }
+
+  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, T };
+})(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));

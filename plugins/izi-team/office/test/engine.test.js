@@ -1,0 +1,107 @@
+// Chạy: node office/test/engine.test.js — kiểm tra luật ghép danh tính & máy trạng thái trên fixtures.
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..');
+const ctx = { globalThis: {}, console };
+ctx.globalThis = ctx; vm.createContext(ctx);
+for (const f of ['map.js', 'events.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx);
+const { Engine, normRole } = ctx.IZI.Events;
+let fails = 0, passes = 0;
+const ok = (c, msg) => { if (c) passes++; else { fails++; console.log('FAIL', msg); } };
+const load = (f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(JSON.parse);
+const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
+
+// 1. mọi sự kiện tool có aid quy về đúng vai của atype; PM chỉ nhận sự kiện không aid
+{
+  const actions = [];
+  const eng = new Engine({ onAction: a => actions.push(a) });
+  let wrong = 0, early = 0;
+  const stopSeen = new Set();
+  for (const e of evs) {
+    const before = e.aid ? eng.aidRole.get(e.aid) : null;
+    eng.ingest(e); eng.tick(e.ts);
+    if ((e.ev === 'PreToolUse' || e.ev === 'PostToolUse') && e.aid) {
+      const owner = eng.aidRole.get(e.aid);
+      if (owner !== normRole(e.atype)) wrong++;
+    }
+    if (e.ev === 'SubagentStop') stopSeen.add(e.aid);
+    // "xong" trước SubagentStop: sau PostToolUse Agent (nền) vai không được ở reporting
+    if (e.ev === 'PostToolUse' && e.tool === 'Agent') {
+      const role = normRole(e.sub);
+      if (eng.roles[role].state === 'reporting' && !stopSeen.has(e.r_agentId)) early++;
+    }
+  }
+  ok(wrong === 0, 'gán sai vai: ' + wrong);
+  ok(early === 0, 'xong trước SubagentStop: ' + early);
+  ok(eng.unknownCount === 0, 'sự kiện không rõ chủ: ' + eng.unknownCount);
+  const count = (t) => actions.filter(a => a.type === t).length;
+  ok(count('bug_created') === 4, 'bug_created = ' + count('bug_created'));
+  ok(count('blocker_created') === 1 && count('blocker_resolved') === 1, 'blocker tạo/gỡ');
+  ok(actions.find(a => a.type === 'blocker_resolved').resolver === 'dev', 'resolver = dev');
+  ok(actions.filter(a => a.type === 'bug_created').every(a => a.by && /^qa-/.test(a.by)), 'bug_created có người tạo QA');
+  ok(count('review') === 4, 'review = ' + count('review'));
+  ok(count('done') === 1 && count('released') === 1, 'done/released');
+  ok(actions.some(a => a.type === 'bug_status' && a.to === 'reopened'), 'có reopened');
+  ok(count('deploy') > 0 && count('deployFail') === 1, 'deploy/deployFail: ' + count('deploy') + '/' + count('deployFail'));
+  ok(count('report') === evs.filter(e => e.ev === 'SubagentStop').length, 'mỗi SubagentStop đúng 1 report');
+  ok(!eng.log.some(l => l.inferred), 'không có dòng suy đoán trên dữ liệu đủ trường: ' + eng.log.filter(l => l.inferred).map(l => l.text).join('; '));
+  const st = eng.log.filter(l => l.icon === '🔁').map(l => l.role + ':' + l.text);
+  ok(st.includes('qa-mobile:BUG-002: in_review → done') && st.includes('qa-web:BUG-001: in_review → reopened') && st.includes('qa-e2e:BUG-004: in_review → done') && !st.some(s => /done → in_review|reopened → in_review/.test(s)) && st.includes('devops:BUG-004: in_progress → in_review'), 'đổi trạng thái gán đúng người sửa: ' + st.join(' | '));
+  // 2. hết sự kiện + 6 s → mọi vai về idle; STATUS DONE → PM done
+  eng.tick(evs[evs.length - 1].ts + 7);
+  ok(ctx.IZI.Events.TEAM.filter(id => id !== 'pm').every(id => /idle|sleeping/.test(eng.roles[id].state)), 'tất cả idle: ' + ctx.IZI.Events.TEAM.map(id => id + '=' + eng.roles[id].state).join(','));
+  ok(eng.roles.pm.state === 'done', 'PM done: ' + eng.roles.pm.state);
+  eng.tick(evs[evs.length - 1].ts + 400);
+  ok(eng.roles.dev.state === 'sleeping', 'idle > 5 phút → sleeping');
+}
+// 3. cắt giữa chừng (đang chạy, chưa DONE) → tất cả agent tắt → PM waiting
+{
+  const eng = new Engine();
+  const cut = evs.findIndex(e => e.ev === 'fs:change' && e.file === 'STATE.md' && /Bước: 5/.test(e.text));
+  for (const e of evs.slice(0, cut + 1)) eng.ingest(e);
+  eng.tick(evs[cut].ts + 40);
+  ok(eng.roles.pm.state === 'waiting', 'PM waiting khi không ai làm: ' + eng.roles.pm.state);
+}
+// 4. trạng thái thinking khi > 30 s không có tool
+{
+  const eng = new Engine();
+  const base = { v: 2, sid: 'S', tp: 'x' };
+  eng.ingest({ ...base, ts: 100, ev: 'PreToolUse', tool: 'Agent', tuid: 'T1', sub: 'izi-team:dev', desc: 'fix', bg: true });
+  ok(eng.roles.dev.state === 'assigned', 'assigned sau giao việc');
+  eng.ingest({ ...base, ts: 100.2, ev: 'PostToolUse', tool: 'Agent', tuid: 'T1', sub: 'izi-team:dev', r_status: 'async_launched', r_agentId: 'A1', ok: true });
+  ok(eng.roles.dev.state === 'assigned', 'PostToolUse nền không kết thúc');
+  eng.ingest({ ...base, ts: 101, ev: 'SubagentStart', aid: 'A1', atype: 'izi-team:dev' });
+  eng.ingest({ ...base, ts: 105, ev: 'PreToolUse', aid: 'A1', tool: 'Bash', summary: 'ls' });
+  ok(eng.roles.dev.state === 'working', 'working sau tool đầu');
+  eng.tick(140);
+  ok(eng.view('dev').state === 'thinking', 'thinking sau 30 s');
+  // tool không có aid nhưng phiên khác → guest (không gán PM)
+  eng.ingest({ v: 2, sid: 'S', ts: 141, ev: 'UserPromptSubmit' });
+  eng.ingest({ v: 2, sid: 'OTHER', tp: 'y', ts: 142, ev: 'PreToolUse', tool: 'Bash', summary: 'pwd' });
+  ok(eng.roles.guest.toolHistory.length === 1 && eng.roles.pm.toolHistory.length === 0, 'phiên lạ → guest');
+  // SubagentStop không aid → vai working lâu nhất có phiếu mở, inferred
+  eng.ingest({ v: 2, sid: 'S', ts: 150, ev: 'SubagentStop' });
+  ok(eng.roles.dev.state === 'reporting' && eng.roles.dev.inferred, 'Stop không aid → suy đoán dev');
+  // lỗi tool
+  eng.ingest({ ...base, ts: 151, ev: 'PostToolUseFailure', aid: 'A1', tool: 'Bash', ok: false });
+  ok(eng.view('dev').error, 'cờ lỗi 10 s');
+}
+// 5. chạy đồng bộ: Post Agent đến sau → kết thúc
+{
+  const eng = new Engine();
+  const b = { v: 2, sid: 'S', tp: 'x' };
+  eng.ingest({ ...b, ts: 10, ev: 'PreToolUse', tool: 'Agent', tuid: 'T', sub: 'izi-team:ba', desc: 'x', bg: false });
+  eng.ingest({ ...b, ts: 11, ev: 'SubagentStart', aid: 'B', atype: 'izi-team:ba' });
+  for (let i = 0; i < 5; i++) eng.ingest({ ...b, ts: 12 + i, ev: 'PreToolUse', aid: 'B', tool: 'Read', summary: 'f' });
+  eng.ingest({ ...b, ts: 60, ev: 'PostToolUse', tool: 'Agent', tuid: 'T', sub: 'izi-team:ba', r_status: 'completed', ok: true });
+  ok(eng.roles.ba.state === 'reporting', 'Agent đồng bộ: Post → reporting');
+  eng.ingest({ ...b, ts: 60.1, ev: 'SubagentStop', aid: 'B', atype: 'izi-team:ba' });
+  ok(eng.log.filter(l => l.icon === '📝' && l.role === 'ba').length === 1, 'không báo cáo 2 lần');
+}
+// 6. parser blocker 2 dạng
+{
+  const m = ctx.IZI.Events.parseBlockers('- [ ] BLK-02 | 10:00 | qa-web | cần tài khoản admin | chặn: WB-T01\n## BLK-01 — Build Android lỗi — RESOLVED\n- 12:30 devops: fail\n');
+  ok(m.get('BLK-02').by === 'qa-web' && !m.get('BLK-02').resolved, 'blocker dạng bảng');
+  ok(m.get('BLK-01').resolved && m.get('BLK-01').by === 'devops', 'blocker dạng tiêu đề');
+}
+console.log((fails ? '❌' : '✅') + ' ' + passes + ' pass, ' + fails + ' fail');
+process.exit(fails ? 1 : 0);
