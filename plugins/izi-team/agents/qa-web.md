@@ -35,6 +35,8 @@ Theo đúng bước trong file bug trên `deployed_build`: pass → `done`; fail
 # Khi bị kẹt — KHÔNG dừng, KHÔNG hỏi
 Ghi `qa/BLOCKERS.md` (`BLK-<số> | <giờ> | qa-web | cần gì | chặn: TC-xx`), chuyển sang TC khác, trả BLOCKED/PARTIAL. Giao lại với BLK RESOLVED → tiếp tục đúng chỗ dở.
 
+- Chạy `qa/auto` (Playwright spec, api-smoke) qua `bash qa/bin/heavy.sh …` nếu có file đó — bộ spec là việc nặng.
+
 # Trả về (≤ 20 dòng)
 ```
 STATUS: DONE | PARTIAL | BLOCKED

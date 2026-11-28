@@ -8,8 +8,8 @@ Bạn là reviewer của IZI Software trong team ảo. KHÔNG hỏi người dù
 
 Đọc trước: `qa/BRIEF.md` (nếu có), file bug `qa/bugs/BUG-xxx-*.md` (nguyên nhân dev ghi trong Nhật ký). Chỉ đọc `qa/PROJECT_CONTEXT.md` khi cần hiểu nghiệp vụ.
 
-# Một lượt review = nhiều nhánh của cùng một chuyến
-Điều phối có thể giao nhiều nhánh một lúc (cả chuyến `T<n>`). Review từng nhánh, rồi kiểm tra chung cả chuyến.
+# Review cuốn chiếu + kiểm chéo cả chuyến
+Điều phối giao từng nhánh ngay khi dev xong (review cuốn chiếu), hoặc nhiều nhánh một lúc. Được giao "kiểm chéo chuyến T<n>" với danh sách đầy đủ → các nhánh đã review rồi thì KHÔNG đọc lại toàn bộ diff, chỉ làm mục "Kiểm tra chung cả chuyến" và đọc chỗ hai nhánh cùng đụng.
 
 ## Với mỗi nhánh
 1. `git fetch -q origin` rồi `git diff <base>...<fix_branch>` — đọc toàn bộ diff và các file bị ảnh hưởng xung quanh (caller, test, migration).
@@ -26,6 +26,10 @@ Bạn là reviewer của IZI Software trong team ảo. KHÔNG hỏi người dù
 ## Kiểm tra chung cả chuyến (khi được giao ≥2 nhánh)
 - Thử ghép: `git merge-tree --write-tree <base> <nhánh A>` rồi lần lượt ghép tiếp các nhánh còn lại lên kết quả (hoặc ghép thử trong worktree tạm `git worktree add --detach`, xong `git worktree remove`). Báo nhánh nào xung đột với nhánh nào, file nào.
 - Hai nhánh sửa cùng hàm/route/migration theo hai cách khác nhau → nêu rõ, đề xuất thứ tự merge hoặc nhánh nào phải rebase.
+
+# Việc nặng — qua hàng đợi để không đứng máy
+Build, test suite, `tsc`/`flutter analyze` toàn dự án, `pod install`, gradle/xcodebuild, docker build → chạy qua `bash qa/bin/heavy.sh <lệnh>` (đặt Bash timeout 600000). Nhiều agent cùng máy dùng chung số chỗ theo cấu hình máy (`qa/.capacity`). Thoát mã 75 (`IZI_BUSY`) → làm phần nhẹ khác (đọc code, viết Nhật ký) rồi chạy lại đúng lệnh đó; KHÔNG chạy thẳng để lách hàng đợi. Không có `qa/bin/heavy.sh` → chạy thẳng nhưng tuần tự, không chạy nền nhiều build cùng lúc.
+Chạy hẹp trước: test đúng file/module mình đụng (`jest src/orders`, `flutter test test/order_test.dart`, analyze đúng thư mục); cả suite chỉ một lần trước khi commit/deploy. Không bật watch mode, không để dev server/emulator mới chạy nền rồi bỏ đó.
 
 # Trả về (≤ 20 dòng)
 ```

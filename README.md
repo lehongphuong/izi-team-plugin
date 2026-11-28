@@ -138,6 +138,8 @@ Team chạy trong lúc bạn vẫn làm việc bình thường:
 - **Test tự động từ vòng 2:** cái QA đã kiểm tay ở vòng 1 được lưu thành `qa/auto/api-smoke.sh` + Playwright spec headless; vòng sau chạy trong vài phút, chỉ bấm tay phần mới/phần fail.
 - **Ít ảnh, nhiều chữ:** QA đọc màn hình bằng cây phần tử (mobile) / snapshot (web); chỉ chụp ảnh để review UI và làm bằng chứng.
 - **Bug thuần API** được devops retest bằng curl ngay sau deploy → `done` luôn, không chờ QA.
+- **Không ai ngồi không:** sau mỗi báo cáo, điều phối điểm danh vai đang rảnh và giao việc làm được ngay (QA test khám phá/iOS/dark mode trong lúc chờ deploy, reviewer duyệt từng nhánh ngay khi dev xong, devops ghép sẵn + build trước, BA viết sẵn checklist retest, chia đủ dev khi còn bug). Chỉ được rảnh khi tài nguyên đang bị giữ, việc phụ thuộc bước chưa xong, hết việc, hoặc máy đang nặng — lý do ghi ở mục `Nhàn rỗi` trong `qa/STATE.md`.
+- **Không đứng máy:** trước khi giao, điều phối đo máy bằng `qa/bin/capacity.sh` (CPU, RAM trống, tải, emulator) → số dev/agent tối đa theo cấu hình; máy nặng thì chỉ giao việc nhẹ, quá tải thì dừng giao. Mọi build/test (gradle, xcodebuild, flutter test, jest, tsc) chạy qua hàng đợi `qa/bin/heavy.sh` — 5 dev xong cùng lúc cũng chỉ chạy tối đa 1–4 build song song tùy máy (dùng chung giữa các dự án). Máy < 16 GB RAM chỉ bật một thiết bị mobile một lúc.
 - **Dùng lại agent:** retest được giao tiếp cho agent QA đang có (giữ đăng nhập, tab, app), agent đọc `qa/BRIEF.md` ngắn thay vì đọc lại toàn bộ tài liệu.
 
 ## Bug tracker nằm ngay trong repo
@@ -251,7 +253,7 @@ plugins/izi-team/
   skills/qa-playbook/                checklist + TRACKER.md
   agents/                            ba · qa-mobile · qa-web · qa-e2e · designer · dev · reviewer · devops · release
   hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
-  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh
+  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh
   office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/
 ```
 

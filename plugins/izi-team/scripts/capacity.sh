@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# capacity.sh [thư mục qa] — đo tài nguyên máy (CPU, RAM, tải, emulator, việc nặng đang chạy) và đề xuất
+# bao nhiêu việc nặng / agent được chạy cùng lúc. In ra màn hình và ghi <qa>/.capacity (KEY=VALUE) cho
+# điều phối và heavy.sh đọc. Chạy < 1 giây, gọi thoải mái mỗi lần điểm danh.
+QA=${1:-qa}
+OS=$(uname)
+
+if [ "$OS" = Darwin ]; then
+  CORES=$(sysctl -n hw.ncpu)
+  RAM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+  FREE_PCT=$(memory_pressure -Q 2>/dev/null | awk -F': ' '/free percentage/{gsub(/%/,"",$2); print $2+0}')
+  LOAD=$(sysctl -n vm.loadavg | awk '{print $3}')   # tải 5 phút
+  SWAP_MB=$(sysctl -n vm.swapusage 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="used"){v=$(i+2); sub(/M/,"",v); print int(v)}}')
+else
+  CORES=$(nproc 2>/dev/null || echo 4)
+  RAM_GB=$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)
+  AVAIL_KB=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
+  FREE_PCT=$(awk -v a="$AVAIL_KB" '/MemTotal/{print int(a*100/$2)}' /proc/meminfo)
+  LOAD=$(cut -d' ' -f2 /proc/loadavg)
+  SWAP_MB=$(awk '/SwapTotal/{t=$2} /SwapFree/{f=$2} END{print int((t-f)/1024)}' /proc/meminfo)
+fi
+FREE_PCT=${FREE_PCT:-50}; SWAP_MB=${SWAP_MB:-0}; RAM_GB=${RAM_GB:-8}; CORES=${CORES:-4}
+AVAIL_GB=$(( RAM_GB * FREE_PCT / 100 ))
+
+EMULATORS=$(pgrep -f 'qemu-system|emulator64-' 2>/dev/null | wc -l | tr -d ' ')
+SIMULATORS=$(xcrun simctl list devices booted 2>/dev/null | grep -c Booted || true)
+# việc nặng đang chạy (build/test/compile) — của team hay của người dùng đều tính
+HEAVY_RUNNING=$(ps -axo command 2>/dev/null | grep -E 'GradleDaemon|gradlew|xcodebuild|flutter_tools.snapshot (build|test|analyze)|dart .*(test|analyze)|jest|vitest|tsc( |$)|next build|vite build|webpack|docker build|pod install' | grep -v grep | wc -l | tr -d ' ')
+HEAVY_QUEUED=$(ls -d "${TMPDIR:-/tmp}/izi-heavy-$(id -u)"/slot-* 2>/dev/null | wc -l | tr -d ' ')
+
+# mức áp lực: critical → không giao gì mới; warn → chỉ việc nhẹ; normal → giao theo năng lực
+LOAD_INT=$(printf '%.0f' "$LOAD" 2>/dev/null || echo 0)
+PRESSURE=normal
+if [ "$FREE_PCT" -lt 30 ] || [ "$LOAD_INT" -gt "$CORES" ]; then PRESSURE=warn; fi
+if [ "$FREE_PCT" -lt 15 ] || [ "$LOAD_INT" -gt $(( CORES * 3 / 2 )) ] || [ "$SWAP_MB" -gt $(( RAM_GB * 1024 / 4 )) ]; then PRESSURE=critical; fi
+
+# một việc nặng ~3 GB RAM + ~4 nhân; giữ 4 GB cho người dùng và emulator đang chạy
+by_mem=$(( (RAM_GB - 4 - EMULATORS * 4 - SIMULATORS * 2) / 3 ))
+by_cpu=$(( CORES / 4 ))
+HEAVY_SLOTS=$(( by_mem < by_cpu ? by_mem : by_cpu ))
+[ "$HEAVY_SLOTS" -gt 4 ] && HEAVY_SLOTS=4
+[ "$HEAVY_SLOTS" -lt 1 ] && HEAVY_SLOTS=1
+
+# số dev song song (dev nặng nhất vì chạy test/build); QA mỗi thiết bị một agent nên tính theo thiết bị
+MAX_DEV=$(( HEAVY_SLOTS + 2 )); [ "$MAX_DEV" -gt 5 ] && MAX_DEV=5
+MAX_AGENTS=$(( RAM_GB / 4 )); [ "$MAX_AGENTS" -gt 8 ] && MAX_AGENTS=8; [ "$MAX_AGENTS" -lt 3 ] && MAX_AGENTS=3
+# chạy cả Android emulator lẫn iOS simulator cùng lúc chỉ khi đủ RAM
+BOTH_DEVICES=yes; [ "$RAM_GB" -lt 16 ] && BOTH_DEVICES=no
+case $PRESSURE in
+  warn) MAX_AGENTS=$(( MAX_AGENTS / 2 )); MAX_DEV=$(( MAX_DEV > 2 ? 2 : MAX_DEV ));
+        ADVICE="máy đang nặng: chỉ giao việc nhẹ (ba, reviewer, designer, đọc log); không mở dev/thiết bị/build mới";;
+  critical) MAX_AGENTS=0; MAX_DEV=0;
+        ADVICE="máy quá tải: KHÔNG giao việc mới, chờ việc đang chạy xong; tắt emulator/simulator không ai dùng";;
+  *) ADVICE="bình thường: giao theo mục TẬN DỤNG NHÂN SỰ";;
+esac
+
+OUT="CORES=$CORES
+RAM_GB=$RAM_GB
+FREE_PCT=$FREE_PCT
+AVAIL_GB=$AVAIL_GB
+LOAD=$LOAD
+SWAP_MB=$SWAP_MB
+EMULATORS=$EMULATORS
+SIMULATORS=$SIMULATORS
+HEAVY_RUNNING=$HEAVY_RUNNING
+HEAVY_QUEUED=$HEAVY_QUEUED
+PRESSURE=$PRESSURE
+HEAVY_SLOTS=$HEAVY_SLOTS
+MAX_DEV=$MAX_DEV
+MAX_AGENTS=$MAX_AGENTS
+BOTH_DEVICES=$BOTH_DEVICES
+ADVICE=\"$ADVICE\""
+[ -d "$QA" ] && printf '%s\n' "$OUT" > "$QA/.capacity"
+echo "🖥  $CORES nhân · RAM $RAM_GB GB (trống ${FREE_PCT}% ≈ ${AVAIL_GB} GB) · tải $LOAD · swap ${SWAP_MB} MB · emulator $EMULATORS · simulator $SIMULATORS · việc nặng đang chạy $HEAVY_RUNNING"
+echo "→ PRESSURE=$PRESSURE · HEAVY_SLOTS=$HEAVY_SLOTS · MAX_DEV=$MAX_DEV · MAX_AGENTS=$MAX_AGENTS · BOTH_DEVICES=$BOTH_DEVICES"
+echo "→ $ADVICE"

@@ -19,7 +19,7 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
       "Bash(php *)", "Bash(python *)", "Bash(python3 *)", "Bash(node *)", "Bash(go *)",
       "Bash(ls *)", "Bash(cat *)", "Bash(grep *)", "Bash(find *)", "Bash(tail *)", "Bash(head *)",
       "Bash(mkdir *)", "Bash(cp *)", "Bash(mv *)", "Bash(chmod *)", "Bash(sed *)", "Bash(jq *)", "Bash(zip *)", "Bash(unzip *)",
-      "Bash(fvm *)", "Bash(pod *)", "Bash(bash qa/auto/*)", "Bash(./scripts/*)", "Bash(bash scripts/*)",
+      "Bash(fvm *)", "Bash(pod *)", "Bash(bash qa/auto/*)", "Bash(bash qa/bin/*)", "Bash(./scripts/*)", "Bash(bash scripts/*)",
       "mcp__plugin_izi-team_mobile-mcp__*", "mcp__plugin_izi-team_playwright__*", "mcp__plugin_izi-team_e2e-playwright__*",
       "mcp__mobile-mcp__*", "mcp__playwright__*", "mcp__plane__*"
     ],
@@ -28,7 +28,7 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
 }
 ```
    `Bash(./scripts/*)` cho phép chạy script deploy có sẵn của dự án; `Bash(git *)` đã gồm `git push`. Nếu chế độ auto của Claude Code vẫn chặn push/deploy, `/team` sẽ hỏi quyền deploy một lần ở Bước 0.
-2. Tạo `qa/bugs`, `qa/evidence/screens/mobile`, `qa/evidence/screens/web`, `qa/reviews`, `qa/release`; `qa/BUGS.md` với header bảng theo TRACKER.md; `qa/BLOCKERS.md` rỗng có tiêu đề. Thêm vào `.gitignore` (mặc định): `qa/release/`, `qa/.playwright/`, `qa/.ids/`, `qa/backups/`, `qa/cleanup/deleted-*`, `.izi-wt/` (worktree tạm của dev/devops). Giữ `qa/evidence/` và `qa/auto/` trong git để xem lại và chạy lại; người dùng không muốn commit ảnh thì thêm cả `qa/evidence/`.
+2. Tạo `qa/bugs`, `qa/evidence/screens/mobile`, `qa/evidence/screens/web`, `qa/reviews`, `qa/release`; `qa/BUGS.md` với header bảng theo TRACKER.md; `qa/BLOCKERS.md` rỗng có tiêu đề. Thêm vào `.gitignore` (mặc định): `qa/release/`, `qa/.playwright/`, `qa/.ids/`, `qa/backups/`, `qa/cleanup/deleted-*`, `qa/.capacity`, `.izi-wt/` (worktree tạm của dev/devops). Giữ `qa/evidence/` và `qa/auto/` trong git để xem lại và chạy lại; người dùng không muốn commit ảnh thì thêm cả `qa/evidence/`.
    Tạo `qa/auto/` rỗng (QA sẽ điền ở vòng 1). Trình duyệt: mặc định chạy ẩn (không tạo file gì). Người dùng muốn nhìn trình duyệt trong lúc team test → ghi `watch` vào `qa/.browser-mode` (một Chrome dùng chung mở nền, mỗi agent một cửa sổ riêng, tắt khi /team xong) rồi khởi động lại phiên Claude Code.
 3. Kiểm tra: `node -v`, `adb devices`, `emulator -list-avds` (hoặc `xcrun simctl list devices booted`), `npx -y @playwright/mcp@latest --version`, Google Chrome đã cài (Playwright dùng channel chrome, không cần tải thêm trình duyệt). Thiếu gì in hướng dẫn cài 1 dòng.
    Kiểm MCP: trong `/mcp` phải thấy `plugin:izi-team:playwright` và `plugin:izi-team:e2e-playwright` ở trạng thái connected.
