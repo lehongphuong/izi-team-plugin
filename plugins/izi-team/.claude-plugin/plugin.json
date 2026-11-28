@@ -1,6 +1,6 @@
 {
   "name": "izi-team",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Team ảo cho Claude Code: BA → QA (mobile/web/e2e) + Designer → Dev → Reviewer → DevOps → Release chạy vòng lặp test–fix–deploy–retest tới khi sạch bug. Bug & bằng chứng lưu trong qa/ của repo.",
   "author": { "name": "IZI Software", "url": "https://izisoft.io" },
   "homepage": "https://github.com/lehongphuong/izi-team-plugin",

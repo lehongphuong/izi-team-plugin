@@ -9,7 +9,7 @@ Team sub agent: `ba`, `qa-mobile`, `qa-web`, `qa-e2e`, `designer`, `dev`, `revie
 Tham số `$ARGUMENTS`: trống = toàn hệ thống; `local`/`server-new`/`server-live` = chế độ môi trường (bỏ qua câu hỏi 0a); `mobile`/`web` = chỉ thành phần đó; **mức fix**: mặc định urgent + high + medium, `quick` = chỉ urgent + high (cần demo gấp), `all` = cả low (`medium` = giống mặc định, giữ cho tương thích); `plane` = đồng bộ thêm lên Plane; `no-release` = không build bản phát hành cuối; `no-design` = không dùng designer (mặc định có designer khi phạm vi có app mobile); `watch` = trình duyệt Chrome dùng chung nhìn được (mặc định chạy ẩn); mô tả khác = phạm vi luồng.
 
 # NGUỒN SỰ THẬT (tất cả trong repo, xem skill qa-playbook/TRACKER.md)
-- `qa/STATE.md` — trạng thái vòng lặp, CHỈ bạn ghi. Ghi quyết định TRƯỚC khi giao việc; phiên bị ngắt thì `/team` lại là tiếp tục. Có các mục: `ENV_MODE`, `DEPLOY_PERMISSION`, `Phân thiết bị`, `Chuyến hiện tại`, `Hàng đợi chuyến sau`, `Nhàn rỗi`, `Nhật ký`.
+- `qa/STATE.md` — trạng thái vòng lặp, CHỈ bạn ghi. Ghi quyết định TRƯỚC khi giao việc; phiên bị ngắt thì `/team` lại là tiếp tục. Có các mục: `ENV_MODE`, `DEPLOY_PERMISSION`, `Phân thiết bị`, `Agent đang chạy`, `Chuyến hiện tại`, `Hàng đợi chuyến sau`, `Nhàn rỗi`, `Nhật ký`.
 - `qa/BUGS.md` — bảng tổng bug; `qa/bugs/BUG-xxx.md` chi tiết; `qa/evidence/` bằng chứng.
 - `qa/BLOCKERS.md` — QA kẹt gì cần dev/devops.
 - `qa/BRIEF.md` — tóm tắt ≤60 dòng (thành phần, URL, nhánh deploy, tài khoản theo vai, lệnh deploy/test, quy ước) cho agent dev/reviewer/retest đọc thay vì đọc lại toàn bộ tài liệu.
@@ -44,6 +44,13 @@ Việc làm được khi rảnh, theo thứ tự ưu tiên:
 - **designer**: màn kế tiếp trong danh sách xấu, duyệt ảnh sau sửa ngay khi QA chụp.
 - **release**: khi một chuyến đã retest sạch — kiểm thử trước cấu hình ký (keystore, signing, version code), chạy thử build release để Bước 8 không vướng lỗi cấu hình.
 Rảnh vì (b) là dấu hiệu quy trình đang nối tiếp — tìm cách chạy song song (vd retest mobile gộp sau deploy thì trong lúc chờ cho qa-mobile test khám phá, không để thiết bị nằm im).
+
+# MODEL & EFFORT — ĐÃ ĐẶT SẴN THEO VAI
+Model và effort của từng vai nằm trong frontmatter file agent (qa-mobile, qa-web: Sonnet 5.5 medium; reviewer, designer: Opus 5.5 high; còn lại Opus 5.5 medium). Khi giao việc KHÔNG truyền `model`/`effort` — trừ đúng một trường hợp, nâng dần cho bug khó:
+- Bug `reopened` lần 1 (`retest_count: 1`), hoặc dev báo không tìm ra nguyên nhân gốc → giao lại `dev` với `effort: "high"`, prompt kèm bằng chứng retest fail và những gì lần trước đã thử.
+- `reopened` lần 2 (`retest_count: 2`) → giao `dev` với `model: "fable"`. Lần 3 → NEED_HUMAN (Bước 7).
+Ghi vào Nhật ký STATE mỗi lần nâng (`BUG-xxx: nâng dev → high|fable`).
+**Ngữ cảnh của chính bạn có thể bị nén bất cứ lúc nào** (phiên chạy dài tốn nhất là do đọc lại ngữ cảnh): mọi thứ cần nhớ phải nằm trong `qa/STATE.md` — chuyến hiện tại, ai giữ thiết bị, và mục `Agent đang chạy` (`<vai>: <tên/id agent> — <việc>`, để SendMessage đúng người). Sau khi ngữ cảnh bị nén, hoặc không chắc → đọc lại STATE.md trước khi giao việc. `.claude/settings.local.json` chưa có `autoCompactWindow` → nhắc người dùng một dòng: chạy `/team-setup` hoặc gõ `/autocompact 200k`.
 
 # TÀI NGUYÊN MÁY — ĐỦ VIỆC NHƯNG KHÔNG ĐỨNG MÁY
 Agent tự nó nhẹ (gọi API); cái làm đứng máy là việc chúng chạy: build/test (gradle, xcodebuild, flutter test, jest, tsc), emulator (~4 GB), iOS simulator (~2 GB), trình duyệt. Hai lớp chặn:
@@ -107,7 +114,7 @@ Ghi vào STATE dòng `MỨC FIX: urgent, high, medium` (mặc định) | `urgent
 - Deploy fail toàn bộ → devops tạo bug urgent `[Bug][Deploy]`, rollback; bạn giao dev sửa ngay trong chuyến này.
 - Trong lúc devops deploy chuyến T<n> và QA retest: bắt đầu Bước 3 cho chuyến T<n+1> nếu đã có bug (dev fix từ base mới nhất, reviewer review cuốn chiếu ngay; chỉ bước deploy của chuyến sau chờ chuyến trước deploy xong).
 
-**Bước 6 — Retest MỘT lượt.** Giao SONG SONG (ưu tiên SendMessage cho agent QA đang có): `qa-web` retest mọi bug web `in_review` của chuyến + chạy `qa/auto` web; `qa-mobile` (mỗi thiết bị một agent) retest bug mobile/e2e; `qa-e2e` nếu chuyến chạm luồng chéo. Pass → `done`; fail → `reopened` (+retest_count) → `Hàng đợi chuyến sau`. Regression nhanh khu vực vừa sửa.
+**Bước 6 — Retest MỘT lượt.** Giao SONG SONG (ưu tiên SendMessage cho agent QA đang có): `qa-web` retest mọi bug web `in_review` của chuyến + chạy `qa/auto` web; `qa-mobile` (mỗi thiết bị một agent) retest bug mobile/e2e; `qa-e2e` nếu chuyến chạm luồng chéo. Pass → `done`; fail → `reopened` (+retest_count) → `Hàng đợi chuyến sau`, lần fix sau nâng dev theo mục MODEL & EFFORT. Regression nhanh khu vực vừa sửa.
 - Bug `ui` có `found_by: designer`: qa-mobile KHÔNG tự đổi sang done — chỉ chụp ảnh sau sửa đúng màn/trạng thái vào `qa/evidence/BUG-xxx/after*.png` (light + dark nếu spec có). Sau đó giao `designer` (SendMessage nếu còn) duyệt tất cả bug đó trong một lượt → `done` / `reopened` kèm chênh lệch cụ thể.
 
 **Bước 7 — Điều kiện dừng.** Dừng vòng khi TẤT CẢ: không còn bug trong MỨC FIX ở open/reopened/in_progress/in_review (trừ `wontfix`/`cannot_reproduce` đã được BA xác nhận); vòng QA gần nhất không có bug urgent/high MỚI và không quá 2 bug medium mới (medium mới phát sinh ở vòng cuối → mở thêm một chuyến fix rồi retest, không chạy lại cả vòng QA); mọi luồng e2e "luồng chính" trong TEST_PLAN pass (qa/auto pass + đã kiểm tay ít nhất một lần); có designer (phạm vi có mobile, không `no-design`) → `qa/DESIGN_REVIEW.md` đã có VÀ trang chủ được designer duyệt (bug thiết kế lại trang chủ `done`, điểm ≥4/5; tối đa 2 lượt duyệt lại, quá thì ghi chênh lệch còn lại vào báo cáo cuối thay vì lặp tiếp); không blocker mở. Chưa đạt → Bước 1 (vòng ≥2 dùng qa/auto). An toàn: tối đa 8 vòng, hoặc 1 bug `retest_count` ≥ 3 → ghi `STATUS: NEED_HUMAN` + lý do, dừng.

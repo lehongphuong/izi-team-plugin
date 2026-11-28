@@ -8,6 +8,7 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
 1. Ghi `.claude/settings.local.json` trong thư mục hiện tại (tạo thư mục nếu cần) với nội dung:
 ```json
 {
+  "autoCompactWindow": 200000,
   "permissions": {
     "allow": [
       "Read", "Glob", "Grep", "Write", "Edit", "MultiEdit", "Agent",
@@ -27,6 +28,7 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
   }
 }
 ```
+   `autoCompactWindow: 200000` — phiên điều phối `/team` tự nén ngữ cảnh ở ~200K token thay vì để phình tới gần 1M (đọc lại ngữ cảnh là khoản tốn nhất của phiên dài; trạng thái nằm trong `qa/STATE.md` nên nén không mất gì). Áp dụng cho mọi phiên Claude Code mở trong dự án này; muốn giá trị khác thì sửa số (tối thiểu 100000) hoặc gõ `/autocompact <số>` trong phiên. File đã có sẵn mà chưa có khóa này → thêm vào khi merge.
    `Bash(./scripts/*)` cho phép chạy script deploy có sẵn của dự án; `Bash(git *)` đã gồm `git push`. Nếu chế độ auto của Claude Code vẫn chặn push/deploy, `/team` sẽ hỏi quyền deploy một lần ở Bước 0.
 2. Tạo `qa/bugs`, `qa/evidence/screens/mobile`, `qa/evidence/screens/web`, `qa/reviews`, `qa/release`; `qa/BUGS.md` với header bảng theo TRACKER.md; `qa/BLOCKERS.md` rỗng có tiêu đề. Thêm vào `.gitignore` (mặc định): `qa/release/`, `qa/.playwright/`, `qa/.ids/`, `qa/backups/`, `qa/cleanup/deleted-*`, `qa/.capacity`, `.izi-wt/` (worktree tạm của dev/devops). Giữ `qa/evidence/` và `qa/auto/` trong git để xem lại và chạy lại; người dùng không muốn commit ảnh thì thêm cả `qa/evidence/`.
    Tạo `qa/auto/` rỗng (QA sẽ điền ở vòng 1). Trình duyệt: mặc định chạy ẩn (không tạo file gì). Người dùng muốn nhìn trình duyệt trong lúc team test → ghi `watch` vào `qa/.browser-mode` (một Chrome dùng chung mở nền, mỗi agent một cửa sổ riêng, tắt khi /team xong) rồi khởi động lại phiên Claude Code.

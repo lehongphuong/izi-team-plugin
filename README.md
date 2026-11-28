@@ -220,7 +220,18 @@ Có thể ghép: `/team server-live all no-release`. Đã chạy xong mà muốn
 ## ⚠️ Nên biết trước khi bật
 
 - Agent `dev` và `devops` **có quyền SSH/DB/deploy** theo đúng thông tin trong `.env`/docs của repo. Prompt có cấm chạm dữ liệu thật, nhưng hàng rào thật là của bạn: chỉ để thông tin dev/staging trong repo mà team chạy; với `server-live` hãy đảm bảo đã có backup độc lập.
-- Mỗi vòng đầy đủ là 6–10 lượt sub agent. Để tiết kiệm, thêm `model: sonnet` vào frontmatter các file `agents/qa-*.md`; giữ `opus` cho `dev`, `ba`, `reviewer`.
+- **Model và effort đã đặt sẵn theo vai** (frontmatter `agents/*.md`), không phụ thuộc `/model` của phiên chính:
+
+  | Vai | Model · effort | Giới hạn ngữ cảnh |
+  |---|---|---|
+  | qa-mobile, qa-web | Sonnet 5.5 · medium | 150K |
+  | qa-e2e | Opus 5.5 · medium | 150K |
+  | designer | Opus 5.5 · high | 150K |
+  | reviewer | Opus 5.5 · high | – |
+  | ba, dev, devops, release | Opus 5.5 · medium | – |
+  | PM (phiên chính) | theo `/model` của bạn — khuyên Opus 5.5 medium | 200K (`/team-setup` ghi `autoCompactWindow`) |
+
+  Đo trên một dự án thật: 55% chi phí là đọc lại ngữ cảnh, PM và ba vai QA chiếm 2/3 — nên giới hạn ngữ cảnh tiết kiệm ngang với đổi model. Bug bị mở lại được nâng dần: lần 1 dev chạy effort high, lần 2 dev chạy Fable 5.2. Muốn đổi: sửa `model:` / `effort:` / `autoCompactWindow:` trong file agent.
 - Luồng cần OTP thật: nên để backend dev có OTP cố định (vd `000000` khi `APP_ENV != production`) — `dev` sẽ tự tìm/bật nếu code hỗ trợ.
 
 ## Tuỳ biến
