@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IZI Team Hub</title>
+<style>
+:root{--bg:#141822;--tab:#1b2030;--ink:#e8ecf4;--muted:#8d97ad}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+#tabs{display:flex;gap:4px;padding:6px 8px 0;background:#0f121a;overflow-x:auto}
+.tab{background:var(--tab);color:var(--muted);border:0;border-radius:6px 6px 0 0;padding:7px 12px;cursor:pointer;display:flex;gap:6px;align-items:center;white-space:nowrap;font:inherit}
+.tab.on{background:#2a3142;color:#fff}
+.tab .u{background:#d93a3a;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700}
+.tab .dot{width:8px;height:8px;border-radius:50%;background:#3ddc84}
+.tab.dead .dot{background:#777}.tab.human .dot{background:#ff3030;box-shadow:0 0 6px #ff3030;animation:b 1s infinite}
+@keyframes b{50%{opacity:.3}}
+#frames{flex:1;position:relative}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#141822;visibility:hidden}
+iframe.on{visibility:visible}
+#empty{padding:40px;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<div id="tabs"></div>
+<div id="frames"><div id="empty">Chưa có dự án nào. Chạy <b>/team-office</b> (office.sh start) trong thư mục dự án để đăng ký.</div></div>
+<script>
+// Hub: mỗi dự án một tab, mỗi tab một iframe tới /p/<slug>/office/ trên CÙNG server hub (server đọc qa/ của dự án).
+// Iframe giữ sẵn trong DOM → chuyển tab chỉ đổi visibility (< 100 ms). Tab ẩn nhận postMessage để ngừng vẽ.
+const tabs = document.getElementById('tabs'), frames = document.getElementById('frames');
+const P = new Map(); let cur = null;
+try { cur = localStorage.getItem('izi-hub-tab'); } catch (e) {}
+function show(slug) {
+  cur = slug; try { localStorage.setItem('izi-hub-tab', slug); } catch (e) {}
+  for (const [s, p] of P) {
+    const on = s === slug; p.tab.classList.toggle('on', on); p.frame.classList.toggle('on', on);
+    try { p.frame.contentWindow.postMessage({ izi: 'visible', v: on }, '*'); } catch (e) {}
+  }
+}
+async function badges(p) {
+  try {
+    const [st, bugs] = await Promise.all(['STATE.md', 'BUGS.md'].map(f => fetch('/p/' + p.slug + '/' + f + '?_=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')));
+    const urgent = bugs.split('\n').filter(l => /^\|\s*BUG-/.test(l)).map(l => l.split('|').map(x => x.trim())).filter(c => (c[2] || '').toLowerCase() === 'urgent' && !/^(done|wontfix)$/i.test(c[5] || '')).length;
+    p.u.textContent = urgent; p.u.style.display = urgent ? '' : 'none';
+    p.tab.classList.toggle('human', /^\s*STATUS:\s*NEED_HUMAN/m.test(st));
+  } catch (e) {}
+}
+async function refresh() {
+  let list = [];
+  try { list = await (await fetch('/api/projects?_=' + Date.now(), { cache: 'no-store' })).json(); } catch (e) { return; }
+  document.getElementById('empty').style.display = list.length ? 'none' : '';
+  for (const it of list) {
+    let p = P.get(it.slug);
+    if (!p) {
+      const tab = document.createElement('button'); tab.className = 'tab';
+      tab.innerHTML = '<i class="dot"></i><span></span><b class="u" style="display:none"></b>';
+      tab.querySelector('span').textContent = it.name; tab.title = it.dir;
+      tab.onclick = () => show(it.slug); tabs.appendChild(tab);
+      const frame = document.createElement('iframe'); frame.src = '/p/' + encodeURIComponent(it.slug) + '/office/'; frames.appendChild(frame);
+      frame.onload = () => { try { frame.contentWindow.postMessage({ izi: 'visible', v: cur === it.slug }, '*'); } catch (e) {} };
+      p = { slug: it.slug, tab, frame, u: tab.querySelector('.u') }; P.set(it.slug, p);
+    }
+    p.tab.classList.toggle('dead', !it.alive);
+    p.tab.title = it.dir + (it.alive ? '' : ' — server dự án đã dừng');
+    badges(p);
+  }
+  if (!cur || !P.has(cur)) { const first = P.keys().next().value; if (first) show(first); } else if (!P.get(cur).frame.classList.contains('on')) show(cur);
+}
+refresh(); setInterval(refresh, 5000);
+addEventListener('keydown', (e) => { if (e.altKey && /^[1-9]$/.test(e.key)) { const s = [...P.keys()][+e.key - 1]; if (s) show(s); } });
+</script>
+</body>
+</html>

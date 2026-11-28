@@ -1,51 +1,86 @@
 #!/usr/bin/env bash
-# office.sh start|stop|status|list|lobby
+# office.sh start|stop|status|list|lobby|demo [stop]|hub [stop]|replay
 # Mỗi dự án (thư mục có qa/) được một cổng riêng, tự chọn từ 7777 trở lên nếu cổng bận.
-# Danh sách mọi văn phòng đang chạy lưu ở ~/.izi-team/offices.tsv ; `office.sh lobby` mở trang tổng hợp.
+# Server: office/server.py (python3 chuẩn) — phục vụ qa/, API đọc events theo offset, watcher ghi sự kiện fs:* để replay.
+# Danh sách văn phòng đang chạy: ~/.izi-team/offices.tsv (dir \t port \t pid \t tên).
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+SERVER="$HERE/office/server.py"
 REG_DIR="$HOME/.izi-team"; REG="$REG_DIR/offices.tsv"; mkdir -p "$REG_DIR"
 PROJECT_DIR="$(pwd)"; PROJECT="$(basename "$PROJECT_DIR")"
 PORT_FILE="qa/office/.port"
 
 port_busy(){ (lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1) || (command -v nc >/dev/null && nc -z 127.0.0.1 "$1" >/dev/null 2>&1); }
-pick_port(){ local p=${TEAM_OFFICE_PORT:-7777}; while port_busy "$p"; do p=$((p+1)); done; echo "$p"; }
+pick_port(){ local p=${1:-7777}; while port_busy "$p"; do p=$((p+1)); done; echo "$p"; }
+is_v2(){ [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$1/office/api/events?off=0" 2>/dev/null)" = 200 ]; }
 clean_registry(){ # bỏ dòng có pid chết
   [ -f "$REG" ] || return 0
-  local tmp="$REG.tmp"; : > "$tmp"
-  while IFS=$'\t' read -r dir port pid name; do kill -0 "$pid" 2>/dev/null && printf '%s\t%s\t%s\t%s\n' "$dir" "$port" "$pid" "$name" >> "$tmp"; done < "$REG"
+  local tmp="$REG.tmp" d p i n; : > "$tmp"
+  while IFS=$'\t' read -r d p i n; do kill -0 "$i" 2>/dev/null && printf '%s\t%s\t%s\t%s\n' "$d" "$p" "$i" "$n" >> "$tmp"; done < "$REG"
   mv "$tmp" "$REG"
+}
+unregister(){ [ -f "$REG" ] && { grep -vF "$1"$'\t' "$REG" > "$REG.tmp"; mv "$REG.tmp" "$REG"; }; true; }
+open_url(){ echo "$1"; [ "$(uname)" = Darwin ] && [ -z "${OFFICE_NO_OPEN:-}" ] && open "$1" 2>/dev/null; true; }
+
+# start_office <thư mục dự án> <tên> <cổng gợi ý> [--demo file]
+start_office(){
+  local dir="$1" name="$2" base="$3"; shift 3
+  local pf="$dir/qa/office/.port" pidf="$dir/qa/office/.server.pid" port pid
+  mkdir -p "$dir/qa/office"; touch "$dir/qa/office/events.jsonl"
+  cp -f "$HERE/office/index.html" "$dir/qa/office/index.html"   # bản dự phòng cho python -m http.server
+  clean_registry
+  if [ -f "$pf" ] && grep -qF "$dir"$'\t'"$(cat "$pf")"$'\t' "$REG" 2>/dev/null && is_v2 "$(cat "$pf")"; then
+    port=$(cat "$pf")
+  else
+    # server cũ (bản v1 http.server) hoặc chết → dừng & chạy lại
+    [ -f "$pidf" ] && kill "$(cat "$pidf")" 2>/dev/null
+    unregister "$dir"
+    port=$(pick_port "$base")
+    nohup python3 "$SERVER" --qa "$dir/qa" --port "$port" --project "$name" "$@" >/dev/null 2>&1 &
+    pid=$!; echo "$port" > "$pf"; echo "$pid" > "$pidf"
+    printf '%s\t%s\t%s\t%s\n' "$dir" "$port" "$pid" "$name" >> "$REG"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do is_v2 "$port" && break; sleep 0.3; done
+  fi
+  printf '{"project":"%s","dir":"%s","port":%s,"watcher":true}\n' "$name" "$dir" "$port" > "$dir/qa/office/meta.json"
+  OFFICE_PORT=$port
+}
+stop_office(){
+  local dir="$1"
+  [ -f "$dir/qa/office/.server.pid" ] && kill "$(cat "$dir/qa/office/.server.pid")" 2>/dev/null
+  rm -f "$dir/qa/office/.server.pid" "$dir/qa/office/.port" "$dir/qa/office/.watcher.pid"
+  unregister "$dir"
 }
 
 case "${1:-start}" in
-  start)
-    mkdir -p qa/office; touch qa/office/events.jsonl
-    cp -f "$HERE/office/index.html" qa/office/index.html
-    clean_registry
-    # đã chạy cho dự án này?
-    if [ -f "$PORT_FILE" ] && grep -qF "$PROJECT_DIR"$'\t'"$(cat "$PORT_FILE")" "$REG" 2>/dev/null; then
-      PORT=$(cat "$PORT_FILE")
-    else
-      PORT=$(pick_port)
-      nohup python3 -m http.server "$PORT" --bind 127.0.0.1 --directory qa >/dev/null 2>&1 &
-      PID=$!; echo "$PORT" > "$PORT_FILE"; echo "$PID" > qa/office/.server.pid
-      printf '%s\t%s\t%s\t%s\n' "$PROJECT_DIR" "$PORT" "$PID" "$PROJECT" >> "$REG"
-      sleep 1
-    fi
-    printf '{"project":"%s","dir":"%s","port":%s}\n' "$PROJECT" "$PROJECT_DIR" "$PORT" > qa/office/meta.json
-    URL="http://localhost:$PORT/office/"
-    echo "🏢 Văn phòng [$PROJECT]: $URL"
-    [ "$(uname)" = Darwin ] && open "$URL" 2>/dev/null || true
-    ;;
+  start|replay)
+    [ -d qa ] || mkdir -p qa
+    start_office "$PROJECT_DIR" "$PROJECT" "${TEAM_OFFICE_PORT:-7777}"
+    URL="http://localhost:$OFFICE_PORT/office/"; [ "$1" = replay ] && URL="$URL?replay=1"
+    echo -n "🏢 Văn phòng [$PROJECT]: "; open_url "$URL" ;;
   stop)
-    [ -f qa/office/.server.pid ] && kill "$(cat qa/office/.server.pid)" 2>/dev/null
-    rm -f qa/office/.server.pid "$PORT_FILE"
-    [ -f "$REG" ] && { grep -vF "$PROJECT_DIR"$'\t' "$REG" > "$REG.tmp"; mv "$REG.tmp" "$REG"; }
-    echo "stopped [$PROJECT]" ;;
+    stop_office "$PROJECT_DIR"; echo "stopped [$PROJECT]" ;;
   status)
     [ -f "$PORT_FILE" ] && port_busy "$(cat "$PORT_FILE")" && echo "running: http://localhost:$(cat "$PORT_FILE")/office/" || echo "not running" ;;
   list)
     clean_registry; [ -s "$REG" ] || { echo "không có văn phòng nào đang chạy"; exit 0; }
     while IFS=$'\t' read -r dir port pid name; do echo "🏢 $name  →  http://localhost:$port/office/   ($dir)"; done < "$REG" ;;
+  demo)
+    DEMO="$REG_DIR/demo"
+    if [ "${2:-}" = stop ]; then stop_office "$DEMO"; echo "stopped [demo]"; exit 0; fi
+    stop_office "$DEMO"; rm -rf "$DEMO/qa"; mkdir -p "$DEMO"
+    cp -R "$HERE/office/fixtures/qa" "$DEMO/qa"
+    rm -f "$DEMO/qa/STATE.md" "$DEMO/qa/BUGS.md" "$DEMO/qa/BLOCKERS.md"   # demo phát lại từ đầu
+    start_office "$DEMO" "demo" "${TEAM_DEMO_PORT:-7790}" --demo "$HERE/office/fixtures/sample-events.jsonl"
+    echo -n "🎬 Văn phòng demo (dữ liệu mẫu, lặp vòng): "; open_url "http://localhost:$OFFICE_PORT/office/" ;;
+  hub)
+    HP="${TEAM_HUB_PORT:-7700}"; HPID="$REG_DIR/hub.pid"
+    if [ "${2:-}" = stop ]; then [ -f "$HPID" ] && kill "$(cat "$HPID")" 2>/dev/null; rm -f "$HPID"; echo "stopped [hub]"; exit 0; fi
+    clean_registry
+    if ! { [ -f "$HPID" ] && kill -0 "$(cat "$HPID")" 2>/dev/null; }; then
+      port_busy "$HP" && { echo "cổng $HP đang bận (đặt TEAM_HUB_PORT khác)"; exit 1; }
+      nohup python3 "$SERVER" --hub --port "$HP" >/dev/null 2>&1 &
+      echo $! > "$HPID"; sleep 0.8
+    fi
+    echo -n "🏙  Hub các văn phòng: "; open_url "http://localhost:$HP/" ;;
   lobby)
     clean_registry; LOBBY="$REG_DIR/lobby.html"
     {
@@ -53,8 +88,8 @@ case "${1:-start}" in
       echo '<style>body{background:#1b1f2a;color:#e8ecf4;font-family:ui-monospace,Menlo,monospace;padding:30px}a{color:#9ad1ff;text-decoration:none;font-size:18px}li{margin:14px 0;background:#232838;padding:14px 18px;border-radius:6px;list-style:none}small{color:#8d97ad;display:block;margin-top:4px}</style>'
       echo "<h1>🏢 IZI Team — các văn phòng đang chạy</h1><ul>"
       if [ -s "$REG" ]; then while IFS=$'\t' read -r dir port pid name; do echo "<li><a href=\"http://localhost:$port/office/\">$name → :$port</a><small>$dir</small></li>"; done < "$REG"; else echo "<li>không có văn phòng nào</li>"; fi
-      echo "</ul><small>Tự làm mới mỗi 10s · tạo bởi office.sh lobby</small>"
+      echo "</ul><small>Tự làm mới mỗi 10s · tạo bởi office.sh lobby · xem tất cả trong một trang: office.sh hub</small>"
     } > "$LOBBY"
-    echo "Lobby: file://$LOBBY"; [ "$(uname)" = Darwin ] && open "$LOBBY" 2>/dev/null || true ;;
-  *) echo "usage: office.sh start|stop|status|list|lobby" ;;
+    echo -n "Lobby: "; open_url "file://$LOBBY" ;;
+  *) echo "usage: office.sh start|stop|status|list|lobby|demo [stop]|hub [stop]|replay" ;;
 esac

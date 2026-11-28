@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Made by IZI Software](https://img.shields.io/badge/made%20by-IZI%20Software-ff6b35)](https://izisoft.io)
 
-<img src="docs/office.png" alt="IZI Team Office — văn phòng theo dõi team ảo" width="900">
+<img src="docs/office-demo.gif" alt="IZI Team Office — PM giao việc, QA test, bug bay lên Kanban, dev fix, devops deploy, retest" width="900">
 
 </div>
 
@@ -124,16 +124,19 @@ Bug được ghi **ngay khi bắt được** (tái hiện 2 lần, có screensho
 
 ## 🏢 Văn phòng theo dõi
 
-`/team` tự mở `http://localhost:7777/office/` — một trang hoạt hình: mỗi vai một bàn, ai đang làm thì màn hình sáng và có bong bóng ghi đang làm gì, ai rảnh thì ngủ; bên phải là bảng trạng thái, đếm bug và nhật ký. Dữ liệu lấy từ hooks `SubagentStart/Stop` của Claude Code + `qa/STATE.md` + `qa/BUGS.md`, tự cập nhật mỗi 2 giây.
+`/team` tự mở `http://localhost:7777/office/` — một văn phòng pixel-art: mỗi vai là một nhân vật đi lại, ngồi gõ, mang giấy đi giao việc/nộp báo cáo **theo đúng sự kiện thật** của Claude Code. Nhìn vài giây là biết ai đang làm gì (bong bóng ghi tool đang chạy: 🔨 Bash · 📄 Read · ✏️ Edit · 🔍 Grep · 📱 mobile · 🌐 playwright), ai đang kẹt (❗), vòng/bước nào (bảng trắng sau PM), bao nhiêu bug ở cột nào trên Kanban.
 
-**Chạy nhiều dự án cùng lúc?** Mỗi dự án tự lấy một cổng riêng (7777, 7778, …) và tên dự án hiện trên tiêu đề trang.
+Dữ liệu: hook bắt mọi tool của phiên chính và từng sub agent (`PreToolUse/PostToolUse *`, `SubagentStart/Stop`…) ghi vào `qa/office/events.jsonl`; server nhỏ (python chuẩn) theo dõi `qa/STATE.md`, `BUGS.md`, `BLOCKERS.md`, `reviews/`, `release/`. Không gán bừa: sự kiện không xác định được vai hiện là nhân vật "Khách" hoặc tag "(suy đoán)". Chi tiết: [`office/FIELDS.md`](plugins/izi-team/office/FIELDS.md), [`office/ARCHITECTURE.md`](plugins/izi-team/office/ARCHITECTURE.md).
 
 ```
-/team-office          bật cho dự án hiện tại (in link)
-/team-office list     liệt kê tất cả dự án đang có văn phòng + link
-/team-office lobby    mở một trang tổng hợp link tới mọi văn phòng
-/team-office stop     tắt
+/team-office          bật cho dự án hiện tại (mỗi dự án một cổng 7777, 7778, …)
+/team-office replay   tua lại cả phiên 10×/30×/60×
+/team-office demo     xem thử với dữ liệu mẫu, không cần chạy /team
+/team-office hub      một trang (cổng 7700) gom mọi dự án thành tab
+/team-office list     liệt kê văn phòng đang chạy  ·  /team-office stop   tắt
 ```
+
+Trên trang: click nhân vật → việc đang nhận, 20 tool gần nhất; hover thẻ Kanban → bug, click mở file bug; 🔊 âm thanh (tắt mặc định), 🔔 thông báo NEED_HUMAN/bug urgent, 🌓 sáng/tối, 📺 chế độ TV, 📷 chụp ảnh, ⏺/💾 xuất GIF 30 giây gần nhất (lưu vào `qa/office/exports/`).
 
 ## Tham số `/team`
 
@@ -175,7 +178,7 @@ Có thể ghép: `/team server-live medium no-release`.
 | Quy định bug, tiền tố dữ liệu test, cách dọn | `plugins/izi-team/skills/qa-playbook/TRACKER.md` |
 | Quy trình, số vòng, số bug mỗi lượt | `plugins/izi-team/skills/team/SKILL.md` |
 | Hành vi từng vai, model | `plugins/izi-team/agents/*.md` |
-| Giao diện văn phòng | `plugins/izi-team/office/index.html` |
+| Giao diện văn phòng | `plugins/izi-team/office/src/` rồi chạy `office/build.sh` (xem `office/ARCHITECTURE.md`) |
 
 Phát triển local không cần cài:
 ```bash
@@ -196,9 +199,9 @@ plugins/izi-team/
   skills/team-office/                /team-office
   skills/qa-playbook/                checklist + TRACKER.md
   agents/                            ba · qa-mobile · qa-web · qa-e2e · dev · reviewer · devops · release
-  hooks/hooks.json                   Stop (giữ vòng lặp) + SubagentStart/Stop (văn phòng)
+  hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
   scripts/                           keep-going.sh · log-event.sh · office.sh
-  office/index.html                  trang văn phòng
+  office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/
 ```
 
 ## Đóng góp
