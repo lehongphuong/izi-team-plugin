@@ -160,5 +160,37 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
   ok(m.get('BLK-02').by === 'qa-web' && !m.get('BLK-02').resolved, 'blocker dạng bảng');
   ok(m.get('BLK-01').resolved && m.get('BLK-01').by === 'devops', 'blocker dạng tiêu đề');
 }
+// 7. bảng trạng thái: khóa in đậm, mức fix, các mục (tiêu đề / nhãn), NEED_HUMAN
+{
+  const P = ctx.IZI.Events.parseState;
+  const s = P('# STATE\n**ENV_MODE**: local\nDEPLOY_PERMISSION: no\nMỨC FIX: urgent, high\nSTATUS: RUNNING\n**Vòng**: 3\nBước: 4 — dev fix\nĐợt: 2\n\n' +
+    '## Chuyến hiện tại\nT4 — dev#1 BUG-010, dev#2 BUG-011\n\n- base abc123\n## Hàng đợi chuyến sau\n- BUG-012\n- BUG-013\n## Phân thiết bị\n(trống)\n' +
+    'Nhàn rỗi:\n- reviewer: (b) chờ dev\n- qa-web: (a) trình duyệt\n\nAgent đang chạy: dev#1: a1 — BUG-010\nNhật ký:\n- Nhàn rỗi: x\n');
+  ok(s.kv.env === 'local' && s.kv.deploy === 'no' && s.kv.batch === '2' && s.round === '3', 'khóa in đậm + đợt: ' + JSON.stringify(s.kv));
+  ok(s.level.join() === 'urgent,high', 'mức fix: ' + s.level);
+  ok(s.sections.train.length === 2 && /T4/.test(s.sections.train[0]), 'mục chuyến (tiêu đề, qua dòng trống): ' + JSON.stringify(s.sections.train));
+  ok(s.sections.queue.length === 2 && s.sections.devices[0] === '(trống)', 'mục hàng đợi/thiết bị');
+  ok(s.sections.idle.length === 2 && s.sections.idle[1].startsWith('qa-web'), 'mục nhàn rỗi dạng nhãn dừng ở dòng trống: ' + JSON.stringify(s.sections.idle));
+  ok(s.sections.agents.length === 1 && /a1/.test(s.sections.agents[0]), 'mục agent dạng nhãn 1 dòng dừng ở nhãn kế: ' + JSON.stringify(s.sections.agents));
+  ok(P('Tham số: quick').level.join() === 'urgent,high' && P('Tham số: all').level.length === 4 && P('Vòng: 1').level.join() === 'urgent,high,medium', 'mức fix mặc định theo tham số');
+  ok(P('STATUS: NEED_HUMAN — thiếu quyền deploy\nCần làm: chạy /team và trả lời câu hỏi deploy').human.reason === 'thiếu quyền deploy' &&
+     P('STATUS: NEED_HUMAN\nCần làm: cấp SSH').human.todo === 'cấp SSH', 'lý do NEED_HUMAN cùng dòng + cần làm');
+  ok(P('STATUS: NEED_HUMAN\nLý do: BUG-009 retest fail 3 lần').human.reason === 'BUG-009 retest fail 3 lần', 'lý do NEED_HUMAN dòng riêng');
+  // đếm bug theo mức fix
+  const eng = new Engine({});
+  eng.ingest({ v: 2, ts: 1, ev: 'fs:change', source: 'fs', file: 'STATE.md', text: 'MỨC FIX: urgent, high\nVòng: 1', init: true });
+  eng.ingest({ v: 2, ts: 1, ev: 'fs:bugmeta', source: 'fs', bugs: { 'BUG-003': { retest_count: '2', file: 'BUG-003-x.md' } } });
+  eng.ingest({ v: 2, ts: 1, ev: 'fs:change', source: 'fs', file: 'BUGS.md', init: true, text: '| ID | Pri | Type | Comp | Status | Title | Assignee |\n|---|---|---|---|---|---|---|\n' +
+    '| BUG-001 | high | bug | web | in_review | a | dev |\n| BUG-002 | medium | ux | web | open | b | - |\n| BUG-003 | urgent | bug | mobile | reopened | c | dev |\n| BUG-004 | low | ui | web | done | d | - |\n| BUG-005 | high | bug | web | wontfix | e | - |' });
+  const c = eng.bugCounts();
+  ok(c.inLevel === 2 && c.outLevel === 1 && c.medium === 1 && c.done === 1 && c.wontfix === 1 && c.st.in_review === 1 && c.st.reopened === 1, 'đếm theo mức fix: ' + JSON.stringify(c));
+  const ob = eng.openBugs();
+  ok(ob.map(b => b.id).join() === 'BUG-003,BUG-001,BUG-002' && ob[0].retest === 2 && ob[0].file === 'BUG-003-x.md' && !ob[2].inLevel, 'danh sách bug mở xếp đúng: ' + ob.map(b => b.id));
+  // tuổi blocker: có sẵn lúc mở → since = lúc đọc, sinceKnown false; blocker mới → true
+  eng.ingest({ v: 2, ts: 10, ev: 'fs:change', source: 'fs', file: 'BLOCKERS.md', init: true, text: '- [ ] BLK-01 | 09:00 | qa-web | cần admin | x' });
+  eng.ingest({ v: 2, ts: 50, ev: 'fs:change', source: 'fs', file: 'BLOCKERS.md', text: '- [ ] BLK-01 | 09:00 | qa-web | cần admin | x\n- [ ] BLK-02 | 09:05 | qa-mobile | cần OTP | y' });
+  const b1 = eng.fs.blockers.get('BLK-01'), b2 = eng.fs.blockers.get('BLK-02');
+  ok(b1.since === 10 && !b1.sinceKnown && b2.since === 50 && b2.sinceKnown, 'tuổi blocker');
+}
 console.log((fails ? '❌' : '✅') + ' ' + passes + ' pass, ' + fails + ' fail');
 process.exit(fails ? 1 : 0);

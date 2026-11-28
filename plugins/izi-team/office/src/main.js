@@ -86,6 +86,20 @@
     }
   }
 
+  // qa/.capacity (KEY=VALUE do scripts/capacity.sh ghi mỗi lần PM điểm danh) — chỉ live, không nằm trong luồng sự kiện
+  let capAt = 0;
+  async function pollCapacity() {
+    if (Date.now() - capAt < 5000) return; capAt = Date.now();
+    try {
+      const r = await fetch('../.capacity?_=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) { app.cap = null; return; }
+      const cp = {};
+      for (const l of (await r.text()).split('\n')) { const m = l.match(/^([A-Z_]+)=(.*)$/); if (m) cp[m[1]] = m[2].replace(/^"|"$/g, ''); }
+      const lm = Date.parse(r.headers.get('Last-Modified') || ''); cp.mtime = isNaN(lm) ? 0 : lm / 1000;
+      app.cap = cp;
+    } catch (e) {}
+  }
+
   async function loadMeta() {
     try { const m = await (await fetch('meta.json?_=' + Date.now(), { cache: 'no-store' })).json(); app.meta = m || {}; } catch (e) { app.meta = app.meta || {}; }
     if (app.meta.project) { $('#proj').textContent = app.meta.project; document.title = app.meta.project + ' · IZI Team Office'; }
@@ -114,6 +128,7 @@
       const evs = await pollNew();
       for (const e of evs) app.engine.ingest(e);
       if (!app.meta.watcher) await pollFiles();
+      await pollCapacity();
       if (Date.now() - app.conn.ok > 10000) { /* vừa nối lại */ }
       app.conn.ok = Date.now();
     } catch (e) { /* giữ trạng thái, thử lại lần sau */ }

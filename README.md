@@ -168,6 +168,8 @@ Bug được ghi **ngay khi bắt được** (tái hiện 2 lần, có screensho
 
 `/team` tự mở `http://localhost:7777/office/` — một văn phòng pixel-art: mỗi vai là một nhân vật đi lại, ngồi gõ, mang giấy đi giao việc/nộp báo cáo **theo đúng sự kiện thật** của Claude Code. Nhìn vài giây là biết ai đang làm gì (bong bóng ghi tool đang chạy: 🔨 Bash · 📄 Read · ✏️ Edit · 🔍 Grep · 📱 mobile · 🌐 playwright), ai đang kẹt (❗), vòng/bước nào (bảng trắng sau PM), bao nhiêu bug ở cột nào trên Kanban.
 
+Panel phải là **bảng trạng thái**: mức fix (mức ngoài phạm vi bị gạch), chuyến hiện tại, hàng đợi chuyến sau, agent đang chạy, ai giữ thiết bị, ai đang nhàn rỗi và vì sao; **tài nguyên máy** từ `qa/.capacity` (tải, RAM, việc nặng đang chạy/slot, số dev tối đa); bug theo 4 mức + số **còn trong mức fix** (về 0 mới dừng) + thanh trạng thái (mở lại · mới · đang fix · chờ retest) + 8 bug cần chú ý nhất (click mở file, ↻ = số lần retest fail); blocker kèm thời gian kẹt. Khi `NEED_HUMAN`, banner hiện thẳng lý do và việc cần làm.
+
 **Chạy song song hiện đủ người:** chuyến fix 4 dev là 4 nhân vật Dev riêng (Dev 1 ngồi bàn DEV, Dev 2–5 vào cửa ngồi bàn dài DEV 2, nộp báo cáo xong thì ra về), mỗi người có nhãn bug đang làm (`#012 #015`) và bong bóng tool của chính mình. Tương tự QA Mobile 2 (iOS chạy cùng Android), QA Web 2, Reviewer 2. Header có chip `🚂 Chuyến T2 · 4 dev` (đọc mục "Chuyến hiện tại" trong `qa/STATE.md`); "Đang làm việc" đếm theo từng agent. Quá 5 dev thì lượt dư dồn vào Dev 1 (bấm vào để xem danh sách) và hiện giấy chờ trên khay.
 
 **Phiên bản** hiện ngay cạnh tên dự án trên header (vd `v0.3.2`). Rê chuột vào để xem chi tiết. Có cảnh báo vàng khi lệch:

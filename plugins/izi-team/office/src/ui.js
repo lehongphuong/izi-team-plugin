@@ -25,6 +25,8 @@
     $('#steps').innerHTML = STEPS.map((s, i) => '<div class="st" data-i="' + i + '"><b>' + i + '</b><span>' + s + '</span></div>').join('');
     $('#detail .x').onclick = () => { this.sel = null; $('#detail').classList.remove('open'); };
   }
+  // gán innerHTML chỉ khi đổi (panel vẽ lại 4 lần/giây)
+  function put(sel, html) { const el = $(sel); if (el && el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } }
   function set(el, cache, key, val, prop) { if (cache[key] !== val) { cache[key] = val; if (prop === 'html') el.innerHTML = val; else if (prop) el.style[prop] = val; else el.textContent = val; } }
 
   UI.prototype.frame = function (scale) {
@@ -112,17 +114,17 @@
     const wbe = $('#wb'); if (wbe.dataset.v !== wb) { wbe.dataset.v = wb; wbe.textContent = wb; }
     document.body.classList.toggle('need-human', st.status === 'NEED_HUMAN');
     document.body.classList.toggle('done', st.status === 'DONE');
-    // STATE rút gọn
-    const lines = (st.lines || []).join('\n') || 'chưa có qa/STATE.md';
-    const sb = $('#stateBox'); if (sb.textContent !== lines) sb.textContent = lines;
-    // bug
-    const c = eng.bugCounts();
-    const bh = '<div class="bc u"><b>' + c.urgent + '</b><span>urgent mở</span></div><div class="bc h"><b>' + c.high + '</b><span>high mở</span></div><div class="bc"><b>' + c.open + '</b><span>tổng mở</span></div><div class="bc d"><b>' + c.done + '</b><span>xong</span></div>';
-    const be = $('#bugs'); if (be.dataset.v !== bh) { be.dataset.v = bh; be.innerHTML = bh; }
-    // blocker mở
+    // NEED_HUMAN: hiện thẳng lý do + việc cần làm
+    const hw = st.human ? (esc(st.human.reason || 'Xem lý do trong qa/STATE.md') + (st.human.todo ? ' · <b>Cần làm:</b> ' + esc(st.human.todo) : '')) : 'Xem lý do trong qa/STATE.md';
+    put('#humanWhy', hw);
+    this.stateBox(st);
+    this.capacity();
+    this.bugs(eng);
+    // blocker mở (kèm thời gian kẹt; kẹt > 30 phút tô đậm)
     const open = []; for (const [, b] of eng.fs.blockers) if (!b.resolved) open.push(b);
-    const blh = open.length ? open.map(b => '<div class="blk"><b>' + esc(b.id) + '</b> <i>' + esc(b.by || '?') + '</i> ' + esc(b.text.slice(0, 90)) + '</div>').join('') : '<div class="muted">không có blocker mở</div>';
-    const bl = $('#blockers'); if (bl.dataset.v !== blh) { bl.dataset.v = blh; bl.innerHTML = blh; }
+    const blh = open.length ? open.map(b => { const age = b.since ? eng.now - b.since : 0;
+      return '<div class="blk' + (age > 1800 ? ' old' : '') + '"><b>' + esc(b.id) + '</b> <i>' + esc(b.by || '?') + '</i>' + (age > 0 ? ' <span class="age" title="' + (b.sinceKnown ? 'mở lúc ' + fmtT(b.since) : 'đã có trước khi mở văn phòng') + '">⏱ ' + (b.sinceKnown ? '' : '≥') + E.fmtDur(age) + '</span>' : '') + ' ' + esc(b.text.slice(0, 90)) + '</div>'; }).join('') : '<div class="muted">không có blocker mở</div>';
+    put('#blockers', blh);
     // nhật ký
     const L = eng.log, sig = L.length + ':' + (L.length ? L[L.length - 1].ts : 0) + ':' + this.filter;
     if (sig !== this.logSig) {
@@ -142,6 +144,79 @@
       el.title = 'Bước ' + i + ' · ' + STEPS[i] + (t ? '\nvào lúc ' + fmtT(t) : '\nchưa tới');
     });
     if (this.sel) this.detail(this.sel);
+  };
+  // ---------- khung TRẠNG THÁI: dòng khóa-giá trị + các mục nhiều dòng (thu gọn được) ----------
+  const LV_ALL = ['urgent', 'high', 'medium', 'low'];
+  const SEC_NAME = { train: '🚂 Chuyến hiện tại', queue: '⏭ Hàng đợi chuyến sau', agents: '🏃 Agent đang chạy', devices: '📱 Phân thiết bị', idle: '💤 Nhàn rỗi' };
+  const SEC_OPEN = { train: true, idle: true };
+  const isEmpty = (ls) => !ls.length || (ls.length === 1 && /^\(?\s*(tr[ốo]ng|kh[ôo]ng c[óo]|none|-|–)\s*\)?\.?$/i.test(ls[0]));
+  UI.prototype.stateBox = function (st) {
+    const kv = st.kv || {}, row = (k, v, cls) => v ? '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>' : '';
+    let h = '';
+    if (!st.status && !st.round && !kv.env) h = '<div class="muted">chưa có qa/STATE.md</div>';
+    else {
+      const lv = st.level || [];
+      const stCls = st.status === 'NEED_HUMAN' ? 'bad' : st.status === 'DONE' ? 'ok' : '';
+      h += row('Trạng thái', esc(st.status || 'RUNNING'), stCls);
+      h += row('Vòng/Bước', esc((st.round || '0') + ' · ' + (st.stepText || st.step || '–')));
+      h += row('Mức fix', LV_ALL.map(p => '<i class="lv p-' + p + (lv.indexOf(p) < 0 ? ' off' : '') + '" title="' + p + (lv.indexOf(p) < 0 ? ' — ngoài mức fix' : ' — trong mức fix') + '">' + p + '</i>').join(''));
+      h += row('Môi trường', esc(kv.env || st.env || ''));
+      if (kv.deploy) h += row('Deploy', esc(kv.deploy), /^no/i.test(kv.deploy) ? 'warn' : '');
+      h += row('Đợt', esc(kv.batch || '')); h += row('Phạm vi', esc(kv.scope || '')); h += row('Tham số', esc(kv.params || ''));
+      h += row('Designer', esc(kv.designer || ''));
+    }
+    put('#stateBox', h);
+    // mục nhiều dòng: giữ trạng thái mở/đóng của người dùng qua các lần vẽ lại
+    const box = $('#stateSecs'); if (!box) return;
+    box.querySelectorAll('details').forEach(d => { this.secOpen = this.secOpen || {}; this.secOpen[d.dataset.k] = d.open; });
+    const so = this.secOpen || {}, S = st.sections || {};
+    let sh = '';
+    for (const k of Object.keys(SEC_NAME)) {
+      const ls = S[k]; if (!ls) continue;
+      const empty = isEmpty(ls), n = empty ? 0 : ls.length;
+      const open = k in so ? so[k] : (SEC_OPEN[k] && !empty);
+      const badge = k === 'idle' && n ? ' <em class="warn">' + n + '</em>' : k === 'queue' ? ' <em>' + ((ls.join(' ').match(/BUG-\d+/g) || []).filter((x, i, a) => a.indexOf(x) === i).length || n) + '</em>' : n ? ' <em>' + n + '</em>' : '';
+      sh += '<details data-k="' + k + '"' + (open ? ' open' : '') + '><summary>' + SEC_NAME[k] + badge + '</summary>' +
+        (empty ? '<div class="muted">(trống)</div>' : ls.map(l => '<div class="sl">' + esc(l.slice(0, 160)).replace(/\b(BUG-\d+)\b/g, '<b>$1</b>') + '</div>').join('')) + '</details>';
+    }
+    if (box.dataset.v !== sh) { box.dataset.v = sh; box.innerHTML = sh; }
+  };
+  // ---------- TÀI NGUYÊN MÁY (qa/.capacity do capacity.sh ghi) ----------
+  UI.prototype.capacity = function () {
+    const cp = this.app.cap, wrap = $('#capWrap');
+    if (!wrap) return;
+    const show = this.app.mode === 'live' && cp && cp.PRESSURE;
+    wrap.style.display = show ? '' : 'none';
+    if (!show) return;
+    const age = cp.mtime ? Date.now() / 1000 - cp.mtime : 0, stale = age > 600;
+    put('#capAge', cp.mtime ? (stale ? '⚠ ' : '') + 'đo ' + E.fmtDur(age) + ' trước' : '');
+    const P = { ok: ['ok', '🟢 bình thường'], normal: ['ok', '🟢 bình thường'], warn: ['warn', '🟡 máy nặng'], critical: ['bad', '🔴 quá tải'] }[cp.PRESSURE] || ['', cp.PRESSURE];
+    const run = +cp.HEAVY_RUNNING || 0, slots = +cp.HEAVY_SLOTS || 1, q = +cp.HEAVY_QUEUED || 0;
+    const pct = Math.min(100, run / slots * 100);
+    const h = '<div class="cap ' + P[0] + (stale ? ' stale' : '') + '"><b>' + P[1] + '</b><span>RAM trống ' + esc(cp.FREE_PCT) + '% (≈' + esc(cp.AVAIL_GB) + '/' + esc(cp.RAM_GB) + ' GB) · tải ' + esc(cp.LOAD) + (+cp.SWAP_MB > 512 ? ' · swap ' + esc(cp.SWAP_MB) + ' MB' : '') + '</span></div>' +
+      '<div class="meter" title="việc nặng (build/test) đang chạy / số slot cho phép"><i style="width:' + pct.toFixed(0) + '%"></i><span>việc nặng ' + run + '/' + slots + (q ? ' · ' + q + ' chờ' : '') + '</span></div>' +
+      '<div class="muted">tối đa ' + esc(cp.MAX_DEV) + ' dev · ' + esc(cp.MAX_AGENTS) + ' agent · emulator ' + esc(cp.EMULATORS) + ' · simulator ' + esc(cp.SIMULATORS) + '</div>' +
+      (cp.ADVICE && P[0] !== 'ok' ? '<div class="adv">' + esc(cp.ADVICE) + '</div>' : '');
+    put('#cap', h);
+  };
+  // ---------- BUG: mức × trạng thái + danh sách bug mở ----------
+  const ST_VI = { reopened: 'mở lại', open: 'mới', in_progress: 'đang fix', in_review: 'chờ retest', cannot_reproduce: 'không tái hiện' };
+  UI.prototype.bugs = function (eng) {
+    const c = eng.bugCounts(), lv = c.level;
+    const tile = (p) => '<div class="bc ' + p[0] + (lv.indexOf(p) < 0 ? ' off' : '') + '" title="' + p + ' chưa đóng' + (lv.indexOf(p) < 0 ? ' — NGOÀI mức fix, team không fix' : '') + '"><b>' + c[p] + '</b><span>' + p + '</span></div>';
+    put('#bugs', LV_ALL.map(tile).join(''));
+    const segs = ['reopened', 'open', 'in_progress', 'in_review', 'cannot_reproduce'], tot = segs.reduce((s, k) => s + c.st[k], 0);
+    const bar = tot ? '<div class="sbar">' + segs.filter(k => c.st[k]).map(k => '<i class="s-' + k + '" style="flex:' + c.st[k] + '" title="' + ST_VI[k] + ': ' + c.st[k] + '"></i>').join('') + '</div>' +
+      '<div class="slg">' + segs.filter(k => c.st[k]).map(k => '<span><i class="s-' + k + '"></i>' + ST_VI[k] + ' ' + c.st[k] + '</span>').join('') + '</div>' : '';
+    const sum = '<div class="lvsum"><span class="big' + (c.inLevel ? '' : ' ok') + '" title="open/reopened/đang fix/chờ retest thuộc mức fix — về 0 mới dừng vòng lặp">' + c.inLevel + '</span> còn trong mức fix' +
+      ' <span class="muted">· ngoài mức ' + c.outLevel + ' · xong ' + c.done + '/' + c.total + (c.wontfix ? ' · wontfix ' + c.wontfix : '') + '</span></div>';
+    put('#bugStat', sum + bar);
+    const L = eng.openBugs().slice(0, 8);
+    const more = c.open - L.length;
+    put('#bugList', L.map(b => '<a class="br' + (b.inLevel ? '' : ' off') + (b.retest >= 2 ? ' hot' : '') + '" href="../' + (b.file ? 'bugs/' + encodeURIComponent(b.file) : 'BUGS.md') + '" target="_blank" title="' + esc(b.title) + '">' +
+      '<i class="pri p-' + esc(b.pri) + '"></i><b>' + esc(b.id.replace('BUG-', '#')) + '</b><span class="t">' + esc(b.title.replace(/^(\[[^\]]*\])+\s*/, '') || '–') + '</span>' +
+      '<span class="s s-' + esc(b.status) + '">' + esc(ST_VI[b.status] || b.status) + '</span>' + (b.retest ? '<span class="rt" title="số lần retest fail">↻' + b.retest + '</span>' : '') +
+      (b.assignee ? '<span class="as">' + esc(b.assignee) + '</span>' : '') + '</a>').join('') + (more > 0 ? '<div class="muted">+' + more + ' bug khác — mở qa/BUGS.md</div>' : ''));
   };
   UI.prototype.detail = function (id) {
     this.sel = id;

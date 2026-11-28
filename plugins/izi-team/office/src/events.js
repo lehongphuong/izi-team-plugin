@@ -42,14 +42,65 @@
     const g = (re) => { const m = t.match(re); return m ? m[1].trim() : ''; };
     const stepLine = g(/^\s*\**B[ưu][ớo]c\**\s*[:=]\s*(.+)$/mi);
     const stepNum = (stepLine.match(/^(\d+(?:\.\d+)?)/) || [])[1] || '';
+    const kv = {};
+    for (const [k, re] of KV) { const m = t.match(new RegExp('^\\s*\\**\\s*(?:' + re + ')\\s*\\**\\s*[:=]\\s*\\**\\s*(.+?)\\s*\\**\\s*$', 'mi')); if (m) kv[k] = m[1].trim().slice(0, 140); }
+    const sections = {};
+    for (const [k, re] of SECTIONS) { const s = section(t, re); if (s) sections[k] = s; }
+    const status = g(/^\s*\**\s*STATUS\s*\**\s*:\s*\**\s*([A-Z_]+)/m);
     return {
-      env: g(/ENV_MODE\s*:\s*([\w-]+)/),
-      status: g(/^\s*STATUS\s*:\s*([A-Z_]+)/m),
+      env: g(/ENV_MODE\**\s*:\s*\**\s*([\w-]+)/),
+      status,
       round: g(/^\s*\**V[òo]ng\**\s*[:=]\s*(\d+)/mi),
       step: stepNum, stepText: stepLine.slice(0, 90),
       train: parseTrain(t),
-      lines: t.split('\n').filter(l => /^(ENV_MODE|STATUS|Phạm vi|Tham số|Vòng|Bước)\s*:/i.test(l.trim())).slice(0, 8),
+      level: parseLevel(t),
+      kv, sections,
+      human: status === 'NEED_HUMAN' ? needHuman(t) : null,
+      lines: t.split('\n').filter(l => /^\**\s*(ENV_MODE|STATUS|Phạm vi|Tham số|Vòng|Bước)\s*\**\s*:/i.test(l.trim())).slice(0, 8),
     };
+  }
+  // dòng "khóa: giá trị" ở đầu STATE.md (chấp nhận in đậm **Khóa**:)
+  const KV = [['env', 'ENV_MODE'], ['deploy', 'DEPLOY_PERMISSION'], ['level', 'M[ỨứUu]C\\s*FIX'], ['batch', 'Đ[ợo]t'], ['scope', 'Ph[ạa]m vi'],
+    ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng']];
+  // các mục nhiều dòng PM ghi trong STATE.md (team/SKILL.md › qa/STATE.md)
+  const SECTIONS = [['train', 'Chuy[ếe]n hi[ệe]n t[ạa]i'], ['queue', 'H[àa]ng đ[ợo]i chuy[ếe]n sau'], ['agents', 'Agent đang ch[ạa]y'],
+    ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i']];
+  const ANY_LABEL = new RegExp('^\\**\\s*(?:' + KV.concat(SECTIONS).map(x => x[1]).concat(['STATUS', 'V[òo]ng', 'B[ưu][ớo]c', 'Nh[ậa]t k[ýy]']).join('|') + ')\\s*\\**\\s*[:=]', 'i');
+  // Mục dạng tiêu đề "## Tên" → tới tiêu đề kế tiếp; dạng nhãn "Tên: …" → tới dòng trống hoặc nhãn khác. → mảng dòng (≤12) | null
+  function section(t, re) {
+    const L = t.split('\n'), head = new RegExp('^\\s*(#{1,4}\\s*)?\\**\\s*(?:' + re + ')\\s*\\**\\s*[:：]?\\s*\\**\\s*(.*)$', 'i');
+    for (let i = 0; i < L.length; i++) {
+      const m = L[i].match(head); if (!m) continue;
+      const isHead = !!m[1], out = [];
+      const first = m[2].replace(/^[—–-]\s*/, '').trim(); if (first) out.push(first);
+      for (let j = i + 1; j < L.length && out.length < 12; j++) {
+        const l = L[j];
+        if (/^\s*#/.test(l)) break;
+        if (!l.trim()) { if (!isHead && out.length) break; continue; }
+        if (!isHead && /^\S/.test(l) && !/^([-*+]|\d+[.)])\s/.test(l) && ANY_LABEL.test(l)) break;
+        out.push(l.trim().replace(/^[-*+]\s+/, ''));
+      }
+      return out;
+    }
+    return null;
+  }
+  const PRIS = ['urgent', 'high', 'medium', 'low'];
+  // MỨC FIX → danh sách mức; STATE cũ không có dòng này → theo Tham số (quick/all) hoặc mặc định urgent+high+medium
+  function parseLevel(t) {
+    let s = (t.match(/^\s*\**\s*M[ỨứUu]C\s*FIX\s*\**\s*[:=]\s*(.+)$/mi) || [])[1] || '';
+    if (!s) { const p = (t.match(/^\s*\**\s*Tham s[ốo]\s*\**\s*:\s*(.+)$/mi) || [])[1] || ''; s = /\ball\b/i.test(p) ? 'urgent high medium low' : /\bquick\b/i.test(p) ? 'urgent high' : 'urgent high medium'; }
+    const lv = PRIS.filter(p => new RegExp('\\b' + p + '\\b', 'i').test(s));
+    return lv.length ? lv : ['urgent', 'high', 'medium'];
+  }
+  // STATUS: NEED_HUMAN — lý do: phần sau trên cùng dòng, dòng "Lý do:", hoặc dòng không trống kế tiếp; "Cần làm:" nếu có
+  function needHuman(t) {
+    const L = t.split('\n'), i = L.findIndex(l => /^\s*\**\s*STATUS\s*\**\s*:\s*\**\s*NEED_HUMAN/.test(l));
+    const same = i >= 0 ? L[i].replace(/^.*NEED_HUMAN\**/, '').replace(/^[\s—–:\-(]+/, '').replace(/\)\s*$/, '').trim() : '';
+    const lab = t.match(/^\s*[-*]?\s*\**\s*(?:L[ýy] do|Reason)\s*\**\s*[:：—–-]\s*(.+)$/mi);
+    const todo = t.match(/^\s*[-*]?\s*\**\s*(?:Vi[ệe]c\s+)?C[ầa]n l[àa]m\s*\**\s*[:：]\s*(.+)$/mi);
+    let reason = same || (lab ? lab[1].trim() : '');
+    if (!reason && i >= 0) for (let j = i + 1; j < L.length; j++) { const l = L[j].trim(); if (!l) continue; if (/^#/.test(l) || ANY_LABEL.test(l)) break; reason = l.replace(/^[-*+]\s+/, ''); break; }
+    return { reason: reason.slice(0, 240), todo: todo ? todo[1].trim().slice(0, 200) : '' };
   }
   // "Chuyến hiện tại" → T<n> đầu tiên trong mục đó (cắt ở mục kế tiếp, không lấy nhầm "Hàng đợi chuyến sau")
   function parseTrain(t) {
@@ -430,6 +481,7 @@
         const nb = parseBlockers(text), first = !fs.haveBlk && !!e.init;
         for (const [id, b] of nb) {
           const o = fs.blockers.get(id);
+          b.since = (o && o.since) || e.ts; b.sinceKnown = !!(o ? o.sinceKnown : !first);   // có sẵn lúc mở văn phòng → tuổi là "≥"
           if (!o && !b.resolved && !first) { this.addLog(e.ts, b.by || 'pm', '❗', id + ' kẹt: ' + b.text.slice(0, 80), { source: 'fs' }); this.act('blocker_created', { id, by: b.by, text: b.text, helper: blockerHelper(b) }); }
           if (o && !o.resolved && b.resolved) {
             const res = /devops/i.test(b.raw) ? 'devops' : (/\bdev\b/i.test(b.raw) ? 'dev' : blockerHelper(o));
@@ -513,16 +565,39 @@
     if ((d.state === 'working' || d.state === 'thinking') && now - this.server.deployTs < 30) return 'yellow';
     return 'green';
   };
+  // Đếm bug: mở theo từng mức, theo trạng thái, và "còn trong mức fix" = điều kiện dừng Bước 7
+  // (open/reopened/in_progress/in_review thuộc MỨC FIX).
+  const ACTIVE = { open: 1, reopened: 1, in_progress: 1, in_review: 1 };
+  Engine.prototype.fixLevel = function () { return (this.fs.state && this.fs.state.level) || ['urgent', 'high', 'medium']; };
   Engine.prototype.bugCounts = function () {
-    const c = { urgent: 0, high: 0, open: 0, done: 0, total: 0 };
+    const lv = this.fixLevel();
+    const c = { urgent: 0, high: 0, medium: 0, low: 0, open: 0, done: 0, wontfix: 0, total: 0, inLevel: 0, outLevel: 0, level: lv,
+      st: { open: 0, reopened: 0, in_progress: 0, in_review: 0, cannot_reproduce: 0 } };
     for (const [, b] of this.fs.bugs) {
       c.total++;
-      if (b.status === 'done' || b.status === 'wontfix') { c.done++; continue; }
-      c.open++; if (b.pri === 'urgent') c.urgent++; if (b.pri === 'high') c.high++;
+      if (b.status === 'done') { c.done++; continue; }
+      if (b.status === 'wontfix') { c.wontfix++; continue; }
+      c.open++;
+      const p = PRIS.indexOf(b.pri) >= 0 ? b.pri : 'low'; c[p]++;
+      if (b.status in c.st) c.st[b.status]++; else c.st.open++;
+      if (ACTIVE[b.status] || !(b.status in c.st)) { if (lv.indexOf(p) >= 0) c.inLevel++; else c.outLevel++; }
     }
     return c;
   };
+  // bug chưa đóng, xếp: trong mức fix → mức → trạng thái (reopened trước) → id
+  Engine.prototype.openBugs = function () {
+    const lv = this.fixLevel(), SO = { reopened: 0, open: 1, in_progress: 2, in_review: 3, cannot_reproduce: 4 }, meta = this.fs.bugmeta;
+    const out = [];
+    for (const [id, b] of this.fs.bugs) {
+      if (b.status === 'done' || b.status === 'wontfix') continue;
+      const m = meta[id] || {};
+      out.push({ id, pri: b.pri, status: b.status, title: b.title || m.title || '', assignee: (b.assignee && b.assignee !== '-' ? b.assignee : '') || m.assignee || '',
+        retest: parseInt(m.retest_count, 10) || 0, inLevel: lv.indexOf(b.pri) >= 0, file: m.file || '' });
+    }
+    const pi = (p) => { const i = PRIS.indexOf(p); return i < 0 ? 9 : i; };
+    return out.sort((a, b) => (b.inLevel - a.inLevel) || (pi(a.pri) - pi(b.pri)) || ((SO[a.status] ?? 5) - (SO[b.status] ?? 5)) || (a.id < b.id ? -1 : 1));
+  };
   function fmtDur(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + 'p' : '') + (s % 60) + 's'; }
 
-  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
+  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseLevel, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));

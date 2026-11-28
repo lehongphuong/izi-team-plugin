@@ -411,7 +411,7 @@ class Watcher(threading.Thread):
                 try:
                     with open(os.path.join(bd, fn), encoding="utf-8", errors="replace") as f:
                         head = f.read(3000)
-                    for key in ("title", "found_by", "assignee", "priority", "status", "component"):
+                    for key in ("title", "found_by", "assignee", "priority", "status", "component", "retest_count"):
                         mm = re.search(r"^%s:\s*(.+)$" % key, head, re.M)
                         if mm:
                             info[key] = mm.group(1).strip().strip('"')[:160]

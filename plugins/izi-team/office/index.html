@@ -33,13 +33,38 @@ body.nopanel aside,body.big aside,body.big footer,body.big header nav button:not
 #overlay{position:absolute;overflow:hidden}
 aside{background:var(--panel);border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}
 aside h4{margin:0 0 6px;font-size:11px;letter-spacing:1px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
-#stateBox{margin:0;background:#f4e9c9;color:#2b2416;border:3px solid #7a5a2a;padding:8px;border-radius:3px;font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:150px;overflow:auto}
+#stateBox{background:#f4e9c9;color:#2b2416;border:3px solid #7a5a2a;padding:6px 8px;border-radius:3px;font:11px/1.45 ui-monospace,Menlo,monospace}
+#stateBox .kv{display:flex;gap:6px;align-items:baseline}#stateBox .kv span{flex:0 0 78px;color:#7a6440}#stateBox .kv b{font-weight:600;min-width:0;overflow-wrap:anywhere}
+#stateBox .kv.bad b{color:#b3261e}#stateBox .kv.ok b{color:#1e7a43}#stateBox .kv.warn b{color:#a36200}
+.lv{font-style:normal;font-size:10px;padding:0 4px;margin-right:3px;border-radius:3px;color:#000}.lv.off{background:transparent!important;color:#a8987a;text-decoration:line-through}
+#stateSecs details{background:var(--card);border-radius:4px;margin-top:5px;padding:3px 7px;font-size:12px}
+#stateSecs summary{cursor:pointer;font-weight:600;list-style-position:inside}
+#stateSecs summary em{font-style:normal;font-size:10px;background:var(--line);border-radius:8px;padding:0 6px;margin-left:4px}#stateSecs summary em.warn{background:var(--busy);color:#fff}
+#stateSecs .sl{font-size:11.5px;padding:1px 0 1px 8px;border-left:2px solid var(--line);margin:2px 0;overflow-wrap:anywhere}
+#capWrap h4 small{font-weight:400;letter-spacing:0}
+.cap{display:flex;flex-direction:column;background:var(--card);border-left:3px solid var(--ok);padding:4px 7px;border-radius:3px;font-size:12px}.cap span{color:var(--muted);font-size:11px}
+.cap.warn{border-color:var(--busy)}.cap.bad{border-color:var(--bad);background:rgba(217,58,58,.12)}.cap.stale{opacity:.6}
+.meter{position:relative;height:16px;background:var(--card);border-radius:3px;margin:5px 0 3px;overflow:hidden}.meter i{position:absolute;inset:0 auto 0 0;background:rgba(47,111,214,.35)}
+.meter span{position:relative;font:11px/16px ui-monospace,Menlo,monospace;padding-left:6px}
+.adv{font-size:11.5px;color:var(--busy);margin-top:2px}
 #bugs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bc.off{opacity:.4}.bc.m b{color:#b89a00}.bc.l b{color:var(--muted)}
+.lvsum{margin:7px 0 4px;font-size:12px}.lvsum .big{font:700 18px ui-monospace,Menlo,monospace;color:var(--bad);margin-right:3px}.lvsum .big.ok{color:var(--ok)}
+.sbar{display:flex;height:7px;border-radius:4px;overflow:hidden;gap:1px}
+.slg{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:10.5px;color:var(--muted);margin:3px 0 4px}.slg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.s-reopened{background:#d93a3a}.s-open{background:#e39a0c}.s-in_progress{background:#2f6fd6}.s-in_review{background:#8a5cd6}.s-cannot_reproduce{background:#9aa0a8}
+#bugList{display:flex;flex-direction:column;gap:2px}
+.br{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink);text-decoration:none;padding:2px 4px;border-radius:3px;min-width:0}.br:hover{background:var(--card)}
+.br.off{opacity:.5}.br.hot{background:rgba(217,58,58,.12)}
+.br .pri{flex:0 0 7px;height:7px;border-radius:2px}.br b{font-family:ui-monospace,Menlo,monospace;font-size:11px}
+.br .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br .s{font-size:10px;color:#fff;padding:0 4px;border-radius:3px;white-space:nowrap}.br .s.s-open{color:#000}
+.br .rt{font-size:10px;color:var(--bad);font-weight:700}.br .as{font-size:10px;color:var(--muted);max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc{background:var(--card);padding:6px 4px;border-radius:4px;text-align:center}
 .bc b{display:block;font-size:20px;font-family:ui-monospace,Menlo,monospace}.bc span{font-size:10px;color:var(--muted)}
 .bc.u b{color:var(--bad)}.bc.h b{color:var(--busy)}.bc.d b{color:var(--ok)}
 .blk{background:rgba(217,58,58,.1);border-left:3px solid var(--bad);padding:4px 6px;margin-bottom:4px;font-size:12px;border-radius:2px}
-.blk i{color:var(--muted)}
+.blk i{color:var(--muted)}.blk .age{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}.blk.old{background:rgba(217,58,58,.22)}.blk.old .age{color:var(--bad);font-weight:700}
 .muted{color:var(--muted);font-size:12px}
 .logwrap{flex:1;display:flex;flex-direction:column;min-height:160px}
 #logFilter{font-size:11px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:3px}
@@ -81,7 +106,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px
 #banner{display:none;padding:6px 14px;font-weight:600;background:#2f6fd6;color:#fff}#banner.show{display:block}
 #lostMsg,#humanMsg{display:none;padding:6px 14px;font-weight:700;color:#fff;background:#b3261e}
 body.lost #lostMsg{display:block}
-body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
+body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:blink 1.6s infinite}#humanMsg span{font-weight:500}
 #replaybar{display:none;position:fixed;left:50%;bottom:52px;transform:translateX(-50%);background:rgba(15,18,26,.92);color:#fff;padding:8px 12px;border-radius:8px;gap:8px;align-items:center;z-index:5}
 #replaybar.open{display:flex}#rpRange{width:min(46vw,520px)}#rpTime{font:12px ui-monospace,Menlo,monospace}
 #detail{position:fixed;right:12px;top:60px;width:380px;max-height:calc(100vh - 120px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:12px 14px;display:none;z-index:6}
@@ -126,15 +151,16 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 </header>
 <div id="banner"></div>
 <div id="lostMsg">⚠ Mất kết nối với server văn phòng — đang thử nối lại…</div>
-<div id="humanMsg">🆘 CẦN NGƯỜI — team đã dừng (STATUS: NEED_HUMAN). Xem lý do trong qa/STATE.md</div>
+<div id="humanMsg"><b>🆘 CẦN NGƯỜI — team đã dừng (STATUS: NEED_HUMAN).</b> <span id="humanWhy">Xem lý do trong qa/STATE.md</span></div>
 <main>
   <section id="stage">
     <canvas id="cv"></canvas>
     <div id="overlay"><div id="wb">Vòng 0 · Bước –</div></div>
   </section>
   <aside>
-    <div><h4>TRẠNG THÁI (qa/STATE.md)</h4><pre id="stateBox">–</pre></div>
-    <div><h4>BUG</h4><div id="bugs"></div></div>
+    <div><h4>TRẠNG THÁI (qa/STATE.md)</h4><div id="stateBox">–</div><div id="stateSecs"></div></div>
+    <div id="capWrap"><h4>TÀI NGUYÊN MÁY <small id="capAge"></small></h4><div id="cap"></div></div>
+    <div><h4>BUG (qa/BUGS.md)</h4><div id="bugs"></div><div id="bugStat"></div><div id="bugList"></div></div>
     <div><h4>BLOCKER MỞ</h4><div id="blockers"></div></div>
     <div class="logwrap"><h4>NHẬT KÝ <select id="logFilter"></select></h4><div id="log"></div></div>
   </aside>
@@ -281,14 +307,65 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const g = (re) => { const m = t.match(re); return m ? m[1].trim() : ''; };
     const stepLine = g(/^\s*\**B[ưu][ớo]c\**\s*[:=]\s*(.+)$/mi);
     const stepNum = (stepLine.match(/^(\d+(?:\.\d+)?)/) || [])[1] || '';
+    const kv = {};
+    for (const [k, re] of KV) { const m = t.match(new RegExp('^\\s*\\**\\s*(?:' + re + ')\\s*\\**\\s*[:=]\\s*\\**\\s*(.+?)\\s*\\**\\s*$', 'mi')); if (m) kv[k] = m[1].trim().slice(0, 140); }
+    const sections = {};
+    for (const [k, re] of SECTIONS) { const s = section(t, re); if (s) sections[k] = s; }
+    const status = g(/^\s*\**\s*STATUS\s*\**\s*:\s*\**\s*([A-Z_]+)/m);
     return {
-      env: g(/ENV_MODE\s*:\s*([\w-]+)/),
-      status: g(/^\s*STATUS\s*:\s*([A-Z_]+)/m),
+      env: g(/ENV_MODE\**\s*:\s*\**\s*([\w-]+)/),
+      status,
       round: g(/^\s*\**V[òo]ng\**\s*[:=]\s*(\d+)/mi),
       step: stepNum, stepText: stepLine.slice(0, 90),
       train: parseTrain(t),
-      lines: t.split('\n').filter(l => /^(ENV_MODE|STATUS|Phạm vi|Tham số|Vòng|Bước)\s*:/i.test(l.trim())).slice(0, 8),
+      level: parseLevel(t),
+      kv, sections,
+      human: status === 'NEED_HUMAN' ? needHuman(t) : null,
+      lines: t.split('\n').filter(l => /^\**\s*(ENV_MODE|STATUS|Phạm vi|Tham số|Vòng|Bước)\s*\**\s*:/i.test(l.trim())).slice(0, 8),
     };
+  }
+  // dòng "khóa: giá trị" ở đầu STATE.md (chấp nhận in đậm **Khóa**:)
+  const KV = [['env', 'ENV_MODE'], ['deploy', 'DEPLOY_PERMISSION'], ['level', 'M[ỨứUu]C\\s*FIX'], ['batch', 'Đ[ợo]t'], ['scope', 'Ph[ạa]m vi'],
+    ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng']];
+  // các mục nhiều dòng PM ghi trong STATE.md (team/SKILL.md › qa/STATE.md)
+  const SECTIONS = [['train', 'Chuy[ếe]n hi[ệe]n t[ạa]i'], ['queue', 'H[àa]ng đ[ợo]i chuy[ếe]n sau'], ['agents', 'Agent đang ch[ạa]y'],
+    ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i']];
+  const ANY_LABEL = new RegExp('^\\**\\s*(?:' + KV.concat(SECTIONS).map(x => x[1]).concat(['STATUS', 'V[òo]ng', 'B[ưu][ớo]c', 'Nh[ậa]t k[ýy]']).join('|') + ')\\s*\\**\\s*[:=]', 'i');
+  // Mục dạng tiêu đề "## Tên" → tới tiêu đề kế tiếp; dạng nhãn "Tên: …" → tới dòng trống hoặc nhãn khác. → mảng dòng (≤12) | null
+  function section(t, re) {
+    const L = t.split('\n'), head = new RegExp('^\\s*(#{1,4}\\s*)?\\**\\s*(?:' + re + ')\\s*\\**\\s*[:：]?\\s*\\**\\s*(.*)$', 'i');
+    for (let i = 0; i < L.length; i++) {
+      const m = L[i].match(head); if (!m) continue;
+      const isHead = !!m[1], out = [];
+      const first = m[2].replace(/^[—–-]\s*/, '').trim(); if (first) out.push(first);
+      for (let j = i + 1; j < L.length && out.length < 12; j++) {
+        const l = L[j];
+        if (/^\s*#/.test(l)) break;
+        if (!l.trim()) { if (!isHead && out.length) break; continue; }
+        if (!isHead && /^\S/.test(l) && !/^([-*+]|\d+[.)])\s/.test(l) && ANY_LABEL.test(l)) break;
+        out.push(l.trim().replace(/^[-*+]\s+/, ''));
+      }
+      return out;
+    }
+    return null;
+  }
+  const PRIS = ['urgent', 'high', 'medium', 'low'];
+  // MỨC FIX → danh sách mức; STATE cũ không có dòng này → theo Tham số (quick/all) hoặc mặc định urgent+high+medium
+  function parseLevel(t) {
+    let s = (t.match(/^\s*\**\s*M[ỨứUu]C\s*FIX\s*\**\s*[:=]\s*(.+)$/mi) || [])[1] || '';
+    if (!s) { const p = (t.match(/^\s*\**\s*Tham s[ốo]\s*\**\s*:\s*(.+)$/mi) || [])[1] || ''; s = /\ball\b/i.test(p) ? 'urgent high medium low' : /\bquick\b/i.test(p) ? 'urgent high' : 'urgent high medium'; }
+    const lv = PRIS.filter(p => new RegExp('\\b' + p + '\\b', 'i').test(s));
+    return lv.length ? lv : ['urgent', 'high', 'medium'];
+  }
+  // STATUS: NEED_HUMAN — lý do: phần sau trên cùng dòng, dòng "Lý do:", hoặc dòng không trống kế tiếp; "Cần làm:" nếu có
+  function needHuman(t) {
+    const L = t.split('\n'), i = L.findIndex(l => /^\s*\**\s*STATUS\s*\**\s*:\s*\**\s*NEED_HUMAN/.test(l));
+    const same = i >= 0 ? L[i].replace(/^.*NEED_HUMAN\**/, '').replace(/^[\s—–:\-(]+/, '').replace(/\)\s*$/, '').trim() : '';
+    const lab = t.match(/^\s*[-*]?\s*\**\s*(?:L[ýy] do|Reason)\s*\**\s*[:：—–-]\s*(.+)$/mi);
+    const todo = t.match(/^\s*[-*]?\s*\**\s*(?:Vi[ệe]c\s+)?C[ầa]n l[àa]m\s*\**\s*[:：]\s*(.+)$/mi);
+    let reason = same || (lab ? lab[1].trim() : '');
+    if (!reason && i >= 0) for (let j = i + 1; j < L.length; j++) { const l = L[j].trim(); if (!l) continue; if (/^#/.test(l) || ANY_LABEL.test(l)) break; reason = l.replace(/^[-*+]\s+/, ''); break; }
+    return { reason: reason.slice(0, 240), todo: todo ? todo[1].trim().slice(0, 200) : '' };
   }
   // "Chuyến hiện tại" → T<n> đầu tiên trong mục đó (cắt ở mục kế tiếp, không lấy nhầm "Hàng đợi chuyến sau")
   function parseTrain(t) {
@@ -669,6 +746,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
         const nb = parseBlockers(text), first = !fs.haveBlk && !!e.init;
         for (const [id, b] of nb) {
           const o = fs.blockers.get(id);
+          b.since = (o && o.since) || e.ts; b.sinceKnown = !!(o ? o.sinceKnown : !first);   // có sẵn lúc mở văn phòng → tuổi là "≥"
           if (!o && !b.resolved && !first) { this.addLog(e.ts, b.by || 'pm', '❗', id + ' kẹt: ' + b.text.slice(0, 80), { source: 'fs' }); this.act('blocker_created', { id, by: b.by, text: b.text, helper: blockerHelper(b) }); }
           if (o && !o.resolved && b.resolved) {
             const res = /devops/i.test(b.raw) ? 'devops' : (/\bdev\b/i.test(b.raw) ? 'dev' : blockerHelper(o));
@@ -752,18 +830,41 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     if ((d.state === 'working' || d.state === 'thinking') && now - this.server.deployTs < 30) return 'yellow';
     return 'green';
   };
+  // Đếm bug: mở theo từng mức, theo trạng thái, và "còn trong mức fix" = điều kiện dừng Bước 7
+  // (open/reopened/in_progress/in_review thuộc MỨC FIX).
+  const ACTIVE = { open: 1, reopened: 1, in_progress: 1, in_review: 1 };
+  Engine.prototype.fixLevel = function () { return (this.fs.state && this.fs.state.level) || ['urgent', 'high', 'medium']; };
   Engine.prototype.bugCounts = function () {
-    const c = { urgent: 0, high: 0, open: 0, done: 0, total: 0 };
+    const lv = this.fixLevel();
+    const c = { urgent: 0, high: 0, medium: 0, low: 0, open: 0, done: 0, wontfix: 0, total: 0, inLevel: 0, outLevel: 0, level: lv,
+      st: { open: 0, reopened: 0, in_progress: 0, in_review: 0, cannot_reproduce: 0 } };
     for (const [, b] of this.fs.bugs) {
       c.total++;
-      if (b.status === 'done' || b.status === 'wontfix') { c.done++; continue; }
-      c.open++; if (b.pri === 'urgent') c.urgent++; if (b.pri === 'high') c.high++;
+      if (b.status === 'done') { c.done++; continue; }
+      if (b.status === 'wontfix') { c.wontfix++; continue; }
+      c.open++;
+      const p = PRIS.indexOf(b.pri) >= 0 ? b.pri : 'low'; c[p]++;
+      if (b.status in c.st) c.st[b.status]++; else c.st.open++;
+      if (ACTIVE[b.status] || !(b.status in c.st)) { if (lv.indexOf(p) >= 0) c.inLevel++; else c.outLevel++; }
     }
     return c;
   };
+  // bug chưa đóng, xếp: trong mức fix → mức → trạng thái (reopened trước) → id
+  Engine.prototype.openBugs = function () {
+    const lv = this.fixLevel(), SO = { reopened: 0, open: 1, in_progress: 2, in_review: 3, cannot_reproduce: 4 }, meta = this.fs.bugmeta;
+    const out = [];
+    for (const [id, b] of this.fs.bugs) {
+      if (b.status === 'done' || b.status === 'wontfix') continue;
+      const m = meta[id] || {};
+      out.push({ id, pri: b.pri, status: b.status, title: b.title || m.title || '', assignee: (b.assignee && b.assignee !== '-' ? b.assignee : '') || m.assignee || '',
+        retest: parseInt(m.retest_count, 10) || 0, inLevel: lv.indexOf(b.pri) >= 0, file: m.file || '' });
+    }
+    const pi = (p) => { const i = PRIS.indexOf(p); return i < 0 ? 9 : i; };
+    return out.sort((a, b) => (b.inLevel - a.inLevel) || (pi(a.pri) - pi(b.pri)) || ((SO[a.status] ?? 5) - (SO[b.status] ?? 5)) || (a.id < b.id ? -1 : 1));
+  };
   function fmtDur(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return (m ? m + 'p' : '') + (s % 60) + 's'; }
 
-  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
+  G.Events = { Engine, normRole, toolIcon, shortTool, parseState, parseLevel, parseBugs, parseBlockers, compRole, fmtDur, TEAM, ALL, EXTRA, SLOTS, base, T };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));
 
 // ==== src/sprites.js ====
@@ -1884,6 +1985,8 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     $('#steps').innerHTML = STEPS.map((s, i) => '<div class="st" data-i="' + i + '"><b>' + i + '</b><span>' + s + '</span></div>').join('');
     $('#detail .x').onclick = () => { this.sel = null; $('#detail').classList.remove('open'); };
   }
+  // gán innerHTML chỉ khi đổi (panel vẽ lại 4 lần/giây)
+  function put(sel, html) { const el = $(sel); if (el && el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } }
   function set(el, cache, key, val, prop) { if (cache[key] !== val) { cache[key] = val; if (prop === 'html') el.innerHTML = val; else if (prop) el.style[prop] = val; else el.textContent = val; } }
 
   UI.prototype.frame = function (scale) {
@@ -1935,7 +2038,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 
   // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
   UI.prototype.version = function () {
-    const page = '0.4.4', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const page = '0.4.5', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
     const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
     let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
     if (team && base && team !== base) {
@@ -1971,17 +2074,17 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const wbe = $('#wb'); if (wbe.dataset.v !== wb) { wbe.dataset.v = wb; wbe.textContent = wb; }
     document.body.classList.toggle('need-human', st.status === 'NEED_HUMAN');
     document.body.classList.toggle('done', st.status === 'DONE');
-    // STATE rút gọn
-    const lines = (st.lines || []).join('\n') || 'chưa có qa/STATE.md';
-    const sb = $('#stateBox'); if (sb.textContent !== lines) sb.textContent = lines;
-    // bug
-    const c = eng.bugCounts();
-    const bh = '<div class="bc u"><b>' + c.urgent + '</b><span>urgent mở</span></div><div class="bc h"><b>' + c.high + '</b><span>high mở</span></div><div class="bc"><b>' + c.open + '</b><span>tổng mở</span></div><div class="bc d"><b>' + c.done + '</b><span>xong</span></div>';
-    const be = $('#bugs'); if (be.dataset.v !== bh) { be.dataset.v = bh; be.innerHTML = bh; }
-    // blocker mở
+    // NEED_HUMAN: hiện thẳng lý do + việc cần làm
+    const hw = st.human ? (esc(st.human.reason || 'Xem lý do trong qa/STATE.md') + (st.human.todo ? ' · <b>Cần làm:</b> ' + esc(st.human.todo) : '')) : 'Xem lý do trong qa/STATE.md';
+    put('#humanWhy', hw);
+    this.stateBox(st);
+    this.capacity();
+    this.bugs(eng);
+    // blocker mở (kèm thời gian kẹt; kẹt > 30 phút tô đậm)
     const open = []; for (const [, b] of eng.fs.blockers) if (!b.resolved) open.push(b);
-    const blh = open.length ? open.map(b => '<div class="blk"><b>' + esc(b.id) + '</b> <i>' + esc(b.by || '?') + '</i> ' + esc(b.text.slice(0, 90)) + '</div>').join('') : '<div class="muted">không có blocker mở</div>';
-    const bl = $('#blockers'); if (bl.dataset.v !== blh) { bl.dataset.v = blh; bl.innerHTML = blh; }
+    const blh = open.length ? open.map(b => { const age = b.since ? eng.now - b.since : 0;
+      return '<div class="blk' + (age > 1800 ? ' old' : '') + '"><b>' + esc(b.id) + '</b> <i>' + esc(b.by || '?') + '</i>' + (age > 0 ? ' <span class="age" title="' + (b.sinceKnown ? 'mở lúc ' + fmtT(b.since) : 'đã có trước khi mở văn phòng') + '">⏱ ' + (b.sinceKnown ? '' : '≥') + E.fmtDur(age) + '</span>' : '') + ' ' + esc(b.text.slice(0, 90)) + '</div>'; }).join('') : '<div class="muted">không có blocker mở</div>';
+    put('#blockers', blh);
     // nhật ký
     const L = eng.log, sig = L.length + ':' + (L.length ? L[L.length - 1].ts : 0) + ':' + this.filter;
     if (sig !== this.logSig) {
@@ -2001,6 +2104,79 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       el.title = 'Bước ' + i + ' · ' + STEPS[i] + (t ? '\nvào lúc ' + fmtT(t) : '\nchưa tới');
     });
     if (this.sel) this.detail(this.sel);
+  };
+  // ---------- khung TRẠNG THÁI: dòng khóa-giá trị + các mục nhiều dòng (thu gọn được) ----------
+  const LV_ALL = ['urgent', 'high', 'medium', 'low'];
+  const SEC_NAME = { train: '🚂 Chuyến hiện tại', queue: '⏭ Hàng đợi chuyến sau', agents: '🏃 Agent đang chạy', devices: '📱 Phân thiết bị', idle: '💤 Nhàn rỗi' };
+  const SEC_OPEN = { train: true, idle: true };
+  const isEmpty = (ls) => !ls.length || (ls.length === 1 && /^\(?\s*(tr[ốo]ng|kh[ôo]ng c[óo]|none|-|–)\s*\)?\.?$/i.test(ls[0]));
+  UI.prototype.stateBox = function (st) {
+    const kv = st.kv || {}, row = (k, v, cls) => v ? '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>' : '';
+    let h = '';
+    if (!st.status && !st.round && !kv.env) h = '<div class="muted">chưa có qa/STATE.md</div>';
+    else {
+      const lv = st.level || [];
+      const stCls = st.status === 'NEED_HUMAN' ? 'bad' : st.status === 'DONE' ? 'ok' : '';
+      h += row('Trạng thái', esc(st.status || 'RUNNING'), stCls);
+      h += row('Vòng/Bước', esc((st.round || '0') + ' · ' + (st.stepText || st.step || '–')));
+      h += row('Mức fix', LV_ALL.map(p => '<i class="lv p-' + p + (lv.indexOf(p) < 0 ? ' off' : '') + '" title="' + p + (lv.indexOf(p) < 0 ? ' — ngoài mức fix' : ' — trong mức fix') + '">' + p + '</i>').join(''));
+      h += row('Môi trường', esc(kv.env || st.env || ''));
+      if (kv.deploy) h += row('Deploy', esc(kv.deploy), /^no/i.test(kv.deploy) ? 'warn' : '');
+      h += row('Đợt', esc(kv.batch || '')); h += row('Phạm vi', esc(kv.scope || '')); h += row('Tham số', esc(kv.params || ''));
+      h += row('Designer', esc(kv.designer || ''));
+    }
+    put('#stateBox', h);
+    // mục nhiều dòng: giữ trạng thái mở/đóng của người dùng qua các lần vẽ lại
+    const box = $('#stateSecs'); if (!box) return;
+    box.querySelectorAll('details').forEach(d => { this.secOpen = this.secOpen || {}; this.secOpen[d.dataset.k] = d.open; });
+    const so = this.secOpen || {}, S = st.sections || {};
+    let sh = '';
+    for (const k of Object.keys(SEC_NAME)) {
+      const ls = S[k]; if (!ls) continue;
+      const empty = isEmpty(ls), n = empty ? 0 : ls.length;
+      const open = k in so ? so[k] : (SEC_OPEN[k] && !empty);
+      const badge = k === 'idle' && n ? ' <em class="warn">' + n + '</em>' : k === 'queue' ? ' <em>' + ((ls.join(' ').match(/BUG-\d+/g) || []).filter((x, i, a) => a.indexOf(x) === i).length || n) + '</em>' : n ? ' <em>' + n + '</em>' : '';
+      sh += '<details data-k="' + k + '"' + (open ? ' open' : '') + '><summary>' + SEC_NAME[k] + badge + '</summary>' +
+        (empty ? '<div class="muted">(trống)</div>' : ls.map(l => '<div class="sl">' + esc(l.slice(0, 160)).replace(/\b(BUG-\d+)\b/g, '<b>$1</b>') + '</div>').join('')) + '</details>';
+    }
+    if (box.dataset.v !== sh) { box.dataset.v = sh; box.innerHTML = sh; }
+  };
+  // ---------- TÀI NGUYÊN MÁY (qa/.capacity do capacity.sh ghi) ----------
+  UI.prototype.capacity = function () {
+    const cp = this.app.cap, wrap = $('#capWrap');
+    if (!wrap) return;
+    const show = this.app.mode === 'live' && cp && cp.PRESSURE;
+    wrap.style.display = show ? '' : 'none';
+    if (!show) return;
+    const age = cp.mtime ? Date.now() / 1000 - cp.mtime : 0, stale = age > 600;
+    put('#capAge', cp.mtime ? (stale ? '⚠ ' : '') + 'đo ' + E.fmtDur(age) + ' trước' : '');
+    const P = { ok: ['ok', '🟢 bình thường'], normal: ['ok', '🟢 bình thường'], warn: ['warn', '🟡 máy nặng'], critical: ['bad', '🔴 quá tải'] }[cp.PRESSURE] || ['', cp.PRESSURE];
+    const run = +cp.HEAVY_RUNNING || 0, slots = +cp.HEAVY_SLOTS || 1, q = +cp.HEAVY_QUEUED || 0;
+    const pct = Math.min(100, run / slots * 100);
+    const h = '<div class="cap ' + P[0] + (stale ? ' stale' : '') + '"><b>' + P[1] + '</b><span>RAM trống ' + esc(cp.FREE_PCT) + '% (≈' + esc(cp.AVAIL_GB) + '/' + esc(cp.RAM_GB) + ' GB) · tải ' + esc(cp.LOAD) + (+cp.SWAP_MB > 512 ? ' · swap ' + esc(cp.SWAP_MB) + ' MB' : '') + '</span></div>' +
+      '<div class="meter" title="việc nặng (build/test) đang chạy / số slot cho phép"><i style="width:' + pct.toFixed(0) + '%"></i><span>việc nặng ' + run + '/' + slots + (q ? ' · ' + q + ' chờ' : '') + '</span></div>' +
+      '<div class="muted">tối đa ' + esc(cp.MAX_DEV) + ' dev · ' + esc(cp.MAX_AGENTS) + ' agent · emulator ' + esc(cp.EMULATORS) + ' · simulator ' + esc(cp.SIMULATORS) + '</div>' +
+      (cp.ADVICE && P[0] !== 'ok' ? '<div class="adv">' + esc(cp.ADVICE) + '</div>' : '');
+    put('#cap', h);
+  };
+  // ---------- BUG: mức × trạng thái + danh sách bug mở ----------
+  const ST_VI = { reopened: 'mở lại', open: 'mới', in_progress: 'đang fix', in_review: 'chờ retest', cannot_reproduce: 'không tái hiện' };
+  UI.prototype.bugs = function (eng) {
+    const c = eng.bugCounts(), lv = c.level;
+    const tile = (p) => '<div class="bc ' + p[0] + (lv.indexOf(p) < 0 ? ' off' : '') + '" title="' + p + ' chưa đóng' + (lv.indexOf(p) < 0 ? ' — NGOÀI mức fix, team không fix' : '') + '"><b>' + c[p] + '</b><span>' + p + '</span></div>';
+    put('#bugs', LV_ALL.map(tile).join(''));
+    const segs = ['reopened', 'open', 'in_progress', 'in_review', 'cannot_reproduce'], tot = segs.reduce((s, k) => s + c.st[k], 0);
+    const bar = tot ? '<div class="sbar">' + segs.filter(k => c.st[k]).map(k => '<i class="s-' + k + '" style="flex:' + c.st[k] + '" title="' + ST_VI[k] + ': ' + c.st[k] + '"></i>').join('') + '</div>' +
+      '<div class="slg">' + segs.filter(k => c.st[k]).map(k => '<span><i class="s-' + k + '"></i>' + ST_VI[k] + ' ' + c.st[k] + '</span>').join('') + '</div>' : '';
+    const sum = '<div class="lvsum"><span class="big' + (c.inLevel ? '' : ' ok') + '" title="open/reopened/đang fix/chờ retest thuộc mức fix — về 0 mới dừng vòng lặp">' + c.inLevel + '</span> còn trong mức fix' +
+      ' <span class="muted">· ngoài mức ' + c.outLevel + ' · xong ' + c.done + '/' + c.total + (c.wontfix ? ' · wontfix ' + c.wontfix : '') + '</span></div>';
+    put('#bugStat', sum + bar);
+    const L = eng.openBugs().slice(0, 8);
+    const more = c.open - L.length;
+    put('#bugList', L.map(b => '<a class="br' + (b.inLevel ? '' : ' off') + (b.retest >= 2 ? ' hot' : '') + '" href="../' + (b.file ? 'bugs/' + encodeURIComponent(b.file) : 'BUGS.md') + '" target="_blank" title="' + esc(b.title) + '">' +
+      '<i class="pri p-' + esc(b.pri) + '"></i><b>' + esc(b.id.replace('BUG-', '#')) + '</b><span class="t">' + esc(b.title.replace(/^(\[[^\]]*\])+\s*/, '') || '–') + '</span>' +
+      '<span class="s s-' + esc(b.status) + '">' + esc(ST_VI[b.status] || b.status) + '</span>' + (b.retest ? '<span class="rt" title="số lần retest fail">↻' + b.retest + '</span>' : '') +
+      (b.assignee ? '<span class="as">' + esc(b.assignee) + '</span>' : '') + '</a>').join('') + (more > 0 ? '<div class="muted">+' + more + ' bug khác — mở qa/BUGS.md</div>' : ''));
   };
   UI.prototype.detail = function (id) {
     this.sel = id;
@@ -2121,6 +2297,20 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     }
   }
 
+  // qa/.capacity (KEY=VALUE do scripts/capacity.sh ghi mỗi lần PM điểm danh) — chỉ live, không nằm trong luồng sự kiện
+  let capAt = 0;
+  async function pollCapacity() {
+    if (Date.now() - capAt < 5000) return; capAt = Date.now();
+    try {
+      const r = await fetch('../.capacity?_=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) { app.cap = null; return; }
+      const cp = {};
+      for (const l of (await r.text()).split('\n')) { const m = l.match(/^([A-Z_]+)=(.*)$/); if (m) cp[m[1]] = m[2].replace(/^"|"$/g, ''); }
+      const lm = Date.parse(r.headers.get('Last-Modified') || ''); cp.mtime = isNaN(lm) ? 0 : lm / 1000;
+      app.cap = cp;
+    } catch (e) {}
+  }
+
   async function loadMeta() {
     try { const m = await (await fetch('meta.json?_=' + Date.now(), { cache: 'no-store' })).json(); app.meta = m || {}; } catch (e) { app.meta = app.meta || {}; }
     if (app.meta.project) { $('#proj').textContent = app.meta.project; document.title = app.meta.project + ' · IZI Team Office'; }
@@ -2149,6 +2339,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
       const evs = await pollNew();
       for (const e of evs) app.engine.ingest(e);
       if (!app.meta.watcher) await pollFiles();
+      await pollCapacity();
       if (Date.now() - app.conn.ok > 10000) { /* vừa nối lại */ }
       app.conn.ok = Date.now();
     } catch (e) { /* giữ trạng thái, thử lại lần sau */ }
