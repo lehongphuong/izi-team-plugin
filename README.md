@@ -152,6 +152,12 @@ Bug được ghi **ngay khi bắt được** (tái hiện 2 lần, có screensho
 
 `/team` tự mở `http://localhost:7777/office/` — một văn phòng pixel-art: mỗi vai là một nhân vật đi lại, ngồi gõ, mang giấy đi giao việc/nộp báo cáo **theo đúng sự kiện thật** của Claude Code. Nhìn vài giây là biết ai đang làm gì (bong bóng ghi tool đang chạy: 🔨 Bash · 📄 Read · ✏️ Edit · 🔍 Grep · 📱 mobile · 🌐 playwright), ai đang kẹt (❗), vòng/bước nào (bảng trắng sau PM), bao nhiêu bug ở cột nào trên Kanban.
 
+**Phiên bản** hiện ngay cạnh tên dự án trên header (vd `v0.3.2`). Rê chuột vào để xem chi tiết. Có cảnh báo vàng khi lệch:
+- `⚠ team v0.3.1`: đã cập nhật plugin nhưng phiên Claude Code đang chạy `/team` vẫn dùng bản cũ → khởi động lại phiên.
+- `⟳ F5`: tab văn phòng đang mở là bản cũ → tải lại trang.
+
+Cập nhật plugin xong, `/team-office` (hoặc `/team`) tự thay server văn phòng cũ bằng bản mới.
+
 Dữ liệu: hook bắt mọi tool của phiên chính và từng sub agent (`PreToolUse/PostToolUse *`, `SubagentStart/Stop`…) ghi vào `qa/office/events.jsonl`; server nhỏ (python chuẩn) theo dõi `qa/STATE.md`, `BUGS.md`, `BLOCKERS.md`, `reviews/`, `release/`. Không gán bừa: sự kiện không xác định được vai hiện là nhân vật "Khách" hoặc tag "(suy đoán)". Chi tiết: [`office/FIELDS.md`](plugins/izi-team/office/FIELDS.md), [`office/ARCHITECTURE.md`](plugins/izi-team/office/ARCHITECTURE.md).
 
 ```

@@ -8,6 +8,8 @@
 # Tiến trình con lấy thời gian trước khi import json để ts sát thời điểm hook bắn.
 # Bật ghi raw: IZI_OFFICE_RAW=1 hoặc tạo file qa/office/.raw
 command -v python3 >/dev/null 2>&1 || exit 0
+# phiên bản plugin mà phiên Claude Code này đang chạy (văn phòng so với bản của chính nó để cảnh báo lệch)
+export IZI_PV_FILE="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/.claude-plugin/plugin.json"
 python3 -I -S -c '
 import time
 T0 = time.time()
@@ -113,6 +115,10 @@ def main():
     if ev == "SubagentStop" and d.get("last_assistant_message"):
         out["msg"] = str(d.get("last_assistant_message"))[:600]
     if ev == "UserPromptSubmit": out["main"] = True
+    if ev in ("SessionStart", "UserPromptSubmit", "SubagentStart", "Stop"):
+        try:
+            with open(os.environ.get("IZI_PV_FILE") or "", encoding="utf-8") as f: out["pv"] = str(json.load(f).get("version") or "")
+        except Exception: pass
     if os.environ.get("IZI_OFFICE_RAW") == "1" or os.path.exists(os.path.join(od, ".raw")):
         def cut(v, depth=0):
             if isinstance(v, str): return v if len(v) <= 2000 else v[:2000] + "…[cắt]"

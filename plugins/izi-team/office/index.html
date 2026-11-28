@@ -14,6 +14,8 @@ body{background:var(--bg);color:var(--ink);font:13px/1.45 -apple-system,BlinkMac
 header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--hdr);color:var(--hdrInk);flex-wrap:wrap}
 header h1{font-size:15px;margin:0;letter-spacing:1px;white-space:nowrap}
 #proj{color:#9ad1ff}
+.ver{font:600 11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#8d97ad;letter-spacing:0;margin-left:4px;cursor:help}
+.ver.warn{color:#ffcf5c}
 .pill{background:rgba(255,255,255,.08);padding:3px 9px;border-radius:4px;font-size:12px;color:#aab3c6;white-space:nowrap}
 .pill b{color:#fff}.pill small{color:#8d97ad;max-width:260px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .live{width:8px;height:8px;border-radius:50%;background:#3ddc84;display:inline-block;margin-right:6px;animation:blink 1.2s infinite}
@@ -100,7 +102,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
 </head>
 <body>
 <header>
-  <h1>🏢 <span class="px">IZI TEAM OFFICE</span> <span id="proj"></span></h1>
+  <h1>🏢 <span class="px">IZI TEAM OFFICE</span> <span id="proj"></span> <span id="ver" class="ver"></span></h1>
   <span class="pill"><i class="live"></i><b id="mode">LIVE</b> <b id="clock">–</b></span>
   <span class="pill">ENV <b id="env">?</b></span>
   <span class="pill">Vòng <b id="round">0</b> · Bước <b id="step">–</b> <small id="stepText"></small></span>
@@ -357,6 +359,17 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
   Engine.prototype.markTeam = function (sid) { if (sid && this.sess.get(sid) !== 'team') { this.sess.set(sid, 'team'); this.otherSessions.delete(sid); } };
   Engine.prototype.markOther = function (sid) { if (sid && !this.sess.get(sid)) { this.sess.set(sid, 'other'); this.otherSessions.add(sid); } };
 
+  // phiên bản plugin mà phiên team (hoặc phiên gần nhất) đang chạy — lấy từ trường pv của hook
+  Engine.prototype.teamVersion = function () {
+    const m = this.pvBySid || {}; let best = null, bestTeam = null;
+    for (const sid in m) {
+      const x = m[sid];
+      if (!best || x.ts > best.ts) best = x;
+      if (this.kind(sid) === 'team' && (!bestTeam || x.ts > bestTeam.ts)) bestTeam = x;
+    }
+    return (bestTeam || best || {}).pv || '';
+  };
+
   Engine.prototype.ingest = function (e) {
     if (!e || typeof e.ts !== 'number') return;
     e = upgrade(e);
@@ -366,6 +379,7 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     const ev = e.ev || '';
     if (ev.indexOf('fs:') === 0) return this.ingestFs(e);
     if (ev === 'tx:agent') return this.onTxAgent(e);
+    if (e.pv) { this.pvBySid = this.pvBySid || {}; this.pvBySid[e.sid || ''] = { pv: e.pv, ts: e.ts }; }
     if (ev === 'SessionStart' || ev === 'UserPromptSubmit') { if (ev === 'UserPromptSubmit' && this.kind(e.sid) === 'team') this.addLog(e.ts, 'pm', '💬', 'Người dùng gửi yêu cầu'); return; }
     if (ev === 'Stop') return;
     if (ev === 'SubagentStart') return this.onSubStart(e);
@@ -1832,10 +1846,29 @@ body.need-human #humanMsg{display:block;animation:blink 1.6s infinite}
     }
   };
 
+  // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
+  UI.prototype.version = function () {
+    const page = '0.3.2', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
+    let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
+    if (team && base && team !== base) {
+      txt += ' · ⚠ team v' + team; warn = true;
+      tip += '\nPhiên Claude Code đang chạy /team dùng v' + team + ' — cập nhật plugin xong phải khởi động lại phiên Claude Code để team dùng bản mới.';
+    } else if (team) tip += '\nTeam đang chạy cùng bản v' + team;
+    if (office && page.indexOf('IZI_PV') < 0 && page !== office) {
+      txt += ' · ⟳ F5'; warn = true; tip += '\nTrang đang mở là bản v' + page + ' — tải lại trang (F5).';
+    }
+    const el = $('#ver'); if (!el) return;
+    if (el.textContent !== txt) el.textContent = txt;
+    if (el.title !== tip) el.title = tip;
+    el.classList.toggle('warn', warn);
+  };
+
   // phần cập nhật chậm (4 lần/giây)
   UI.prototype.panels = function () {
     const app = this.app, eng = app.engine, st = eng.fs.state || {};
     $('#env').textContent = st.env || '?';
+    this.version();
     $('#round').textContent = st.round || '0';
     $('#step').textContent = st.step || '–';
     $('#stepText').textContent = st.stepText || '';

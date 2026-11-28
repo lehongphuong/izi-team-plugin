@@ -19,7 +19,19 @@ from urllib.parse import urlparse, parse_qs, unquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.expanduser("~/.izi-team/offices.tsv")
 MAX_TEXT = 64 * 1024
-SERVER_VERSION = 3   # tăng khi đổi server: office.sh start sẽ tự thay server cũ đang chạy
+SERVER_VERSION = 4   # tăng khi đổi server: office.sh start sẽ tự thay server cũ đang chạy
+
+
+def _plugin_version():
+    try:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude-plugin", "plugin.json")
+        with open(p, encoding="utf-8") as f:
+            return str(json.load(f).get("version") or "")
+    except Exception:
+        return ""
+
+
+PLUGIN_VERSION = _plugin_version()   # phiên bản plugin của chính server văn phòng (hiện trên header)
 
 
 def append_event(qa, obj):
@@ -671,7 +683,8 @@ def main():
         os.makedirs(os.path.join(qa, "office"), exist_ok=True)
         Handler.root = qa
         Handler.meta = {"project": a.project or os.path.basename(os.path.dirname(qa)), "dir": os.path.dirname(qa), "port": a.port,
-                        "watcher": not a.no_watch, "mode": "demo" if a.demo else "live", "v": 2, "sv": SERVER_VERSION}
+                        "watcher": not a.no_watch, "mode": "demo" if a.demo else "live", "v": 2, "sv": SERVER_VERSION,
+                        "pv": PLUGIN_VERSION}
         if a.demo:
             DemoFeeder(qa, a.demo).start()
         elif not a.no_watch:

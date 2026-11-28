@@ -133,6 +133,17 @@
   Engine.prototype.markTeam = function (sid) { if (sid && this.sess.get(sid) !== 'team') { this.sess.set(sid, 'team'); this.otherSessions.delete(sid); } };
   Engine.prototype.markOther = function (sid) { if (sid && !this.sess.get(sid)) { this.sess.set(sid, 'other'); this.otherSessions.add(sid); } };
 
+  // phiên bản plugin mà phiên team (hoặc phiên gần nhất) đang chạy — lấy từ trường pv của hook
+  Engine.prototype.teamVersion = function () {
+    const m = this.pvBySid || {}; let best = null, bestTeam = null;
+    for (const sid in m) {
+      const x = m[sid];
+      if (!best || x.ts > best.ts) best = x;
+      if (this.kind(sid) === 'team' && (!bestTeam || x.ts > bestTeam.ts)) bestTeam = x;
+    }
+    return (bestTeam || best || {}).pv || '';
+  };
+
   Engine.prototype.ingest = function (e) {
     if (!e || typeof e.ts !== 'number') return;
     e = upgrade(e);
@@ -142,6 +153,7 @@
     const ev = e.ev || '';
     if (ev.indexOf('fs:') === 0) return this.ingestFs(e);
     if (ev === 'tx:agent') return this.onTxAgent(e);
+    if (e.pv) { this.pvBySid = this.pvBySid || {}; this.pvBySid[e.sid || ''] = { pv: e.pv, ts: e.ts }; }
     if (ev === 'SessionStart' || ev === 'UserPromptSubmit') { if (ev === 'UserPromptSubmit' && this.kind(e.sid) === 'team') this.addLog(e.ts, 'pm', '💬', 'Người dùng gửi yêu cầu'); return; }
     if (ev === 'Stop') return;
     if (ev === 'SubagentStart') return this.onSubStart(e);

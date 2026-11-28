@@ -67,10 +67,29 @@
     }
   };
 
+  // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
+  UI.prototype.version = function () {
+    const page = '__IZI_PV__', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
+    let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
+    if (team && base && team !== base) {
+      txt += ' · ⚠ team v' + team; warn = true;
+      tip += '\nPhiên Claude Code đang chạy /team dùng v' + team + ' — cập nhật plugin xong phải khởi động lại phiên Claude Code để team dùng bản mới.';
+    } else if (team) tip += '\nTeam đang chạy cùng bản v' + team;
+    if (office && page.indexOf('IZI_PV') < 0 && page !== office) {
+      txt += ' · ⟳ F5'; warn = true; tip += '\nTrang đang mở là bản v' + page + ' — tải lại trang (F5).';
+    }
+    const el = $('#ver'); if (!el) return;
+    if (el.textContent !== txt) el.textContent = txt;
+    if (el.title !== tip) el.title = tip;
+    el.classList.toggle('warn', warn);
+  };
+
   // phần cập nhật chậm (4 lần/giây)
   UI.prototype.panels = function () {
     const app = this.app, eng = app.engine, st = eng.fs.state || {};
     $('#env').textContent = st.env || '?';
+    this.version();
     $('#round').textContent = st.round || '0';
     $('#step').textContent = st.step || '–';
     $('#stepText').textContent = st.stepText || '';

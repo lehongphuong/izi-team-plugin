@@ -12,7 +12,9 @@ PORT_FILE="qa/office/.port"
 port_busy(){ (lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1) || (command -v nc >/dev/null && nc -z 127.0.0.1 "$1" >/dev/null 2>&1); }
 pick_port(){ local p=${1:-7777}; while port_busy "$p"; do p=$((p+1)); done; echo "$p"; }
 SV=$(sed -n 's/^SERVER_VERSION = \([0-9]*\).*/\1/p' "$SERVER")
-is_v2(){ curl -s "http://127.0.0.1:$1/office/meta.json" 2>/dev/null | grep -q "\"sv\": $SV"; }   # server đang chạy đúng phiên bản hiện tại?
+PV=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$HERE/.claude-plugin/plugin.json" | head -1)
+# server đang chạy đúng phiên bản server VÀ đúng phiên bản plugin? (cập nhật plugin → tự thay server cũ)
+is_v2(){ local m; m=$(curl -s "http://127.0.0.1:$1/office/meta.json" 2>/dev/null); echo "$m" | grep -q "\"sv\": $SV" && echo "$m" | grep -q "\"pv\": \"$PV\""; }
 clean_registry(){ # bỏ dòng có pid chết
   [ -f "$REG" ] || return 0
   local tmp="$REG.tmp" d p i n; : > "$tmp"
