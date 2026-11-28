@@ -151,20 +151,40 @@ Team chạy trong lúc bạn vẫn làm việc bình thường:
 | | Mặc định | Muốn nhìn thấy |
 |---|---|---|
 | Trình duyệt | **chạy ẩn** (headless), mở 1 lần cho cả phiên, không cửa sổ nào bật lên | ghi `watch` vào `qa/.browser-mode` (hoặc `/team watch`): **một** Chrome dùng chung mở nền không giành focus, mỗi agent một cửa sổ/tab riêng, chỉ tắt khi `/team` xong |
-| Android emulator | `-no-window` | bỏ `-no-window` trong `qa/ENV.md` |
+| Android emulator | máy ảo riêng của dự án, `-no-window` | `IZI_DEVICE_WINDOW=1 bash qa/bin/device.sh up android` |
 | iOS simulator | boot không mở Simulator.app | `open -a Simulator` |
 
 Đổi `qa/.browser-mode` xong cần khởi động lại phiên Claude Code (MCP đọc chế độ lúc khởi động). Tắt Chrome dùng chung bằng tay: `bash <plugin>/scripts/browser.sh stop`.
 
+### Nhiều dự án chạy `/team` cùng một máy
+
+Mỗi dự án có **máy ảo riêng**, không giành và không tắt nhầm máy ảo của nhau:
+
+- `qa/bin/device.sh up android|ios` tạo (lần đầu) và bật AVD/simulator tên `izi-<dự án>-<hash>`. Cổng Android cố định theo dự án, nên serial `emulator-<cổng>` giữ nguyên qua các phiên. Sổ đăng ký chung `~/.izi-team/devices/` ghi máy nào thuộc dự án nào.
+- Agent chỉ dùng thiết bị trong `device.sh mine` và luôn chỉ định thiết bị (`adb -s`, `flutter -d`, `simctl … <udid>`, không bao giờ `booted`). Tắt máy của dự án khác thì script từ chối.
+- Máy ảo bạn tự bật (không qua `device.sh`) được coi là "bật tay": team không đụng tới. Muốn team dùng AVD có sẵn cho dự án này: `bash qa/bin/device.sh adopt android <avd>`.
+- Chrome dùng chung (chế độ `watch`) cũng chạy riêng từng dự án: mỗi dự án một cổng, ghi ở `qa/.browser-port`.
+- Xem nhanh: `device.sh list` (mọi máy ảo đang bật và dự án đang giữ), `device.sh down all` (tắt máy của dự án này), `device.sh delete all` (xoá hẳn để lấy lại đĩa).
+
+### Một nền tảng một lúc
+
+App đa nền tảng một mã nguồn (Flutter, React Native/Expo…) gần như luôn hỏng giống nhau trên Android và iOS. Vì vậy `/team` test **Android làm chính**. Cần chạy song song thì bật thêm một Android thứ 2 (cùng APK, không phải build thêm). **iOS chạy thành một lượt riêng**:
+
+- vòng 1: checklist riêng iOS (safe area/tai thỏ, bàn phím, vuốt quay lại, hộp xin quyền, date picker, deep link…) + luồng chính;
+- mỗi chuyến: retest bug có `platform: ios`;
+- trước release: một lượt smoke iOS.
+
+Xong lượt thì tắt iOS để nhường RAM cho build. App native tách riêng (Swift + Kotlin) thì test đủ cả hai song song. Lựa chọn này ghi ở dòng `NỀN TẢNG` trong `qa/STATE.md`, và văn phòng hiển thị dòng này.
+
 ## Vì sao nhanh
 
 - **Fix theo chuyến:** nhiều dev song song → review một lượt → **deploy một lần** → retest một lượt. Bug fail retest hoặc lỗi phát hiện thêm đi chuyến sau, không mở chuỗi fix–deploy riêng.
-- **QA song song theo shard:** BA chia test case thành shard ≤10 TC; Android và iOS chạy hai agent cùng lúc.
+- **QA song song theo shard:** BA chia test case thành shard ≤10 TC; hai máy ảo Android (hoặc Android + iOS với app native) chạy hai agent cùng lúc.
 - **Test tự động từ vòng 2:** cái QA đã kiểm tay ở vòng 1 được lưu thành `qa/auto/api-smoke.sh` + Playwright spec headless; vòng sau chạy trong vài phút, chỉ bấm tay phần mới/phần fail.
 - **Ít ảnh, nhiều chữ:** QA đọc màn hình bằng cây phần tử (mobile) / snapshot (web); chỉ chụp ảnh để review UI và làm bằng chứng.
 - **Bug thuần API** được devops retest bằng curl ngay sau deploy → `done` luôn, không chờ QA.
 - **Không ai ngồi không:** sau mỗi báo cáo, điều phối điểm danh vai đang rảnh và giao việc làm được ngay (QA test khám phá/iOS/dark mode trong lúc chờ deploy, reviewer duyệt từng nhánh ngay khi dev xong, devops ghép sẵn + build trước, BA viết sẵn checklist retest, chia đủ dev khi còn bug). Chỉ được rảnh khi tài nguyên đang bị giữ, việc phụ thuộc bước chưa xong, hết việc, hoặc máy đang nặng — lý do ghi ở mục `Nhàn rỗi` trong `qa/STATE.md`.
-- **Không đứng máy:** trước khi giao, điều phối đo máy bằng `qa/bin/capacity.sh` (CPU, RAM trống, tải, emulator) → số dev/agent tối đa theo cấu hình; máy nặng thì chỉ giao việc nhẹ, quá tải thì dừng giao. Mọi build/test (gradle, xcodebuild, flutter test, jest, tsc) chạy qua hàng đợi `qa/bin/heavy.sh` — 5 dev xong cùng lúc cũng chỉ chạy tối đa 1–4 build song song tùy máy (dùng chung giữa các dự án). Máy < 16 GB RAM chỉ bật một thiết bị mobile một lúc.
+- **Không đứng máy:** trước khi giao, điều phối đo máy bằng `qa/bin/capacity.sh` (CPU, RAM trống, tải, máy ảo của dự án này/dự án khác) → số dev/agent tối đa theo cấu hình; máy nặng thì chỉ giao việc nhẹ, quá tải thì dừng giao. Mọi build/test (gradle, xcodebuild, flutter test, jest, tsc) chạy qua hàng đợi `qa/bin/heavy.sh` — 5 dev xong cùng lúc cũng chỉ chạy tối đa 1–4 build song song tùy máy (dùng chung giữa các dự án). Máy < 16 GB RAM chỉ bật một máy ảo một lúc. Khi quá tải, team chỉ tắt máy ảo của chính dự án.
 - **Dùng lại agent:** retest được giao tiếp cho agent QA đang có (giữ đăng nhập, tab, app), agent đọc `qa/BRIEF.md` ngắn thay vì đọc lại toàn bộ tài liệu.
 
 ## Bug tracker nằm ngay trong repo
@@ -293,7 +313,7 @@ plugins/izi-team/
   skills/qa-playbook/                checklist + TRACKER.md
   agents/                            ba · qa-mobile · qa-web · qa-e2e · designer · dev · reviewer · devops · release
   hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
-  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh
+  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh · device.sh
   office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/
 ```
 

@@ -12,7 +12,7 @@ Tham số tùy chọn: `$ARGUMENTS`
 - Mô tả khác (vd: "luồng đặt đơn và duyệt đơn") → chỉ test phạm vi đó, nhưng vẫn test xuyên hệ thống nếu luồng đi qua nhiều thành phần.
 
 # CÔNG CỤ
-- **Mobile**: MCP `mobile-mcp` (Android emulator ưu tiên, iOS simulator nếu không có Android). Emulator/simulator chạy nền — xem mục THIẾT BỊ.
+- **Mobile**: MCP `mobile-mcp` trên máy ảo RIÊNG của dự án (`qa/bin/device.sh`), nền tảng theo dòng `NỀN TẢNG` trong STATE (app đa nền tảng: Android làm chính, iOS một lượt riêng). Chạy nền — xem mục THIẾT BỊ.
 - **Web admin / web app**: MCP `playwright` của plugin (chạy ẩn hoặc trong Chrome dùng chung — xem mục TRÌNH DUYỆT; viewport 1440×900, thêm 1 lượt kiểm tra ở 1024×768 cho màn chính). Screenshot vẫn chụp được dù chạy ẩn.
 - **Test tự động chạy lại**: `qa/auto/` — xem mục TEST TỰ ĐỘNG.
 - **Backend / DB / server**: shell, curl, psql/mysql, ssh — theo thông tin trong .env/config của repo.
@@ -44,7 +44,7 @@ Chỉ hỏi tôi khi: repo không có bất kỳ thông tin kết nối server n
 # GIAI ĐOẠN 1 — DỰNG MÔI TRƯỜNG
 - **Tracker**: tạo thư mục `qa/bugs`, `qa/evidence/screens/{mobile,web}` nếu chưa có; đọc `qa/BUGS.md` hiện có để biết bug đang mở.
 - **Backend**: chạy local nếu được (docker compose / lệnh dev), xác nhận health endpoint trả OK. Chạy local không được → dùng dev/staging.
-- **Mobile**: boot emulator, build debug, cài, xóa data app, bật logcat chạy nền.
+- **Mobile**: `bash qa/bin/device.sh up android` (máy ảo riêng của dự án), build debug, cài đúng máy đó, xóa data app, bật logcat chạy nền (`adb -s <serial> logcat`).
 - **Web admin**: chạy dev server hoặc mở URL dev/staging bằng playwright MCP; theo dõi `browser_console_messages` & `browser_network_requests` để bắt lỗi JS và API 4xx/5xx.
 - Bất kỳ thành phần nào không build/chạy được → ghi bug urgent ngay kèm log; nếu thành phần khác vẫn chạy được thì tiếp tục test phần đó.
 
@@ -116,17 +116,26 @@ Tiêu đề: `[Bug|UI|UX][Mobile|Web|API|Chéo][Màn hình] Mô tả ngắn`. Pr
 Người dùng vẫn đang làm việc trên máy. Trình duyệt bật lên rồi tắt liên tục sẽ giành chuột/bàn phím của họ.
 - Chỉ điều khiển trình duyệt qua MCP của plugin: `playwright` (qa-web) và `e2e-playwright` (qa-e2e). Mỗi server có trình duyệt riêng, mở MỘT lần cho cả phiên, chế độ theo `qa/.browser-mode`:
   - `headless` (mặc định) — chạy ẩn hoàn toàn.
-  - `watch` — nối vào MỘT Chrome dùng chung mở nền (`scripts/browser.sh`, cổng 9222), mỗi agent một context/cửa sổ riêng. Người dùng muốn xem thì mở Chrome đó ra; muốn làm việc thì thu nhỏ hoặc kéo sang màn hình/Space khác — team vẫn chạy bình thường.
+  - `watch` — nối vào MỘT Chrome dùng chung mở nền (`scripts/browser.sh`, cổng riêng của dự án ghi ở `qa/.browser-port` — dự án khác có Chrome riêng), mỗi agent một context/cửa sổ riêng. Người dùng muốn xem thì mở Chrome đó ra; muốn làm việc thì thu nhỏ hoặc kéo sang màn hình/Space khác — team vẫn chạy bình thường.
   - `headed` — kiểu cũ, mỗi server một cửa sổ (vẫn chỉ mở 1 lần).
   Đổi chế độ: ghi `qa/.browser-mode` rồi khởi động lại phiên Claude Code (MCP đọc lúc khởi động).
 - Đầu lượt mở tab riêng (`browser_tabs` new), cuối lượt chỉ đóng tab của mình. KHÔNG `browser_close`.
 - Một server trình duyệt chỉ phục vụ MỘT agent tại một thời điểm (các agent cùng server dùng chung "tab hiện tại"). qa-web và qa-e2e chạy song song được vì dùng hai server khác nhau.
-- CẤM tự viết script `chromium.launch({headless:false})`, `channel:'chrome'` có cửa sổ, `open -a "Google Chrome"`. Cần chạy hàng loạt → spec trong `qa/auto/web/` chạy headless; hoặc ở chế độ watch: `chromium.connectOverCDP('http://127.0.0.1:9222')` → `browser.newContext()` → xong `context.close()` (không `browser.close()`).
+- CẤM tự viết script `chromium.launch({headless:false})`, `channel:'chrome'` có cửa sổ, `open -a "Google Chrome"`. Cần chạy hàng loạt → spec trong `qa/auto/web/` chạy headless; hoặc ở chế độ watch: `chromium.connectOverCDP('http://127.0.0.1:' + <số trong qa/.browser-port>)` → `browser.newContext()` → xong `context.close()` (không `browser.close()`).
 
-# THIẾT BỊ — EMULATOR/SIMULATOR CHẠY NỀN, CHIA CHO TỪNG AGENT
-- Android: `emulator -avd <avd> -no-window -no-audio -no-boot-anim &` (mobile-mcp vẫn chụp màn hình, thao tác bình thường). Người dùng muốn xem → bỏ `-no-window`.
-- iOS: `xcrun simctl boot <udid>`; KHÔNG `open -a Simulator` (simulator vẫn chạy, chỉ không có cửa sổ).
-- Điều phối ghi mục "Phân thiết bị" trong `qa/STATE.md`: thiết bị nào ↔ agent nào ↔ SĐT/tài khoản nào. Mỗi thiết bị chỉ MỘT agent dùng tại một thời điểm. Có Android + iOS → 2 bản qa-mobile chạy song song, mỗi bản một shard test case.
+# THIẾT BỊ — MÁY ẢO RIÊNG CỦA DỰ ÁN, CHẠY NỀN, CHIA CHO TỪNG AGENT
+Nhiều dự án có thể đang chạy `/team` cùng lúc trên một máy. `mobile_list_available_devices` và `adb devices` thấy CẢ máy ảo của dự án khác và máy người dùng tự bật — tuyệt đối không đụng.
+- **Bật/tắt chỉ qua `bash qa/bin/device.sh`** (không gọi `emulator -avd …` / `simctl boot` trực tiếp):
+  - `up android [n]` / `up ios [n]` — tạo (lần đầu) và bật máy ảo của dự án: AVD/simulator tên `izi-<dự án>-<hash>`, cổng Android cố định theo dự án → serial `emulator-<cổng>` giữ nguyên qua các phiên. Chạy nền (`-no-window`, không mở Simulator.app); `IZI_DEVICE_WINDOW=1` nếu người dùng muốn nhìn.
+  - `mine` — máy ảo của dự án này · `list` — mọi máy ảo đang bật + dự án đang giữ · `env` — dòng `export ANDROID_SERIAL=…` / `IZI_IOS_UDID=…`.
+  - `down android|ios|all [n]` — chỉ tắt được máy của dự án này (máy dự án khác → script từ chối, mã 3). `delete …` xoá hẳn để lấy lại đĩa.
+  - `adopt android <avd>` / `adopt ios <udid>` — dùng AVD/simulator người dùng đã tạo sẵn cho dự án này.
+  - Mã 75 = máy quá tải, thử lại sau; mã 3 = thiết bị đang thuộc dự án khác → không lách, báo BLOCKED.
+- **Mọi lệnh chỉ định đúng máy**: `adb -s <serial>` (hoặc `export ANDROID_SERIAL=<serial>` — gradle `installDebug`, `flutter`, `react-native run-android` cũng theo biến này), `flutter run/install -d <id>`, `npx react-native run-android --deviceId <serial>`, `xcrun simctl install|launch|terminate <udid> …`. CẤM `simctl … booted`, CẤM lệnh cài/xoá data không có `-s`/`-d` (sẽ cài lên cả máy ảo của dự án khác).
+- Điều phối ghi mục "Phân thiết bị" trong `qa/STATE.md`: thiết bị nào (id lấy từ `device.sh mine`) ↔ agent nào ↔ SĐT/tài khoản nào. Mỗi thiết bị chỉ MỘT agent dùng tại một thời điểm. Hai bản qa-mobile song song → hai thiết bị, mỗi bản một shard.
+- **Một nền tảng một lúc** (dòng `NỀN TẢNG` trong STATE): app đa nền tảng (Flutter, React Native/Expo…) → Android làm chính; cần thêm thiết bị để chạy song song thì bật Android thứ 2 (`up android 2`, cùng một APK, không phải build thêm). iOS chỉ bật cho **lượt iOS**: checklist dưới + luồng chính + retest bug `platform: ios`; xong `device.sh down ios`. App native tách riêng (Swift + Kotlin) → test đủ cả hai.
+- **Checklist riêng iOS** (thứ chỉ hỏng trên iOS — lượt iOS chạy hết danh sách này): tai thỏ/Dynamic Island và safe area trên–dưới, bàn phím che ô nhập + nút Done/Return, vuốt mép trái để quay lại, hộp xin quyền (camera, ảnh, vị trí, thông báo) và khi từ chối, date/time picker, font + chữ dài (Dynamic Type lớn), ảnh/icon lấy từ camera/thư viện, deep link/universal link, mở link ngoài, đăng nhập Apple/Google, màn hình nhỏ (iPhone SE nếu có), dark mode.
+- Bug ghi `platform: both | android | ios` (TRACKER.md). Thấy trên Android mà không phải lỗi đặc thù nền tảng → `both`, không cần tái hiện lại trên iOS.
 - Đọc màn hình bằng `mobile_list_elements_on_screen` (chữ), gom thao tác bằng `mobile_batch_commands`; screenshot chỉ để review UI (1 lần/màn) và làm bằng chứng.
 
 # TEST TỰ ĐỘNG — VÒNG SAU CHẠY LẠI TRONG VÀI PHÚT

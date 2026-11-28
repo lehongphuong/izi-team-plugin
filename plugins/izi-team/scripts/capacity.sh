@@ -24,6 +24,10 @@ AVAIL_GB=$(( RAM_GB * FREE_PCT / 100 ))
 
 EMULATORS=$(pgrep -f 'qemu-system|emulator64-' 2>/dev/null | wc -l | tr -d ' ')
 SIMULATORS=$(xcrun simctl list devices booted 2>/dev/null | grep -c Booted || true)
+# máy ảo của dự án này / của dự án khác / không đăng ký (người dùng bật tay) — theo sổ đăng ký của device.sh
+MY_DEVICES=0; OTHER_DEVICES=0; UNOWNED_DEVICES=0
+DEV_SH="$(dirname "$0")/device.sh"
+[ -f "$DEV_SH" ] && eval "$(bash "$DEV_SH" count 2>/dev/null | grep -E '^(MY|OTHER|UNOWNED)_DEVICES=[0-9]+$')"
 # việc nặng đang chạy (build/test/compile) — của team hay của người dùng đều tính
 HEAVY_RUNNING=$(ps -axo command 2>/dev/null | grep -E 'GradleDaemon|gradlew|xcodebuild|flutter_tools.snapshot (build|test|analyze)|dart .*(test|analyze)|jest|vitest|tsc( |$)|next build|vite build|webpack|docker build|pod install' | grep -v grep | wc -l | tr -d ' ')
 HEAVY_QUEUED=$(ls -d "${TMPDIR:-/tmp}/izi-heavy-$(id -u)"/slot-* 2>/dev/null | wc -l | tr -d ' ')
@@ -44,13 +48,17 @@ HEAVY_SLOTS=$(( by_mem < by_cpu ? by_mem : by_cpu ))
 # số dev song song (dev nặng nhất vì chạy test/build); QA mỗi thiết bị một agent nên tính theo thiết bị
 MAX_DEV=$(( HEAVY_SLOTS + 2 )); [ "$MAX_DEV" -gt 5 ] && MAX_DEV=5
 MAX_AGENTS=$(( RAM_GB / 4 )); [ "$MAX_AGENTS" -gt 8 ] && MAX_AGENTS=8; [ "$MAX_AGENTS" -lt 3 ] && MAX_AGENTS=3
-# chạy cả Android emulator lẫn iOS simulator cùng lúc chỉ khi đủ RAM
-BOTH_DEVICES=yes; [ "$RAM_GB" -lt 16 ] && BOTH_DEVICES=no
+# dự án này được bật thêm bao nhiêu máy ảo (tối đa 2/dự án): mỗi cái ~4 GB, sau khi bật vẫn còn ≥25% RAM trống.
+# Đã tính cả máy ảo của dự án khác đang chạy (chúng đã ăn vào RAM trống).
+room=$(( (AVAIL_GB - RAM_GB / 4) / 4 )); [ "$room" -lt 0 ] && room=0
+DEVICE_ROOM=$(( 2 - MY_DEVICES )); [ "$DEVICE_ROOM" -gt "$room" ] && DEVICE_ROOM=$room; [ "$DEVICE_ROOM" -lt 0 ] && DEVICE_ROOM=0
+# BOTH_DEVICES = dự án được giữ 2 máy ảo cùng lúc (2 Android, hoặc Android + iOS khi NỀN TẢNG là cả hai)
+BOTH_DEVICES=no; [ "$RAM_GB" -ge 16 ] && [ $(( MY_DEVICES + DEVICE_ROOM )) -ge 2 ] && BOTH_DEVICES=yes
 case $PRESSURE in
-  warn) MAX_AGENTS=$(( MAX_AGENTS / 2 )); MAX_DEV=$(( MAX_DEV > 2 ? 2 : MAX_DEV ));
+  warn) MAX_AGENTS=$(( MAX_AGENTS / 2 )); DEVICE_ROOM=0; MAX_DEV=$(( MAX_DEV > 2 ? 2 : MAX_DEV ));
         ADVICE="máy đang nặng: chỉ giao việc nhẹ (ba, reviewer, designer, đọc log); không mở dev/thiết bị/build mới";;
-  critical) MAX_AGENTS=0; MAX_DEV=0;
-        ADVICE="máy quá tải: KHÔNG giao việc mới, chờ việc đang chạy xong; tắt emulator/simulator không ai dùng";;
+  critical) MAX_AGENTS=0; MAX_DEV=0; DEVICE_ROOM=0;
+        ADVICE="máy quá tải: KHÔNG giao việc mới, chờ việc đang chạy xong; tắt máy ảo CỦA DỰ ÁN NÀY không ai giữ (device.sh down), không đụng máy ảo dự án khác";;
   *) ADVICE="bình thường: giao theo mục TẬN DỤNG NHÂN SỰ";;
 esac
 
@@ -62,6 +70,10 @@ LOAD=$LOAD
 SWAP_MB=$SWAP_MB
 EMULATORS=$EMULATORS
 SIMULATORS=$SIMULATORS
+MY_DEVICES=$MY_DEVICES
+OTHER_DEVICES=$OTHER_DEVICES
+UNOWNED_DEVICES=$UNOWNED_DEVICES
+DEVICE_ROOM=$DEVICE_ROOM
 HEAVY_RUNNING=$HEAVY_RUNNING
 HEAVY_QUEUED=$HEAVY_QUEUED
 PRESSURE=$PRESSURE
@@ -71,6 +83,6 @@ MAX_AGENTS=$MAX_AGENTS
 BOTH_DEVICES=$BOTH_DEVICES
 ADVICE=\"$ADVICE\""
 [ -d "$QA" ] && printf '%s\n' "$OUT" > "$QA/.capacity"
-echo "🖥  $CORES nhân · RAM $RAM_GB GB (trống ${FREE_PCT}% ≈ ${AVAIL_GB} GB) · tải $LOAD · swap ${SWAP_MB} MB · emulator $EMULATORS · simulator $SIMULATORS · việc nặng đang chạy $HEAVY_RUNNING"
-echo "→ PRESSURE=$PRESSURE · HEAVY_SLOTS=$HEAVY_SLOTS · MAX_DEV=$MAX_DEV · MAX_AGENTS=$MAX_AGENTS · BOTH_DEVICES=$BOTH_DEVICES"
+echo "🖥  $CORES nhân · RAM $RAM_GB GB (trống ${FREE_PCT}% ≈ ${AVAIL_GB} GB) · tải $LOAD · swap ${SWAP_MB} MB · emulator $EMULATORS · simulator $SIMULATORS (dự án này $MY_DEVICES · dự án khác $OTHER_DEVICES · bật tay $UNOWNED_DEVICES) · việc nặng đang chạy $HEAVY_RUNNING"
+echo "→ PRESSURE=$PRESSURE · HEAVY_SLOTS=$HEAVY_SLOTS · MAX_DEV=$MAX_DEV · MAX_AGENTS=$MAX_AGENTS · BOTH_DEVICES=$BOTH_DEVICES · DEVICE_ROOM=$DEVICE_ROOM"
 echo "→ $ADVICE"

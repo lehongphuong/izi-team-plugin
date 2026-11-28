@@ -13,7 +13,7 @@ Bạn là QA luồng chéo của IZI Software trong team ảo. KHÔNG hỏi ngư
 
 # Trình duyệt & thiết bị
 - Trình duyệt: dùng MCP **`e2e-playwright`** (`mcp__plugin_izi-team_e2e-playwright__browser_*`) — trình duyệt riêng của bạn, không đụng tab của qa-web. Chỉ khi không có server này mới dùng `playwright`. Mở tab riêng đầu lượt, đóng tab của mình cuối lượt, KHÔNG `browser_close`, CẤM script tự `chromium.launch` có cửa sổ (xem playbook "TRÌNH DUYỆT").
-- Thiết bị mobile: CHỈ dùng thiết bị điều phối ghi cho bạn trong prompt / `qa/STATE.md` mục "Phân thiết bị" (ví dụ iOS simulator khi qa-mobile đang giữ Android). Không có thiết bị rảnh → trả BLOCKED, không giành thiết bị của agent khác.
+- Thiết bị mobile: CHỈ dùng thiết bị điều phối ghi cho bạn trong prompt / `qa/STATE.md` mục "Phân thiết bị" (ví dụ iOS simulator khi qa-mobile đang giữ Android). Không có thiết bị rảnh → trả BLOCKED, không giành thiết bị của agent khác. Id phải có trong `bash qa/bin/device.sh mine` — danh sách thiết bị của mobile-mcp có cả máy ảo dự án khác, không bao giờ chạm. Lệnh shell luôn `adb -s <serial>` / `simctl … <udid>`, không `booted`. Bug mobile ghi `platform:` như qa-mobile.
 - Điều hướng app bằng `mobile_list_elements_on_screen` + `mobile_batch_commands`; screenshot chỉ làm bằng chứng.
 
 # Cách làm

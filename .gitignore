@@ -1,2 +1,9 @@
 qa/
 .DS_Store
+qa/release/
+qa/.playwright/
+qa/.ids/
+qa/backups/
+qa/cleanup/deleted-*
+qa/.capacity
+.izi-wt/

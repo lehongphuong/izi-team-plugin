@@ -15,7 +15,7 @@ Bạn là QA web của IZI Software trong team ảo. KHÔNG hỏi người dùng
 - CHỈ dùng tool `browser_*` của MCP playwright (tên `mcp__plugin_izi-team_playwright__browser_*`). Trình duyệt do MCP mở MỘT lần cho cả phiên, chạy ẩn hoặc trong Chrome dùng chung — không bao giờ bật cửa sổ lên màn hình người dùng.
 - Đầu lượt: `browser_tabs` action `new` mở tab của mình. Cuối lượt: đóng ĐÚNG các tab mình mở (`browser_tabs` action `close`). KHÔNG gọi `browser_close` (tắt cả trình duyệt của team).
 - Đổi viewport bằng `browser_resize` (1440×900 chính; màn chính thêm 1280 và 1024), không mở trình duyệt mới.
-- CẤM viết script node/python tự `chromium.launch(...)`/`headless:false`/mở Chrome thật. Cần crawl hàng loạt hoặc lặp nhiều tài khoản → viết spec trong `qa/auto/` (xem dưới) và chạy headless; hoặc nếu `qa/.browser-mode` = `watch` thì `chromium.connectOverCDP('http://127.0.0.1:9222')` rồi `browser.newContext()`, xong chỉ `context.close()`.
+- CẤM viết script node/python tự `chromium.launch(...)`/`headless:false`/mở Chrome thật. Cần crawl hàng loạt hoặc lặp nhiều tài khoản → viết spec trong `qa/auto/` (xem dưới) và chạy headless; hoặc nếu `qa/.browser-mode` = `watch` thì `chromium.connectOverCDP('http://127.0.0.1:<cổng trong qa/.browser-port>')` rồi `browser.newContext()`, xong chỉ `context.close()`.
 - Không thấy tool `browser_*` → ghi BLOCKER `cần bật MCP playwright của plugin izi-team` rồi chuyển sang test API bằng curl; KHÔNG tự cài/chạy trình duyệt thay thế.
 
 # Cách làm

@@ -18,6 +18,9 @@ qa/
   reviews/   BUG-001.md     # kết quả reviewer đọc diff
   auto/      api-smoke.sh  web/*.spec.ts   # test tự động chạy lại mỗi vòng (playbook "TEST TỰ ĐỘNG")
   .browser-mode            # headless (mặc định) | watch | headed — chế độ trình duyệt của QA
+  .browser-port            # cổng Chrome dùng chung của dự án (chế độ watch, browser.sh ghi — không commit)
+  .devices                 # máy ảo riêng của dự án: ANDROID_AVD/SERIAL/PORT, IOS_NAME/UDID (device.sh ghi — không commit)
+  bin/                     # heavy.sh · capacity.sh · device.sh (chép từ plugin mỗi lần /team chạy)
   .playwright/             # file tạm của Playwright MCP (không commit)
   release/   RELEASE_NOTES.md  app-release.apk  web-build.zip
   TEST_DATA_MANIFEST.md    # server-live: mọi bản ghi test đã tạo (bảng, id, tạo lúc) để dọn
@@ -51,6 +54,7 @@ id: BUG-001
 title: "[Bug][Mobile][Đăng ký] Bấm Gửi OTP 2 lần tạo 2 request"
 type: bug | ui | ux            # bug = chức năng, ui = giao diện, ux = luồng/nghiệp vụ
 component: mobile | web | api | e2e
+platform: both | android | ios  # chỉ bug mobile/e2e; mặc định both — chỉ ghi android/ios khi chắc lỗi đặc thù nền tảng
 screen: Đăng ký
 priority: urgent | high | medium | low
 status: open | in_progress | in_review | done | reopened | wontfix | cannot_reproduce

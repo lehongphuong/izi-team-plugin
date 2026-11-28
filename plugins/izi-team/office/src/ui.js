@@ -171,6 +171,7 @@
       h += row('Môi trường', esc(kv.env || st.env || ''));
       if (kv.deploy) h += row('Deploy', esc(kv.deploy), /^no/i.test(kv.deploy) ? 'warn' : '');
       h += row('Đợt', esc(kv.batch || '')); h += row('Phạm vi', esc(kv.scope || '')); h += row('Tham số', esc(kv.params || ''));
+      if (kv.platform) h += row('Nền tảng', esc(kv.platform));
       h += row('Designer', esc(kv.designer || ''));
     }
     put('#stateBox', h);
@@ -204,6 +205,7 @@
     const h = '<div class="cap ' + P[0] + (stale ? ' stale' : '') + '"><b>' + P[1] + '</b><span>RAM trống ' + esc(cp.FREE_PCT) + '% (≈' + esc(cp.AVAIL_GB) + '/' + esc(cp.RAM_GB) + ' GB) · tải ' + esc(cp.LOAD) + (+cp.SWAP_MB > 512 ? ' · swap ' + esc(cp.SWAP_MB) + ' MB' : '') + '</span></div>' +
       '<div class="meter" title="việc nặng (build/test) đang chạy / số slot cho phép"><i style="width:' + pct.toFixed(0) + '%"></i><span>việc nặng ' + run + '/' + slots + (q ? ' · ' + q + ' chờ' : '') + '</span></div>' +
       '<div class="muted">tối đa ' + esc(cp.MAX_DEV) + ' dev · ' + esc(cp.MAX_AGENTS) + ' agent · emulator ' + esc(cp.EMULATORS) + ' · simulator ' + esc(cp.SIMULATORS) + '</div>' +
+      (cp.MY_DEVICES != null ? '<div class="muted" title="máy ảo theo sổ đăng ký device.sh — chỉ máy của dự án này được tắt/bật">máy ảo: dự án này ' + esc(cp.MY_DEVICES) + ' · dự án khác ' + esc(cp.OTHER_DEVICES || 0) + ' · bật tay ' + esc(cp.UNOWNED_DEVICES || 0) + (cp.DEVICE_ROOM != null ? ' · bật thêm được ' + esc(cp.DEVICE_ROOM) : '') + '</div>' : '') +
       (cp.ADVICE && P[0] !== 'ok' ? '<div class="adv">' + esc(cp.ADVICE) + '</div>' : '');
     put('#cap', h);
   };

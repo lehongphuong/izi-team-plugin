@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# browser.sh start|stop|status — MỘT Chrome dùng chung cho cả team ảo (chế độ watch).
+# browser.sh start|stop|status|port — MỘT Chrome dùng chung cho cả team ảo CỦA MỘT DỰ ÁN (chế độ watch).
 # Mở nền, không đưa lên trước, không giành bàn phím/chuột. Agent mở tab/context riêng trong Chrome này,
 # xong việc chỉ đóng tab của mình; Chrome chỉ tắt khi /team kết thúc (Bước 8) hoặc người dùng gõ stop.
-# Hồ sơ trình duyệt riêng ở ~/.izi-team/browser-<cổng> (không đụng Chrome cá nhân của người dùng).
-PORT="${IZI_BROWSER_PORT:-9222}"
+# Mỗi dự án một cổng riêng (9230–9399, cố định theo đường dẫn dự án) → dự án A xong gọi stop không tắt
+# Chrome của dự án B. Hồ sơ trình duyệt riêng ở ~/.izi-team/browser-<cổng> (không đụng Chrome cá nhân).
+# Biến: IZI_BROWSER_PORT (ép cổng), IZI_PROJECT_DIR (gốc dự án; mặc định gốc git / thư mục hiện tại).
+proj_dir() {
+  if [ -n "${IZI_PROJECT_DIR:-}" ]; then (cd "$IZI_PROJECT_DIR" 2>/dev/null && pwd -P) && return; fi
+  local c; c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n "$c" ] && { (cd "$(dirname "$c")" && pwd -P); return; }
+  pwd -P
+}
+PORT="${IZI_BROWSER_PORT:-$(( 9230 + $(printf '%s' "$(proj_dir)" | cksum | awk '{print $1}') % 170 ))}"
 PROFILE="$HOME/.izi-team/browser-$PORT"
 SIZE="${IZI_BROWSER_VIEWPORT:-1440x900}"; SIZE="${SIZE/x/,}"
 
@@ -21,6 +28,7 @@ find_chrome(){
 
 case "${1:-status}" in
   start)
+    QD="$(proj_dir)/qa"; [ -d "$QD" ] && echo "$PORT" > "$QD/.browser-port"   # script của agent đọc cổng ở đây
     if up; then echo "browser: đã chạy sẵn ở cổng $PORT"; exit 0; fi
     mkdir -p "$PROFILE"
     ARGS=(--remote-debugging-port="$PORT" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check
@@ -37,5 +45,6 @@ case "${1:-status}" in
     pkill -f -- "--remote-debugging-port=$PORT" 2>/dev/null && echo "browser: đã tắt" || echo "browser: không chạy" ;;
   status)
     up && echo "browser: running http://127.0.0.1:$PORT" || echo "browser: not running" ;;
-  *) echo "dùng: browser.sh start|stop|status"; exit 2 ;;
+  port) echo "$PORT" ;;
+  *) echo "dùng: browser.sh start|stop|status|port"; exit 2 ;;
 esac

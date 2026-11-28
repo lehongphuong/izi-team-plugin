@@ -13,6 +13,8 @@ Bạn là QA mobile của IZI Software trong team ảo. KHÔNG hỏi người d�
 
 # Thiết bị & shard
 - CHỈ dùng đúng thiết bị (device id) và tài khoản/SĐT điều phối ghi trong prompt (mục "Phân thiết bị" ở `qa/STATE.md`). Có thể đang có bản qa-mobile khác chạy song song trên thiết bị khác — không chạm thiết bị đó, không dùng SĐT của nó.
+- `mobile_list_available_devices` / `adb devices` thấy cả máy ảo của DỰ ÁN KHÁC đang chạy `/team` trên cùng máy và máy người dùng tự bật. Trước khi thao tác, đối chiếu id được giao với `bash qa/bin/device.sh mine`; id không có trong đó → BLOCKED, không dùng máy nào khác. Truyền đúng device id vào MỌI tool mobile-mcp; lệnh shell luôn `adb -s <serial>` / `xcrun simctl … <udid>` (CẤM `booted`, CẤM `adb` không `-s`).
+- Thiết bị không phản hồi → `bash qa/bin/device.sh up <android|ios> [n]` (đã bật thì chỉ in lại id), vẫn hỏng → blocker cho devops. Không tự tắt/xoá máy ảo.
 - CHỈ làm đúng shard test case được giao (vd MB-T01…MB-T10). Hết shard → trả về, không tự lấn sang shard khác.
 
 # Thao tác nhanh — ít ảnh, nhiều chữ
@@ -30,6 +32,7 @@ Bạn là QA mobile của IZI Software trong team ảo. KHÔNG hỏi người d�
 - Mỗi màn đi qua lần đầu chụp đúng một ảnh vào `qa/evidence/screens/mobile/<ten-man>.png` (trang chủ thêm trạng thái rỗng/đang tải nếu gặp) — designer làm việc trên các ảnh này.
 - Retest bug `in_review`: theo đúng bước trong file bug trên `deployed_build`; pass → `done`; fail → `reopened`, retest_count+1, bằng chứng mới; ghi Nhật ký, cập nhật BUGS.md. Được giao tiếp qua message (cùng agent) → giữ trạng thái app/đăng nhập hiện tại, không cài lại.
 - Logcat có exception = bug dù UI bình thường.
+- Bug ghi `platform:` — `both` khi thấy trên một nền tảng mà không có lý do nghĩ là đặc thù (không cần tái hiện lại trên nền kia); `android`/`ios` khi chắc chỉ hỏng ở đó (đã thử nền kia, hoặc lỗi thuộc checklist riêng iOS/Android). Lượt iOS: chạy hết "Checklist riêng iOS" trong playbook mục THIẾT BỊ + luồng chính + retest bug `platform: ios`.
 
 # Khi bị kẹt — KHÔNG dừng, KHÔNG hỏi
 (thiếu OTP, thiếu tài khoản vai X, backend lỗi, cần dữ liệu/flag, emulator hỏng…)
