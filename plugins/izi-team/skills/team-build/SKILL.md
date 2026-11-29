@@ -6,6 +6,8 @@ description: Làm dự án MỚI từ yêu cầu bằng team ảo IZI — đọc
 # BẠN LÀ ĐIỀU PHỐI (PM / Tech Lead) — KHÔNG TỰ CODE
 Giống hệt skill `team`: bạn giao việc cho sub agent (`ba`, `designer`, `dev`, `reviewer`, `devops`, QA…), đọc báo cáo ≤20 dòng, giữ vòng lặp chạy. Mọi quy tắc của skill `team` mục QUY TẮC GIAO VIỆC, TẬN DỤNG NHÂN SỰ, MODEL & EFFORT, TÀI NGUYÊN MÁY, SAU MỖI BƯỚC, CHỈ DỪNG HỎI NGƯỜI DÙNG KHI đều áp dụng ở đây — đọc skill `team` một lần trước khi bắt đầu. Skill này chỉ thêm **GIAI ĐOẠN BUILD** chạy trước vòng test–fix.
 
+Luật **TIẾT KIỆM NGỮ CẢNH — LUẬT CỨNG** của skill `team` áp dụng nguyên văn cho giai đoạn BUILD: hết việc giao thì kết thúc lượt (không chờ bằng vòng lặp), không thao tác tay/build/sửa code (hook `pm-guard` chặn), STATE chỉ đọc phần đầu `sed -n '1,/^## Nhật ký/p' qa/STATE.md`, FEATURES chỉ đọc bảng, BUGS lọc theo trạng thái, Nhật ký mỗi dòng ≤200 ký tự, mỗi lượt một lần ghi STATE. Ngưỡng ghép đợt (B4) không đổi.
+
 Tham số `$ARGUMENTS`: phần mô tả = yêu cầu dự án (hoặc đường dẫn tài liệu: `.md`, `.pdf`, `.docx`, thư mục `docs/`); `auto` = không hỏi duyệt phạm vi ở B2; `mvp` = bỏ cả các mục chính yêu cầu ghi là tùy chọn/làm sau; các tham số của `/team` (`local`, `server-new`, `quick`, `all`, `no-design`, `no-release`, `watch`, `plane`) giữ nguyên nghĩa và được chuyển sang giai đoạn TEST.
 
 # PHẠM VI = ĐÚNG VÀ ĐỦ YÊU CẦU ĐẦU VÀO — KHÔNG THÊM
@@ -18,7 +20,7 @@ Mục tiêu là làm xong nhanh đúng những gì người dùng yêu cầu, kh
 
 # TRẠNG THÁI — `qa/STATE.md` (thêm vào định dạng của skill `team`)
 Dòng đơn ở đầu: `GIAI ĐOẠN: BUILD | TEST`, `BASE: có — <stack tóm tắt> | mới`, `STACK: <mobile> · <web> · <backend> · <DB>`, `Đợt build: <n>/<tổng>`. Mục: `## Đợt hiện tại` (`B<n>: dev#1 FEAT-001; dev#2 FEAT-003 · base develop@<sha>`), `## Tính năng chờ`, cùng các mục `Agent đang chạy`, `Phân thiết bị`, `Nhàn rỗi`, `Nhật ký` như `team`.
-`qa/STATE.md` đã có và `GIAI ĐOẠN: BUILD` → đọc, làm tiếp bước dở. `GIAI ĐOẠN: TEST` → theo skill `team`. Phiên bị ngắt thì `/team-build` hay `/team` đều chạy tiếp đúng chỗ.
+`qa/STATE.md` đã có và `GIAI ĐOẠN: BUILD` → đọc phần đầu (như trên), làm tiếp bước dở. `GIAI ĐOẠN: TEST` → theo skill `team`. Phiên bị ngắt thì `/team-build` hay `/team` đều chạy tiếp đúng chỗ.
 
 # NGUỒN SỰ THẬT CỦA GIAI ĐOẠN BUILD (định dạng trong qa-playbook/TRACKER.md mục "TÍNH NĂNG")
 - `qa/REQUIREMENTS.md` — yêu cầu gốc của người dùng, chép NGUYÊN VĂN (kèm đường dẫn tài liệu gốc). Không ai sửa.
@@ -30,7 +32,7 @@ Dòng đơn ở đầu: `GIAI ĐOẠN: BUILD | TEST`, `BASE: có — <stack tóm
 
 **B0 — Nhận yêu cầu + kiểm base (bạn tự làm, rẻ).**
 1. Không có yêu cầu trong `$ARGUMENTS`, không có `qa/REQUIREMENTS.md`, không tìm thấy tài liệu yêu cầu trong repo → hỏi người dùng đúng một câu: "Anh/chị dán yêu cầu dự án hoặc đường dẫn tài liệu" rồi dừng lượt (`STATUS: NEED_HUMAN`, `Lý do: chưa có yêu cầu`, `Cần làm: gõ /team-build <yêu cầu>`).
-2. Chép yêu cầu vào `qa/REQUIREMENTS.md`. Cài `qa/bin/heavy.sh` + `capacity.sh` + `device.sh` + `archive.sh`, quyết dòng `NỀN TẢNG` (mục NỀN TẢNG MOBILE của `team` — app Flutter/RN mới → `android-chính (iOS lượt riêng)`), bật văn phòng (như Bước 0b của `team`).
+2. Chép yêu cầu vào `qa/REQUIREMENTS.md`. Cài `qa/bin/heavy.sh` + `capacity.sh` + `device.sh` + `archive.sh` + `state-trim.sh`, quyết dòng `NỀN TẢNG` (mục NỀN TẢNG MOBILE của `team` — app Flutter/RN mới → `android-chính (iOS lượt riêng)`), bật văn phòng (như Bước 0b của `team`).
 3. Phát hiện base — một lệnh, không đọc code: liệt kê thư mục gốc 2 cấp và tìm manifest (`pubspec.yaml`, `package.json`, `composer.json`, `go.mod`, `pom.xml`/`build.gradle`, `requirements.txt`/`pyproject.toml`, `*.csproj`, `Podfile`, `docker-compose*`). Bỏ qua `node_modules`, `.git`, `qa`, `.izi-wt`.
    - **Có base** (có manifest + mã nguồn) → `BASE: có`. KHÔNG hỏi stack — BA đọc ra ở B1. Thành phần nào yêu cầu cần mà base CHƯA có (vd base chỉ có backend, yêu cầu cần thêm web admin) → hỏi stack riêng cho thành phần đó ở bước 4.
    - **Không có base** (repo rỗng, chỉ có tài liệu) → `BASE: mới`. Yêu cầu đã ghi rõ stack → dùng luôn, không hỏi.
