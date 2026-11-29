@@ -125,7 +125,7 @@ if command -v git >/dev/null 2>&1; then
   RUN=$(ls -d "$T"/qa/runs/*-dot2 2>/dev/null | head -1)
   ok "archive.sh: STATE_LOG vào runs/<id>/, gốc không còn" '[ -n "$RUN" ] && [ -f "$RUN/STATE_LOG.md" ] && [ "$(entries "$RUN/STATE_LOG.md")" = 20 ] && [ ! -e "$T/qa/STATE_LOG.md" ] && [ -f "$RUN/STATE.md" ]'
   ok "archive.sh: Nhật ký rút gọn, không còn dòng tham chiếu" '! grep -q "^- (nhật ký cũ:" "$T/qa/STATE.md" && grep -q "^- đợt 2: nhật ký đầy đủ ở qa/runs/.*/STATE.md + STATE_LOG.md$" "$T/qa/STATE.md"'
-  ok "archive.sh: .gitignore có qa/.agents/ qa/.pm-sessions qa/.pm-guard-off" 'grep -qxF "qa/.agents/" "$T/.gitignore" && grep -qxF "qa/.pm-sessions" "$T/.gitignore" && grep -qxF "qa/.pm-guard-off" "$T/.gitignore"'
+  ok "archive.sh: .gitignore có qa/.agents/ qa/.pm-sessions qa/.pm-guard-off qa/evidence/ test-results/" 'grep -qxF "qa/evidence/" "$T/.gitignore" && grep -qxF "test-results/" "$T/.gitignore" && grep -qxF "qa/.agents/" "$T/.gitignore" && grep -qxF "qa/.pm-sessions" "$T/.gitignore" && grep -qxF "qa/.pm-guard-off" "$T/.gitignore"'
   cp "$T/qa/STATE.md" "$ROOT/s9"; (cd "$T" && bash "$TRIM" >/dev/null)
   ok "sau archive: state-trim không đổi gì" 'cmp -s "$ROOT/s9" "$T/qa/STATE.md" && [ ! -e "$T/qa/STATE_LOG.md" ]'
 fi
