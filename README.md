@@ -54,6 +54,7 @@ QA bắt được lỗi vỡ layout nhưng không làm app đẹp lên. Designer
 2. **Chấm từng màn** `qa/DESIGN_REVIEW.md` (1–5 điểm, "khách nhìn lần đầu nghĩ gì", nhãn màu `đơn điệu | ổn | nổi bật`), chọn 3 màn xấu nhất. Màn đơn điệu (trắng-xám, icon xám, màu chỉ ở một nút) **bắt buộc thành bug** kèm hex/token cụ thể — trang chủ phải có ≥3 vùng màu và điểm nhấn màu lớn trước khi cuộn.
 3. **Thiết kế lại trang chủ** (bắt buộc) + tối đa 3 màn xấu nhất: spec `qa/design/home.md` đủ chi tiết từng section (khoảng cách, màu, chữ, trạng thái rỗng/đang tải) và **mockup `qa/design/home.html`** (khung 390×844, mở bằng trình duyệt để xem đích đến).
 4. Ghi thành bug `ui` với giá trị cụ thể (không có "làm đẹp hơn") → dev sửa theo chuyến như bug khác, ưu tiên theme gốc → trang chủ.
+   - App nhìn nhạt/đơn điệu cả loạt (primary mặc định, nhiều màn xám) → designer chốt bảng màu rồi ghi **một** bug `[Toàn app] Làm mới hệ màu`. PM giao ngay cho một dev chạy quy trình `COLOR_REFRESH.md`: kiểm kê màu → token `AppColors` + theme → áp quy tắc "màu ở đâu" lên mọi màn (giữ nguyên bố cục) → rà 0 màu hardcode. Sau deploy qa-mobile chụp lại mọi màn, designer mới chấm chi tiết từng màn — tránh sửa lẻ từng màn rồi lại đổi theme.
 5. **Duyệt lại** từ ảnh QA chụp sau khi sửa: đạt mới `done`. Vòng lặp chỉ dừng khi trang chủ được duyệt ≥4/5.
 
 Designer làm việc trên ảnh QA đã chụp nên không tranh máy ảo với QA. Ảnh phải chụp khi đã có dữ liệu demo (màn rỗng không chấm được). Báo cáo cuối có điểm giao diện trước → sau.

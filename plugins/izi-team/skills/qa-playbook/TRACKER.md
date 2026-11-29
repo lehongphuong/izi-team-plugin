@@ -37,6 +37,7 @@ qa/
   DESIGN_SYSTEM.md         # designer: quy chuẩn màu/chữ/khoảng cách/thành phần + file theme gốc
   DESIGN_REVIEW.md         # designer: điểm từng màn trước → sau
   design/    home.md  home.html  <man>.md  <man>.html   # spec + mockup HTML 390×844 màn thiết kế lại
+             COLOR_AUDIT.md  COLOR_REFRESH_LOG.md          # dev: kiểm kê màu + nhật ký làm mới hệ màu (COLOR_REFRESH.md)
   # chỉ khi làm dự án mới (/team-build):
   REQUIREMENTS.md          # yêu cầu gốc của người dùng, nguyên văn
   SPEC.md                  # BA: vai, user story, AC-xx, thực thể, API, màn, E2E, giả định
