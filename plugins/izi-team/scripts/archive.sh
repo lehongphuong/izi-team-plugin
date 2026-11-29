@@ -8,7 +8,7 @@
 # GIỮ ở qa/ (đợt sau dùng lại): PROJECT_CONTEXT, BRIEF, ENV, TEST_ACCOUNTS, TEST_PLAN, TEST_CASES, DESIGN_SYSTEM,
 #   DESIGN_REVIEW, design/, auto/, BUGS.md, bugs/, evidence/screens/, evidence của bug CÒN MỞ, FINAL_REPORT (bản mới nhất),
 #   STORE.md, SPEC/FEATURES/features/ (dự án team-build), STATE.md (rút gọn Nhật ký).
-# CẤT vào qa/runs/<id>/: bản chụp STATE.md + FINAL_REPORT.md + RELEASE_NOTES.md, retest/ (và RETEST_*.md kiểu cũ),
+# CẤT vào qa/runs/<id>/: bản chụp STATE.md + FINAL_REPORT.md + RELEASE_NOTES.md, STATE_LOG.md (chuyển hẳn), retest/ (và RETEST_*.md kiểu cũ),
 #   reviews/, UI_REVIEW, UX_REVIEW, cleanup/, blocker đã xong ([x]), TEST_DATA_MANIFEST (khi không còn dòng chưa dọn),
 #   evidence của bug đã đóng (done/wontfix/cannot_reproduce) → nén thành evidence.tar.gz.
 # XOÁ: qa/.ids/*, qa/.playwright/* (file tạm).
@@ -41,8 +41,10 @@ nonempty_dir() { [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null)" ]; }
 [ $DRY = 1 ] && echo "ARCHIVE (dry-run) → $D"
 run mkdir -p "$D"
 
-# 1. Bản chụp (giữ bản gốc ở qa/)
+# 1. Bản chụp (giữ bản gốc ở qa/); nhật ký cũ STATE_LOG.md (state-trim.sh tách ra) chuyển hẳn đi cùng STATE
 for f in "$S" qa/FINAL_REPORT.md qa/release/RELEASE_NOTES.md; do [ -f "$f" ] && run cp "$f" "$D/"; done
+LOGNOTE=""; [ -f qa/STATE_LOG.md ] && LOGNOTE=" + STATE_LOG.md"
+mv_in qa/STATE_LOG.md .
 
 # 2. Retest, review, báo cáo UI/UX, dọn dữ liệu
 for f in qa/RETEST_*.md; do mv_in "$f" retest; done
@@ -94,11 +96,11 @@ run mkdir -p qa/.ids qa/retest qa/reviews
 
 # 7. STATE: ghi ARCHIVED_DOT + LAST_RUN ở đầu file, rút gọn mục Nhật ký (bản đầy đủ đã nằm trong runs/)
 if [ -f "$S" ] && [ $DRY = 0 ]; then
-  awk -v dot="$DOT" -v run="$D" '
+  awk -v dot="$DOT" -v run="$D" -v lognote="$LOGNOTE" '
     BEGIN { done_hdr = 0 }
     /^(ARCHIVED_DOT|LAST_RUN):/ { next }
     !done_hdr && /^## / { print "ARCHIVED_DOT: " dot; print "LAST_RUN: " run; print ""; done_hdr = 1 }
-    /^## / { insec = ($0 ~ /^## Nhật ký/); print; if (insec) print "- đợt " dot ": nhật ký đầy đủ ở " run "/STATE.md"; next }
+    /^## / { insec = ($0 ~ /^## Nhật ký/); print; if (insec) print "- đợt " dot ": nhật ký đầy đủ ở " run "/STATE.md" lognote; next }
     insec { next }
     { print }
     END { if (!done_hdr) { print "ARCHIVED_DOT: " dot; print "LAST_RUN: " run } }
@@ -106,7 +108,7 @@ if [ -f "$S" ] && [ $DRY = 0 ]; then
 fi
 
 # 8. .gitignore của dự án: bổ sung dòng còn thiếu (dự án cài /team-setup bản cũ)
-GI_LINES="qa/bin/ qa/office/ qa/.ids/ qa/.playwright/ qa/.capacity qa/.devices qa/.browser-port qa/release/ qa/backups/ qa/cleanup/deleted-* qa/runs/*/evidence.tar.gz qa/runs/*/cleanup/deleted-* qa/auto/web/test-results/ .izi-wt/"
+GI_LINES="qa/bin/ qa/office/ qa/.ids/ qa/.playwright/ qa/.capacity qa/.devices qa/.browser-port qa/.agents/ qa/.pm-sessions qa/.pm-guard-off qa/release/ qa/backups/ qa/cleanup/deleted-* qa/runs/*/evidence.tar.gz qa/runs/*/cleanup/deleted-* qa/auto/web/test-results/ .izi-wt/"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ $DRY = 0 ]; then
   add=""; set -f   # không để shell bung dấu * thành tên file thật
   for l in $GI_LINES; do grep -qxF "$l" .gitignore 2>/dev/null || add="$add$l"$'\n'; done; set +f

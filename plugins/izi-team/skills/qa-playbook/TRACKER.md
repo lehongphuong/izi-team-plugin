@@ -4,7 +4,8 @@ Toàn bộ bug, bằng chứng, trạng thái nằm trong repo, không cần cô
 
 ```
 qa/
-  STATE.md                 # trạng thái vòng lặp, chuyến fix, phân thiết bị (chỉ điều phối ghi)
+  STATE.md                 # trạng thái vòng lặp, chuyến fix, phân thiết bị (chỉ điều phối ghi, ≤16KB — xem mục STATE)
+  STATE_LOG.md             # nhật ký cũ state-trim.sh tách khỏi STATE (chỉ ba đọc khi viết FINAL_REPORT)
   BRIEF.md                 # tóm tắt ≤60 dòng cho agent dev/retest (BA viết sau Bước 0, điều phối cập nhật)
   BLOCKERS.md              # QA kẹt gì, dev/devops gỡ
   BUGS.md                  # BẢNG TỔNG — 1 dòng / bug, cập nhật mỗi khi đổi trạng thái
@@ -22,7 +23,7 @@ qa/
   .browser-mode            # headless (mặc định) | watch | headed — chế độ trình duyệt của QA
   .browser-port            # cổng Chrome dùng chung của dự án (chế độ watch, browser.sh ghi — không commit)
   .devices                 # máy ảo riêng của dự án: ANDROID_AVD/SERIAL/PORT, IOS_NAME/UDID (device.sh ghi — không commit)
-  bin/                     # heavy.sh · capacity.sh · device.sh · archive.sh (chép từ plugin mỗi lần /team chạy — không commit)
+  bin/                     # heavy.sh · capacity.sh · device.sh · archive.sh · state-trim.sh (chép từ plugin mỗi lần /team chạy — không commit)
   .playwright/             # file tạm của Playwright MCP (không commit)
   release/   RELEASE_NOTES.md  app-release.aab  web-<ver>.zip  REJECTION.md (lý do store từ chối, nếu có)
     store/   listing.md  APP_REVIEW_NOTES.md  PRIVACY_ANSWERS.md  screenshots/{android,ios}/NN-<man>.png  CAPTIONS.md  (store-review soạn; release thêm "có gì mới")
@@ -49,13 +50,18 @@ qa/
 
 **Gốc `qa/` chỉ chứa các file có tên ở trên.** Việc/kết quả theo chuyến, theo vòng → thư mục con (`retest/T<n>.md`, `reviews/`, `evidence/`); không agent nào tạo file mới ở gốc (`RETEST_T21.md`, `NOTES_xxx.md`…). Cần loại file mới thì hỏi điều phối.
 
+## `qa/STATE.md` — giữ nhỏ (≤16KB)
+- **Nhật ký ≤40 dòng**, mỗi dòng một sự kiện ≤200 ký tự (ai · làm gì · kết quả). Chi tiết (danh sách bug, lý do, lệnh đã chạy) để trong file bug / `qa/retest/` / `qa/reviews/`, Nhật ký chỉ trỏ tới.
+- Nhật ký cũ do `state-trim.sh` chuyển sang cuối `qa/STATE_LOG.md` (hook tự chạy khi STATE > 16KB; tay: `bash qa/bin/state-trim.sh`). Đầu mục Nhật ký còn dòng `- (nhật ký cũ: qa/STATE_LOG.md — tổng <k> dòng)`; dòng > 300 ký tự bị cắt còn 200 + `…`, bản đầy đủ ở STATE_LOG. Script in `STATE_WARN` → mục khác quá dài, điều phối tự rút gọn mục đó.
+- Sub agent chỉ đọc phần đầu: `sed -n '1,/^## Nhật ký/p' qa/STATE.md`. Không đọc `qa/STATE_LOG.md`, trừ ba khi viết FINAL_REPORT.
+
 ## LƯU TRỮ SAU MỖI ĐỢT (`bash qa/bin/archive.sh`)
 Điều phối chạy ở cuối Bước 8 và đầu mỗi đợt mới (chạy lại trong cùng đợt thì tự bỏ qua). Mục tiêu: đợt sau chỉ đọc tài liệu còn dùng, không vấp `STATE`/retest/review cũ.
 | Nhóm | File | Xử lý |
 |---|---|---|
 | Tài liệu dùng lại | PROJECT_CONTEXT, BRIEF, ENV, TEST_ACCOUNTS, TEST_PLAN, TEST_CASES, DESIGN_SYSTEM, DESIGN_REVIEW, design/, auto/, BUGS.md, bugs/, evidence/screens/, STORE, STORE_REVIEW, DEMO_DATA, demo/, release/store/, SPEC/FEATURES/features/ | giữ ở `qa/`, commit |
 | Riêng của đợt | retest/, reviews/, UI_REVIEW, UX_REVIEW, cleanup/, blocker `- [x]`, TEST_DATA_MANIFEST (đã dọn hết) | chuyển vào `qa/runs/<ngày>-dot<n>/` |
-| Bản chụp | STATE.md, FINAL_REPORT.md, release/RELEASE_NOTES.md | chép vào `runs/…`; STATE ở gốc rút gọn mục Nhật ký, thêm `ARCHIVED_DOT` + `LAST_RUN` |
+| Bản chụp | STATE.md, FINAL_REPORT.md, release/RELEASE_NOTES.md | chép vào `runs/…`; STATE ở gốc rút gọn mục Nhật ký, thêm `ARCHIVED_DOT` + `LAST_RUN`; STATE_LOG.md chuyển hẳn vào `runs/…` |
 | Bằng chứng bug đã đóng | evidence/BUG-xxx của bug done/wontfix/cannot_reproduce | nén `runs/…/evidence.tar.gz` (gitignore — chỉ ở máy), ghi một dòng Nhật ký vào file bug; bug đang mở giữ nguyên |
 | File tạm | .ids/, .playwright/ | xoá |
 Cần xem lại bằng chứng của bug đã đóng: `tar xzf qa/runs/<id>/evidence.tar.gz -C /tmp`. Bug đóng bị mở lại ở đợt sau → QA chụp bằng chứng mới vào `evidence/BUG-xxx/` như thường.
