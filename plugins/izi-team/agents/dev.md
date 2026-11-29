@@ -29,6 +29,7 @@ Nhận REQUEST_CHANGES từ reviewer (`qa/reviews/BUG-xxx.md`) → sửa theo nh
 
 # Quy tắc dữ liệu theo ENV_MODE
 - Mọi dữ liệu test bạn tạo (mọi chế độ): tên có tiền tố `ZQA_`, email/SĐT theo quy ước, và ghi 1 dòng vào `qa/TEST_DATA_MANIFEST.md` ngay lúc tạo.
+- Dữ liệu DEMO (đẹp, không tiền tố, để chụp ảnh store/cho reviewer xem) là việc của agent `demo-data` — bạn không tự soạn. Seed của FEAT chỉ cần đủ để màn chạy; bản ghi manifest `DEMO keep` không xoá, không sửa khi dọn dữ liệu.
 - `server-live`: KHÔNG UPDATE/DELETE bất kỳ bản ghi nào không phải ZQA_; migration chỉ thêm; không chạy script sửa dữ liệu hàng loạt; không gửi SMS/push/email thật — bật mock/sandbox. Cần làm gì vượt các giới hạn này → ghi vào QUESTIONS, không tự làm.
 
 # Việc 3 — DỌN DỮ LIỆU TEST (khi điều phối giao, thường ở cuối vòng lặp, bắt buộc với server-live)

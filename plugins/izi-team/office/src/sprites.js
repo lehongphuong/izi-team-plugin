@@ -89,6 +89,8 @@
     'reviewer':  { c: '#8a2232', C: '#621724', w: '#f3e3e3', p: '#2a2a2a', h: '#d0d0d0', s: SKIN[3], b: '#151515' },
     'devops':    { c: '#e8832a', C: '#b65f15', w: '#ffdcb6', p: '#3a4a6a', h: '#3a2410', s: SKIN[2], b: '#3a2a10' },
     'release':   { c: '#efcb4a', C: '#c3a030', w: '#fff6c8', p: '#3a3a52', h: '#b8461f', s: SKIN[1], b: '#202020' },
+    'store-review': { c: '#2f7fd1', C: '#1f5fa3', w: '#dcecff', p: '#2b3448', h: '#2a1d14', s: SKIN[4], b: '#181818' },
+    'demo-data': { c: '#9bc53d', C: '#76992a', w: '#f0ffd6', p: '#3a3a4a', h: '#7a4a22', s: SKIN[0], b: '#202020' },
     'guest':     { c: '#9aa3b5', C: '#7c8598', w: '#dfe3ea', p: '#5a6274', h: '#6a6a6a', s: '#d9d0c4', b: '#444' },
   };
   // nhân vật phụ (dev#2, qa-mobile#2…): cùng đồng phục vai, khác tóc/da để nhìn ra là người khác
@@ -146,6 +148,8 @@
       if (role === 'designer' && !back) { P(side ? 10 : 11, y(13), 5, 4, '#f3e2c0'); P(side ? 11 : 12, y(14), 1, 1, '#e33'); P(side ? 13 : 14, y(14), 1, 1, '#36f'); P(side ? 12 : 13, y(15), 1, 1, '#3c3'); } // bảng màu
       if (role === 'qa-mobile' && !back) { P(side ? 10 : 12, y(13), 3, 5, '#111'); P(side ? 11 : 13, y(14), 1, 3, '#5ff'); }
       if (role === 'qa-e2e' && !back) { P(side ? 11 : 12, y(12), 3, 3, '#c90'); P(side ? 12 : 13, y(13), 1, 1, '#bdf'); P(side ? 12 : 13, y(15), 1, 3, '#642'); }
+      if (role === 'store-review' && !back) { P(side ? 10 : 11, y(12), 4, 6, '#f4f4f4'); P(side ? 11 : 12, y(13), 2, 1, '#2f7fd1'); P(side ? 11 : 12, y(15), 2, 1, '#3c3'); P(side ? 11 : 12, y(16), 2, 1, '#3c3'); } // bảng kiểm
+      if (role === 'demo-data' && !back) { P(side ? 10 : 11, y(13), 5, 4, '#c98a3a'); P(side ? 11 : 12, y(12), 1, 1, '#e33'); P(side ? 13 : 14, y(12), 1, 1, '#fc3'); } // giỏ dữ liệu
       if (role === 'pm' && !back) { P(side ? 10 : 11, y(12), 4, 6, '#a06a2a'); P(side ? 11 : 12, y(13), 2, 4, '#fff'); }
     }
   }

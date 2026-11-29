@@ -24,7 +24,11 @@ qa/
   .devices                 # máy ảo riêng của dự án: ANDROID_AVD/SERIAL/PORT, IOS_NAME/UDID (device.sh ghi — không commit)
   bin/                     # heavy.sh · capacity.sh · device.sh · archive.sh (chép từ plugin mỗi lần /team chạy — không commit)
   .playwright/             # file tạm của Playwright MCP (không commit)
-  release/   RELEASE_NOTES.md  app-release.aab  web-<ver>.zip  store/ (có gì mới, ghi chú reviewer, kịch bản video)
+  release/   RELEASE_NOTES.md  app-release.aab  web-<ver>.zip  REJECTION.md (lý do store từ chối, nếu có)
+    store/   listing.md  APP_REVIEW_NOTES.md  PRIVACY_ANSWERS.md  screenshots/{android,ios}/NN-<man>.png  CAPTIONS.md  (store-review soạn; release thêm "có gì mới")
+  STORE_REVIEW.md          # store-review: KẾT LUẬN ĐẠT/CHƯA ĐẠT theo luật App Store + Google Play, việc người dùng làm trên console
+  DEMO_DATA.md             # demo-data: STATUS READY/PARTIAL, đã nạp gì (id), nguồn tham khảo + giấy phép ảnh
+  demo/      demo-data.json  load.sh  images/   # bộ dữ liệu demo + script nạp lại idempotent (load.sh <base_url> [token])
   STORE.md   thông tin phát hành: package/bundle id, track, URL production, đường dẫn khoá (không chứa bí mật)
   TEST_DATA_MANIFEST.md    # server-live: mọi bản ghi test đã tạo (bảng, id, tạo lúc) để dọn
   office/                  # events.jsonl + index.html của văn phòng theo dõi (không commit)
@@ -74,7 +78,7 @@ platform: both | android | ios  # chỉ bug mobile/e2e; mặc định both — c
 screen: Đăng ký
 priority: urgent | high | medium | low
 status: open | in_progress | in_review | done | reopened | wontfix | cannot_reproduce
-found_by: qa-mobile             # qa-mobile | qa-web | qa-e2e | designer | dev | reviewer | devops
+found_by: qa-mobile             # qa-mobile | qa-web | qa-e2e | designer | dev | reviewer | devops | store-review | demo-data
 found_at: 2026-11-28 11:40
 build: <branch@sha đang test>
 assignee: -                    # dev ghi tên mình khi nhận
@@ -196,6 +200,15 @@ Chỉ khi điều phối được gọi với tham số `plane` và MCP `plane` 
 - Bản ghi không có trường tên (giao dịch, log) → gắn vào tài khoản/đơn ZQA_ hoặc ghi `ZQA_` trong trường note/description nếu có.
 - Không dùng địa chỉ, SĐT, email, tên của người thật.
 
+### Dữ liệu demo (ngoại lệ tiền tố — chỉ agent `demo-data`)
+Dữ liệu để app nhìn như thật khi test, chụp ảnh store và cho reviewer xem: ít (30–80 bản ghi), đúng nghiệp vụ, đẹp.
+- KHÔNG mang tiền tố `ZQA_`. Chỉ `demo-data` được tạo loại này; agent khác tạo dữ liệu vẫn theo quy ước tiền tố ở trên.
+- Tên người hư cấu nhưng tự nhiên (tên Việt), SĐT dải `0900000001`–`0900000099`, email `@example.com`, địa chỉ là địa danh công khai/khu vực chung, không số nhà của người thật. Không logo/thương hiệu của bên khác trong banner, ảnh sản phẩm.
+- Ảnh chỉ từ Unsplash/Pexels/Pixabay, tải về `qa/demo/images/` (≤300KB, đúng tỉ lệ khung), upload qua chính app; ghi nguồn + tác giả trong `qa/DEMO_DATA.md`.
+- Theo dõi bằng id: mỗi bản ghi một dòng trong `qa/DEMO_DATA.md` và trong `qa/TEST_DATA_MANIFEST.md` với Mô tả bắt đầu `DEMO keep`.
+- `local`/`server-new`: nạp dữ liệu demo cho mọi màn. `server-live` (kể cả production cho reviewer): CHỈ dữ liệu riêng của tài khoản demo (đơn, giỏ, yêu thích, hồ sơ của tài khoản đó); không tạo sản phẩm/bài viết công khai mà khách thật nhìn thấy, không sửa dữ liệu thật.
+- `qa/demo/load.sh` idempotent (tìm theo tên/mã trước khi tạo), nạp lại được sau khi reset DB hoặc lên môi trường mới.
+
 ### `qa/TEST_DATA_MANIFEST.md` (server-live bắt buộc; chế độ khác khuyến khích)
 Mỗi bản ghi test được tạo → 1 dòng ngay lúc tạo (ai tạo cũng phải ghi: QA tạo qua UI thì ghi theo id thấy được trên UI/API; dev tạo qua DB thì ghi id DB):
 ```
@@ -206,8 +219,10 @@ Mỗi bản ghi test được tạo → 1 dòng ngay lúc tạo (ai tạo cũng 
 
 ### DỌN DỮ LIỆU TEST (dev làm ở Bước 8, hoặc khi điều phối yêu cầu)
 1. **Liệt kê trước, chưa xóa**: gom (a) mọi id trong manifest, (b) mọi bản ghi có tiền tố `ZQA_` hoặc email `qa+…@izisoft.io` hoặc SĐT dải `09000000xx` trong các bảng chính. Xuất danh sách ra `qa/cleanup/plan-<giờ>.md` kèm số lượng theo bảng.
-2. **Soát an toàn**: bản ghi nào KHÔNG có tiền tố và KHÔNG trong manifest → không xóa, dù có vẻ là test. Bản ghi thật tham chiếu tới bản ghi test (hiếm) → ghi lại, không xóa, báo điều phối.
+2. **Soát an toàn**: bản ghi nào KHÔNG có tiền tố và KHÔNG trong manifest → không xóa, dù có vẻ là test. Dòng manifest `DEMO keep` → KHÔNG xóa (dữ liệu demo giữ cho khách/reviewer) — trừ khi điều phối ghi rõ dọn cả demo. Bản ghi thật tham chiếu tới bản ghi test (hiếm) → ghi lại, không xóa, báo điều phối.
 3. **Backup** các dòng sắp xóa ra `qa/cleanup/deleted-<giờ>.json` (không commit).
 4. **Xóa theo thứ tự phụ thuộc** (con trước cha: giao dịch → đơn → sản phẩm → shop → user), ưu tiên API xóa của hệ thống nếu có để đi qua đúng nghiệp vụ; không có thì SQL trong transaction. Dọn cả file upload (ảnh ZQA_) và cache/search index nếu có.
 5. **Xác minh**: đếm lại = 0; thống kê/doanh thu admin không còn số liệu test. Ghi kết quả vào `qa/cleanup/report-<giờ>.md` và đánh dấu từng dòng manifest `✔ đã dọn`.
-Tùy chọn giữ lại tài khoản demo cho khách: điều phối ghi rõ id nào giữ, dev bỏ qua các id đó và ghi chú.
+Tùy chọn giữ lại tài khoản demo cho khách: điều phối ghi rõ id nào giữ, dev bỏ qua các id đó và ghi chú (bản ghi `DEMO keep` luôn được giữ).
+
+**Trước khi chụp ảnh store** (`local`/`server-new`): dev xoá hoặc ẩn bản ghi `ZQA_` hiện ở các màn sẽ chụp theo các bước trên, bỏ qua `DEMO keep`.

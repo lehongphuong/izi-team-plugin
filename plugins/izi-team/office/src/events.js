@@ -2,7 +2,7 @@
 // Không phụ thuộc DOM: chạy được trong trình duyệt và trong node (test).
 // Luật ghép: xem office/FIELDS.md.
 (function (G) {
-  const TEAM = ['pm', 'ba', 'qa-mobile', 'qa-web', 'qa-e2e', 'designer', 'dev', 'reviewer', 'devops', 'release'];
+  const TEAM = ['pm', 'ba', 'qa-mobile', 'qa-web', 'qa-e2e', 'designer', 'dev', 'reviewer', 'devops', 'release', 'store-review', 'demo-data'];
   // nhân vật phụ cho lượt chạy song song cùng vai (chuyến fix nhiều dev, 2 qa-mobile Android ∥ iOS, 2 reviewer…)
   const SLOTS = { 'dev': ['dev#2', 'dev#3', 'dev#4', 'dev#5'], 'qa-mobile': ['qa-mobile#2'], 'qa-web': ['qa-web#2'], 'reviewer': ['reviewer#2'] };
   const EXTRA = [].concat.apply([], Object.keys(SLOTS).map(k => SLOTS[k]));
@@ -174,7 +174,7 @@
       if (m) {
         let body = '', j = i + 1;
         for (; j < lines.length && !/^\s*#{1,4}\s/.test(lines[j]); j++) body += lines[j] + '\n';
-        const who = (body.match(/\b(qa-mobile|qa-web|qa-e2e|designer|ba|dev|devops|reviewer|release)\s*:/) || [])[1] || null;
+        const who = (body.match(/\b(store-review|demo-data|qa-mobile|qa-web|qa-e2e|designer|ba|dev|devops|reviewer|release)\s*:/) || [])[1] || null;
         out.set(m[1], { id: m[1], by: who, text: m[2].replace(/[—–-]\s*RESOLVED\s*$/i, '').trim(), resolved: /RESOLVED/i.test(m[2]) || /^\s*-\s*RESOLVED/mi.test(body), raw: body });
       }
     }

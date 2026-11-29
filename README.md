@@ -35,10 +35,12 @@ Bạn dùng Claude Code làm xong một app mobile + web admin. App chạy, như
           ├─ 🧑‍🔬 qa-mobile   test app trên emulator (mobile-mcp): chức năng · edge case · UI · UX
           ├─ 👩‍💻 qa-web      test web admin trên trình duyệt (playwright): chức năng · phân quyền · UI
           ├─ 🕵️ qa-e2e      luồng chéo mobile ↔ web ↔ DB (khách đặt đơn → admin duyệt → tài xế nhận)
-          ├─ 🎨 designer    chấm giao diện app từng màn, quy chuẩn thiết kế, thiết kế lại trang chủ (spec + mockup), duyệt lại sau khi sửa
+          ├─ 🎨 designer    chấm giao diện app từng màn, chốt màu chủ đạo + bắt sửa màn đơn điệu, thiết kế lại trang chủ (spec + mockup), duyệt lại sau khi sửa
+          ├─ 🧺 demo-data   tìm dữ liệu thật ngoài đời đúng ngành, nạp bộ dữ liệu demo ít mà đúng và đẹp (để test, chụp ảnh store, cho reviewer xem)
           ├─ 👨‍💻 dev         fix theo nguyên nhân gốc; gỡ kẹt cho QA: tạo tài khoản, lấy OTP, seed, mock
           ├─ 🧐 reviewer    đọc diff trước khi deploy: APPROVE / REQUEST_CHANGES
           ├─ 🧑‍🔧 devops      dựng môi trường, deploy server dev, rebuild app, smoke test
+          ├─ 🏪 store-review soát app theo luật App Store + Google Play trước khi nộp, soạn listing · ghi chú reviewer · ảnh chụp store
           └─ 🚀 release     sạch bug → web admin deploy production, app nộp CH Play + App Store (+ RELEASE_NOTES)
 ```
 
@@ -48,21 +50,40 @@ Mỗi vai là một sub agent với context riêng. Điều phối chỉ giữ t
 
 QA bắt được lỗi vỡ layout nhưng không làm app đẹp lên. Designer làm phần đó, cho app mobile:
 
-1. **Quy chuẩn** `qa/DESIGN_SYSTEM.md` — chốt bảng màu (giữ màu thương hiệu sẵn có), thang chữ ≤6 bậc, lưới khoảng cách 4/8, bo góc, nút/ô nhập/card… dựa trên theme có sẵn trong code, kèm file theme gốc phải sửa để áp dụng toàn app một lần.
-2. **Chấm từng màn** `qa/DESIGN_REVIEW.md` (1–5 điểm, "khách nhìn lần đầu nghĩ gì"), chọn 3 màn xấu nhất.
+1. **Quy chuẩn** `qa/DESIGN_SYSTEM.md` — chốt **màu chủ đạo** (lấy từ logo/icon; primary đang là màu mặc định của framework như xanh Flutter #2196F3 hay tím Material #6750A4 thì đổi sang màu hợp ngành) và **bảng màu đầy đủ**: accent, 4–6 màu phụ cho danh mục, gradient thương hiệu, nền ngả màu, chip trạng thái có màu; thang chữ ≤6 bậc, lưới khoảng cách 4/8, bo góc, nút/ô nhập/card… dựa trên theme có sẵn trong code, kèm file theme gốc phải sửa để áp dụng toàn app một lần.
+2. **Chấm từng màn** `qa/DESIGN_REVIEW.md` (1–5 điểm, "khách nhìn lần đầu nghĩ gì", nhãn màu `đơn điệu | ổn | nổi bật`), chọn 3 màn xấu nhất. Màn đơn điệu (trắng-xám, icon xám, màu chỉ ở một nút) **bắt buộc thành bug** kèm hex/token cụ thể — trang chủ phải có ≥3 vùng màu và điểm nhấn màu lớn trước khi cuộn.
 3. **Thiết kế lại trang chủ** (bắt buộc) + tối đa 3 màn xấu nhất: spec `qa/design/home.md` đủ chi tiết từng section (khoảng cách, màu, chữ, trạng thái rỗng/đang tải) và **mockup `qa/design/home.html`** (khung 390×844, mở bằng trình duyệt để xem đích đến).
 4. Ghi thành bug `ui` với giá trị cụ thể (không có "làm đẹp hơn") → dev sửa theo chuyến như bug khác, ưu tiên theme gốc → trang chủ.
 5. **Duyệt lại** từ ảnh QA chụp sau khi sửa: đạt mới `done`. Vòng lặp chỉ dừng khi trang chủ được duyệt ≥4/5.
 
-Designer làm việc trên ảnh QA đã chụp nên không tranh máy ảo với QA. Báo cáo cuối có điểm giao diện trước → sau.
+Designer làm việc trên ảnh QA đã chụp nên không tranh máy ảo với QA. Ảnh phải chụp khi đã có dữ liệu demo (màn rỗng không chấm được). Báo cáo cuối có điểm giao diện trước → sau.
+
+## 🧺 Demo-data — dữ liệu ít mà đúng và đẹp
+
+App rỗng hoặc đầy `ZQA_test 01` thì test không thấy lỗi hiển thị, ảnh chụp store xấu, reviewer Apple không có gì để xem. `demo-data` làm việc này:
+- Đọc schema + màn hình để biết cần gì, rồi **tìm dữ liệu thật ngoài đời** đúng ngành (WebSearch/WebFetch vài trang công khai: tên món/sản phẩm phổ biến, giá thị trường, khu vực) — viết lại mô tả, không chép, không thương hiệu của bên khác.
+- **Vừa đủ**: mỗi danh sách 6–10 mục, 4–8 danh mục, tài khoản demo có đơn ở mọi trạng thái, thống kê 14–30 ngày — tổng 30–80 bản ghi.
+- Ảnh chỉ từ Unsplash/Pexels/Pixabay (ghi nguồn), đúng tỉ lệ khung, ≤300KB, upload qua chính app.
+- Nạp qua API → web admin → seed, kèm `qa/demo/load.sh` nạp lại được (reset DB, môi trường mới, production cho reviewer). Không mang tiền tố `ZQA_` nhưng được theo dõi bằng id (`DEMO keep`), bước dọn dữ liệu test không xoá. `server-live`: chỉ dữ liệu riêng của tài khoản demo.
+
+## 🏪 Store-review — soát luật CH Play + App Store trước khi nộp
+
+Trước khi release nộp store, `store-review` đọc bản mới nhất của App Review Guidelines và chính sách Google Play (WebFetch), rồi soát cả code lẫn app chạy thật:
+- **Apple**: 2.1 (app đầy đủ, tài khoản demo, ghi chú reviewer), 2.3 metadata, 3.1.1 mua trong app, 4.2 tối thiểu chức năng, 4.8 Sign in with Apple, 5.1.1 xoá tài khoản trong app + chuỗi quyền, ATT, privacy manifest, 1.2 UGC (báo cáo + chặn)…
+- **Google Play**: targetSdk, xoá tài khoản (trong app + link web), Data safety, quyền nhạy cảm + prominent disclosure, Play Billing, App access, quy tắc 12 tester × 14 ngày cho tài khoản cá nhân mới…
+- Lỗi chắc bị từ chối → bug `high` vào chuyến fix; việc chỉ làm được trên console → danh sách cho bạn.
+- Soạn bộ store `qa/release/store/`: `listing.md` (tên, mô tả ngắn/dài đúng giới hạn ký tự), `APP_REVIEW_NOTES.md`, `PRIVACY_ANSWERS.md` (Data safety + App Privacy), `screenshots/` chụp với dữ liệu demo.
+- Kết luận ở `qa/STORE_REVIEW.md`: `ĐẠT` / `CHƯA ĐẠT` / `ĐẠT, CÒN VIỆC NGƯỜI DÙNG`. Release chỉ nộp khi đạt.
 
 ## Vòng lặp
 
 ```
 Bước 0   hỏi 1 lần: môi trường + quyền deploy  →  ba ∥ devops ∥ dev chuẩn bị (emulator/simulator chạy nền)
+         → demo-data nạp dữ liệu demo đẹp ngay khi có môi trường + tài khoản admin
 Bước 1   qa-web ∥ qa-mobile#Android ∥ qa-mobile#iOS  →  qa-e2e khi có thiết bị rảnh
          (ghi bug + bằng chứng vào qa/ NGAY; cái đã pass lưu thành test tự động qa/auto/)
-         designer chấm UI trên ảnh QA vừa chụp (không giành máy ảo) → thiết kế lại trang chủ → bug ui
+         designer chấm UI trên ảnh QA vừa chụp (không giành máy ảo) → màu chủ đạo, màn đơn điệu, thiết kế lại trang chủ → bug ui
+         store-review soát tĩnh luật store sau vòng 1 → bug [Store] vào chuyến sớm
 Bước 2   QA kẹt gì? → dev (OTP, tài khoản, data) / devops (server) gỡ → giao lại QA tiếp
 Bước 3   lập CHUYẾN fix T1: gom bug urgent/high/medium (mặc định), chia nhóm không đụng file nhau
 Bước 4   tối đa 5 dev fix SONG SONG, mỗi dev một worktree → nhánh fix/BUG-xxx
@@ -70,9 +91,10 @@ Bước 4.5 reviewer duyệt cả chuyến một lượt (kiểm luôn xung đ�
 Bước 5   devops ghép tất cả → deploy MỘT lần → build app MỘT lần (nếu có đổi mobile) → in_review
 Bước 6   QA retest MỘT lượt song song → done / reopened (vào chuyến sau); bug ui của designer: QA chụp ảnh sau sửa, designer duyệt
          ↳ trong lúc chuyến T1 deploy/retest, chuyến T2 đã bắt đầu fix
-Bước 7   còn bug trong mức fix hoặc có bug mới? → quay lại (tối đa 8 vòng)
+Bước 7   còn bug trong mức fix hoặc có bug mới? → quay lại (tối đa 8 vòng); store-review soát đủ trên build cuối
 Bước 7.5 còn bug ngoài mức fix (vd low)? → hỏi bạn: fix luôn hay dừng build bản phát hành
-Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → hỏi bạn phạm vi phát hành → release deploy web + nộp store
+Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → hỏi bạn phạm vi phát hành
+         → demo-data nạp tài khoản demo trên production → release deploy web + nộp store (dùng bộ store của store-review)
 ```
 
 ## 🏗 Làm dự án mới từ yêu cầu — `/team-build`
@@ -205,7 +227,9 @@ qa/
   BRIEF.md                   tóm tắt ngắn cho agent dev/reviewer/retest
   auto/                      test tự động chạy lại mỗi vòng (api-smoke.sh, web/*.spec.ts)
   TEST_DATA_MANIFEST.md      (server-live) mọi bản ghi test đã tạo, để dọn
-  release/                   AAB/IPA/web build + RELEASE_NOTES.md + store/ (có gì mới, ghi chú reviewer)
+  release/                   AAB/IPA/web build + RELEASE_NOTES.md + store/ (listing, ghi chú reviewer, trả lời quyền riêng tư, ảnh chụp)
+  STORE_REVIEW.md            kết luận soát luật App Store + Google Play, việc bạn cần làm trên console
+  DEMO_DATA.md · demo/       dữ liệu demo đã nạp (id, nguồn, giấy phép ảnh) + load.sh nạp lại
   STORE.md                   package/bundle id, track, URL production, đường dẫn khoá (không chứa bí mật)
   PROJECT_CONTEXT.md · TEST_PLAN.md · TEST_ACCOUNTS.md · TEST_CASES.md · UI_REVIEW.md · UX_REVIEW.md · FINAL_REPORT.md
 ```
@@ -263,7 +287,7 @@ Có thể ghép: `/team server-live all no-release`.
 - Android: track `internal` / `closed` / `production`, hoặc chỉ build;
 - iOS: TestFlight, gửi xét duyệt, hoặc chỉ build.
 
-Không ai trả lời thì mặc định: không deploy web, Android lên internal, iOS lên TestFlight. Release kiểm trước các lỗi hay bị store từ chối (xoá tài khoản trong app, báo cáo/chặn UGC, Sign in with Apple, chuỗi quyền, backend production), soạn sẵn "Có gì mới" và ghi chú cho reviewer.
+Không ai trả lời thì mặc định: không deploy web, Android lên internal, iOS lên TestFlight. `store-review` soát trước theo luật App Store + Google Play và soạn bộ store (listing, ghi chú reviewer, ảnh chụp); release chỉ nộp khi `qa/STORE_REVIEW.md` đạt, và viết "Có gì mới".
 
 Bạn cần chuẩn bị một lần:
 - **App Store Connect API key:** đặt file `AuthKey_<ID>.p8` ở `~/.appstoreconnect/private_keys/`. Trong phiên Claude, Xcode không đọc được tài khoản Apple đã đăng nhập, nên phải dùng key.
@@ -298,6 +322,8 @@ Bạn cần chuẩn bị một lần:
   | qa-mobile, qa-web, qa-e2e | Sonnet 5.5 · medium | 150K |
   | designer | Opus 5.5 · high | 150K |
   | reviewer | Opus 5.5 · high | – |
+  | store-review | Opus 5.5 · medium | 150K |
+  | demo-data | Sonnet 5.5 · medium | 150K |
   | devops, release | Sonnet 5.5 · medium (devops kẹt 2 lần → PM giao lại bằng Opus) | – |
   | ba, dev | Opus 5.5 · medium (bug `ui` theo spec designer → PM giao dev bằng Sonnet) | – |
   | PM (phiên chính) | theo `/model` của bạn — khuyên Opus 5.5 medium | 200K (`/team-setup` ghi `autoCompactWindow`) |
@@ -334,7 +360,7 @@ plugins/izi-team/
   skills/team-setup/                 /team-setup
   skills/team-office/                /team-office
   skills/qa-playbook/                checklist + TRACKER.md
-  agents/                            ba · qa-mobile · qa-web · qa-e2e · designer · dev · reviewer · devops · release
+  agents/                            ba · qa-mobile · qa-web · qa-e2e · designer · demo-data · dev · reviewer · devops · store-review · release
   hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
   scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh · device.sh · archive.sh
   office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/

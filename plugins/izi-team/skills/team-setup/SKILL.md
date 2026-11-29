@@ -11,7 +11,7 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
   "autoCompactWindow": 200000,
   "permissions": {
     "allow": [
-      "Read", "Glob", "Grep", "Write", "Edit", "MultiEdit", "Agent",
+      "Read", "Glob", "Grep", "Write", "Edit", "MultiEdit", "Agent", "WebFetch", "WebSearch",
       "Bash(git *)", "Bash(npm *)", "Bash(npx *)", "Bash(yarn *)", "Bash(pnpm *)",
       "Bash(flutter *)", "Bash(dart *)", "Bash(./gradlew *)", "Bash(xcodebuild *)", "Bash(xcrun *)",
       "Bash(adb *)", "Bash(emulator *)", "Bash(avdmanager *)", "Bash(sdkmanager --list*)", "Bash(docker *)", "Bash(docker-compose *)", "Bash(make *)", "Bash(pm2 *)",

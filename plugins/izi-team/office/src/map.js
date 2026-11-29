@@ -17,11 +17,11 @@
     '.............DDDD.............', // 8  bàn PM
     '...................DDDDDDDDDD.', // 9  bàn dài DEV 2: dev#2..#5 + reviewer#2 (chỉ có người khi chạy song song)
     'KK.DDD..............c.c.c.c.c.', // 10 kệ tài liệu + bàn BA | ghế DEV 2
-    'KK..c...DDD...................', // 11 bàn designer (studio)
-    '.........c....................', // 12 ghế designer
+    'KK..c...DDD.DDD...............', // 11 bàn designer (studio) | bàn demo-data
+    '.........c...c................', // 12 ghế designer | ghế demo-data
     'MM..FP...............DDD.SSS..', // 13 pantry (máy cà phê, tủ lạnh, cây) | bàn devops + tủ server
-    '.hOh......DDD.........c..SSS..', // 14 bàn tròn 2 ghế | bàn release | ghế devops
-    'P..........c.....X............', // 15 ghế release, thùng hàng cạnh cửa
+    '.hOh..DDD.DDD.........c..SSS..', // 14 bàn tròn 2 ghế | bàn store-review | bàn release | ghế devops
+    'P......c...c.....X............', // 15 ghế store-review, ghế release, thùng hàng cạnh cửa
     'WWWWWWWWWWWWWWddWWWWWWWWWWWWWW', // 16 cửa ra
   ];
   const W = 30, H = 17, TILE = 16;
@@ -49,6 +49,8 @@
     'dev#5':       { seat: [26, 10], face: 'up', visit: [27, 11], visitFace: 'up', desk: [25, 9, 3], name: 'Dev 5' },
     'reviewer#2':  { seat: [28, 10], face: 'up', visit: [29, 11], visitFace: 'up', desk: [27, 9, 3], name: 'Reviewer 2' },
     'designer':    { seat: [9, 12], face: 'up', visit: [10, 12], visitFace: 'left', desk: [8, 11, 3], name: 'Designer' },
+    'demo-data':   { seat: [13, 12], face: 'up', visit: [14, 12], visitFace: 'left', desk: [12, 11, 3], name: 'Demo Data' },
+    'store-review': { seat: [7, 15], face: 'up', visit: [8, 15], visitFace: 'left', desk: [6, 14, 3], name: 'Store Review' },
     'guest':     { seat: [17, 12], face: 'down', visit: [18, 12], visitFace: 'left', desk: null, name: 'Khách' },
   };
   const SPOTS = {
@@ -71,14 +73,14 @@
     { x: 19, y: 2, w: 9, h: 4, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV', lx: 19.3, ly: 5.4 },
     { x: 11, y: 7, w: 8, h: 3, kind: 'rug', c: '#8a3b3b', c2: '#c9a24a', label: '', lx: 0, ly: 0 },
     { x: 18, y: 9, w: 12, h: 2, kind: 'carpet', c: '#4f8a66', c2: '#477d5c', label: 'DEV 2', lx: 18.2, ly: 9.3 },
-    { x: 7, y: 10, w: 5, h: 3, kind: 'carpet', c: '#a8577a', c2: '#9a4d6f', label: 'STUDIO', lx: 7.2, ly: 10.2 },
+    { x: 7, y: 10, w: 9, h: 3, kind: 'carpet', c: '#a8577a', c2: '#9a4d6f', label: 'STUDIO', lx: 7.2, ly: 10.2 },
     { x: 0, y: 9, w: 7, h: 4, kind: 'carpet', c: '#8a6a4a', c2: '#7d5f42', label: 'LIBRARY', lx: 2.3, ly: 9.3 },
     { x: 19, y: 12, w: 11, h: 4, kind: 'metal', c: '#7d8796', c2: '#6f7988', label: 'OPS', lx: 19.3, ly: 12.2 },
     { x: 0, y: 13, w: 6, h: 3, kind: 'tiles', c: '#e9dcc4', c2: '#d8c7a8', label: 'PANTRY', lx: 1.4, ly: 15.5 },
-    { x: 9, y: 13, w: 6, h: 3, kind: 'carpet', c: '#a08a4a', c2: '#937e42', label: 'SHIP', lx: 12.6, ly: 15.4 },
+    { x: 6, y: 13, w: 9, h: 3, kind: 'carpet', c: '#a08a4a', c2: '#937e42', label: 'SHIP', lx: 12.6, ly: 15.4 },
   ];
   // vùng sáng đèn trần (tâm, bán kính theo ô)
-  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [9.5, 11.5, 4], [21, 9.5, 4], [26, 9.5, 4], [15.5, 3.5, 4], [2.5, 14, 4], [12, 14.5, 4], [23, 14, 5]];
+  const LAMPS = [[3, 3.5, 5], [6, 3.5, 4], [10, 3.5, 5], [21, 3.5, 5], [25, 3.5, 5], [14.5, 8, 5], [3, 11, 4.5], [9.5, 11.5, 4], [13.5, 11.5, 3.5], [21, 9.5, 4], [26, 9.5, 4], [15.5, 3.5, 4], [2.5, 14, 4], [12, 14.5, 4], [7.5, 14.5, 3.5], [23, 14, 5]];
   const TRAYS = { dev: [23, 3], reviewer: [23, 3], devops: [23, 13] };
   G.MAP = { ROWS, W, H, TILE, walkable, ROLES, SPOTS, KANBAN, CLOCK, TRAYS, WINDOWS, ZONES, LAMPS };
 })(typeof window !== 'undefined' ? (window.IZI = window.IZI || {}) : (globalThis.IZI = globalThis.IZI || {}));

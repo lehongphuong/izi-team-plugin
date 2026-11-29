@@ -7,7 +7,7 @@
   const FCOL = { todo: 0, blocked: 0, in_progress: 1, in_review: 2, approved: 2, merged: 3 };
   const FCLR = { must: '#2f6fd6', optional: '#9aa0a8', should: '#7aa7e8', could: '#9aa0a8', blocked: '#e33b3b' };
   const FNAMES = ['TODO', 'DEV', 'REVIEW', 'MERGED'], FHEAD = ['#9aa0a8', '#f0a040', '#8a5cd6', '#5ac07a'];
-  const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual', 'designer': 'wide' };
+  const MONITOR = { 'qa-web': 'wide', 'qa-e2e': 'dual', 'designer': 'wide', 'store-review': 'dual' };
 
   function Renderer(canvas, engine, director) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
