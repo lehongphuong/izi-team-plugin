@@ -130,5 +130,34 @@ if command -v git >/dev/null 2>&1; then
   ok "sau archive: state-trim không đổi gì" 'cmp -s "$ROOT/s9" "$T/qa/STATE.md" && [ ! -e "$T/qa/STATE_LOG.md" ]'
 fi
 
+# 10. archive.sh: blocker dạng mục `## BLK-xx … RESOLVED`, bằng chứng lẻ, qa/ui/, bản build cũ
+T=$ROOT/t10; make_state "$T" 5
+mkdir -p "$T/qa/evidence/screens" "$T/qa/evidence/store" "$T/qa/evidence/BUG-001" "$T/qa/evidence/round2" "$T/qa/ui/before" "$T/qa/builds" "$T/qa/bugs"
+echo x > "$T/qa/evidence/screens/home.png"; echo x > "$T/qa/evidence/store/1.png"; echo x > "$T/qa/evidence/BUG-001/a.png"
+echo x > "$T/qa/evidence/round2/r.png"; echo x > "$T/qa/evidence/T21-api-smoke.txt"; echo x > "$T/qa/ui/before/b.png"
+printf 'status: open\n' > "$T/qa/bugs/BUG-001-x.md"
+for v in 1 2 3; do echo "$v" > "$T/qa/builds/app-vc$v.apk"; touch -t 20260101010$v "$T/qa/builds/app-vc$v.apk"; done
+cat > "$T/qa/BLOCKERS.md" <<'B'
+# BLOCKERS
+
+## BLK-01 — build lỗi — RESOLVED
+- chi tiết 1
+
+## BLK-02 — push FCM — RESOLVED (Android; iOS chờ APNs key)
+- còn iOS
+
+## BLK-03 — SSH bị chặn
+- đang chờ
+
+- [x] BLK-04 | RESOLVED | ok
+- [ ] BLK-05 | mở
+B
+(cd "$T" && git init -q . && bash "$ARCH" >/dev/null 2>&1)
+RUN=$(ls -d "$T"/qa/runs/*-dot* 2>/dev/null | head -1)
+ok "archive: BLOCKERS cất BLK-01 + dòng [x], giữ BLK-02/03 + [ ]" 'grep -q "BLK-01" "$RUN/BLOCKERS.md" && grep -q "BLK-04" "$RUN/BLOCKERS.md" && ! grep -q "BLK-01\|BLK-04\|chi tiết 1" "$T/qa/BLOCKERS.md" && grep -q "BLK-02" "$T/qa/BLOCKERS.md" && grep -q "BLK-03" "$T/qa/BLOCKERS.md" && grep -q "BLK-05" "$T/qa/BLOCKERS.md"'
+ok "archive: evidence lẻ + qa/ui vào evidence.tar.gz" '[ ! -e "$T/qa/evidence/round2" ] && [ ! -e "$T/qa/evidence/T21-api-smoke.txt" ] && [ ! -e "$T/qa/ui" ] && tar -tzf "$RUN/evidence.tar.gz" | grep -q "evidence/round2/r.png" && tar -tzf "$RUN/evidence.tar.gz" | grep -q "evidence/ui/before/b.png"'
+ok "archive: giữ screens/, store/, bằng chứng bug còn mở" '[ -f "$T/qa/evidence/screens/home.png" ] && [ -f "$T/qa/evidence/store/1.png" ] && [ -f "$T/qa/evidence/BUG-001/a.png" ]'
+ok "archive: builds chỉ còn bản mới nhất" '[ "$(ls "$T/qa/builds" | tr "\n" " ")" = "app-vc3.apk " ] && grep -qxF "qa/builds/" "$T/.gitignore"'
+
 if [ $pass -eq $total ]; then echo "PASS $pass/$total"; exit 0; fi
 echo "FAIL $((total-pass))/$total (PASS $pass/$total)"; exit 1

@@ -9,9 +9,10 @@
 #   DESIGN_REVIEW, design/, auto/, BUGS.md, bugs/, evidence/screens/, evidence của bug CÒN MỞ, FINAL_REPORT (bản mới nhất),
 #   STORE.md, SPEC/FEATURES/features/ (dự án team-build), STATE.md (rút gọn Nhật ký).
 # CẤT vào qa/runs/<id>/: bản chụp STATE.md + FINAL_REPORT.md + RELEASE_NOTES.md, STATE_LOG.md (chuyển hẳn), retest/ (và RETEST_*.md kiểu cũ),
-#   reviews/, UI_REVIEW, UX_REVIEW, cleanup/, blocker đã xong ([x]), TEST_DATA_MANIFEST (khi không còn dòng chưa dọn),
-#   evidence của bug đã đóng (done/wontfix/cannot_reproduce) → nén thành evidence.tar.gz.
-# XOÁ: qa/.ids/*, qa/.playwright/* (file tạm).
+#   reviews/, UI_REVIEW, UX_REVIEW, cleanup/, blocker đã xong ([x] hoặc mục `## BLK-xx … RESOLVED`), TEST_DATA_MANIFEST
+#   (khi không còn dòng chưa dọn), evidence của bug đã đóng (done/wontfix/cannot_reproduce) + bằng chứng lẻ trong evidence/
+#   (mọi thứ trừ screens/, store/, BUG-xxx) + qa/ui/ → nén thành evidence.tar.gz.
+# XOÁ: qa/.ids/*, qa/.playwright/* (file tạm), bản build cũ trong qa/builds/ (mỗi loại apk/aab/ipa giữ bản mới nhất).
 # Ngoài qa/ chỉ đụng .gitignore (thêm dòng còn thiếu cho file tạm/lưu trữ nặng, không xoá dòng nào).
 # In dòng cuối `ARCHIVE: qa/runs/<id> · …` (hoặc `ARCHIVE: skip — …`).
 set -u
@@ -62,13 +63,17 @@ if [ -f "$M" ]; then
   else mv_in "$M" .; fi
 fi
 
-# 4. BLOCKERS: dòng đã xong `- [x]` → cất; dòng còn mở giữ lại
+# 4. BLOCKERS: đã xong → cất; còn mở giữ lại. Hai kiểu ghi: dòng `- [x] …`, hoặc cả mục `## BLK-xx … RESOLVED`
+#    (mục có chữ chờ/còn/pending/TODO trong tiêu đề coi là còn mở một phần → giữ).
 B=qa/BLOCKERS.md
-if [ -f "$B" ] && grep -q '^- \[[xX]\]' "$B"; then
-  if [ $DRY = 1 ]; then echo "  · cất $(grep -c '^- \[[xX]\]' "$B") blocker đã xong từ $B"
+BLK_AWK='/^#+ /{ sec = ($0 ~ /^## BLK-/ && $0 ~ /RESOLVED/ && $0 !~ /(chờ|còn|[Pp]ending|TODO)/) }
+  { done_line = sec || ($0 ~ /^- \[[xX]\]/) }'
+nblk=0; [ -f "$B" ] && nblk=$(awk "$BLK_AWK"' done_line && (/^- \[[xX]\]/ || /^## BLK-/) { n++ } END { print n+0 }' "$B")
+if [ "$nblk" -gt 0 ]; then
+  if [ $DRY = 1 ]; then echo "  · cất $nblk blocker đã xong từ $B"
   else
-    grep '^- \[[xX]\]' "$B" > "$D/BLOCKERS.md"
-    grep -v '^- \[[xX]\]' "$B" > "$B.tmp" && mv "$B.tmp" "$B"
+    awk -v out="$D/BLOCKERS.md" -v keep="$B.tmp" "$BLK_AWK"' { if (done_line) print > out; else print > keep }' "$B"
+    [ -f "$B.tmp" ] && mv "$B.tmp" "$B" || : > "$B"
   fi
   moved=$((moved+1))
 fi
@@ -86,8 +91,30 @@ for d in qa/evidence/BUG-*; do
     *) kept_ev=$((kept_ev+1)) ;;
   esac
 done
-if [ $ev -gt 0 ] && [ $DRY = 0 ]; then
+# 5b. Bằng chứng lẻ ngoài BUG-xxx (round2/, e2e-v3/, retest-<sha>/, T21-api-smoke.txt…) và qa/ui/ (before/after/compare)
+#     → cùng nén. Giữ evidence/screens/ (designer dùng lại) và evidence/store/ (ảnh store).
+extra=0
+for p in qa/evidence/*; do
+  [ -e "$p" ] || continue
+  case "$(basename "$p")" in screens|store|BUG-*) continue ;; esac
+  run mkdir -p "$D/evidence"; run mv "$p" "$D/evidence/"; extra=$((extra+1))
+done
+if nonempty_dir qa/ui; then run mkdir -p "$D/evidence"; run mv qa/ui "$D/evidence/ui"; extra=$((extra+1)); fi
+moved=$((moved+extra))
+if [ $((ev+extra)) -gt 0 ] && [ $DRY = 0 ]; then
   tar -czf "$D/evidence.tar.gz" -C "$D" evidence && rm -rf "$D/evidence"
+fi
+
+# 5c. qa/builds/: mỗi loại (apk/aab/ipa) giữ bản mới nhất, xoá bản cũ (build lại được từ git theo sha trong tên)
+old_builds=0
+if [ -d qa/builds ]; then
+  for ext in apk aab ipa; do
+    n=0
+    for f in $(ls -t qa/builds/*."$ext" 2>/dev/null); do
+      n=$((n+1)); [ $n -eq 1 ] && continue
+      run rm -f "$f"; old_builds=$((old_builds+1))
+    done
+  done
 fi
 
 # 6. File tạm
@@ -108,7 +135,7 @@ if [ -f "$S" ] && [ $DRY = 0 ]; then
 fi
 
 # 8. .gitignore của dự án: bổ sung dòng còn thiếu (dự án cài /team-setup bản cũ)
-GI_LINES="qa/bin/ qa/office/ qa/.ids/ qa/.playwright/ qa/.capacity qa/.devices qa/.browser-port qa/.agents/ qa/.pm-sessions qa/.pm-guard-off qa/release/ qa/backups/ qa/cleanup/deleted-* qa/runs/*/evidence.tar.gz qa/runs/*/cleanup/deleted-* qa/auto/web/test-results/ .izi-wt/"
+GI_LINES="qa/bin/ qa/office/ qa/.ids/ qa/.playwright/ qa/.capacity qa/.devices qa/.browser-port qa/.agents/ qa/.pm-sessions qa/.pm-guard-off qa/release/ qa/builds/ qa/backups/ qa/cleanup/deleted-* qa/runs/*/evidence.tar.gz qa/runs/*/cleanup/deleted-* qa/auto/web/test-results/ .izi-wt/"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ $DRY = 0 ]; then
   add=""; set -f   # không để shell bung dấu * thành tên file thật
   for l in $GI_LINES; do grep -qxF "$l" .gitignore 2>/dev/null || add="$add$l"$'\n'; done; set +f
@@ -119,4 +146,4 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ $DRY = 0 ]; then
 fi
 
 size=$([ -d "$D" ] && du -sh "$D" 2>/dev/null | cut -f1)
-echo "ARCHIVE: $D · $moved mục · evidence nén $ev bug (giữ $kept_ev bug còn mở) · ${size:-0}"
+echo "ARCHIVE: $D · $moved mục · evidence nén $ev bug + $extra mục lẻ (giữ $kept_ev bug còn mở) · xoá $old_builds bản build cũ · ${size:-0}"
