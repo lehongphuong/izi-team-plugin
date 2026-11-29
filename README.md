@@ -208,6 +208,8 @@ Xong lượt thì tắt iOS để nhường RAM cho build. App native tách riê
 - **Bug thuần API** được devops retest bằng curl ngay sau deploy → `done` luôn, không chờ QA.
 - **Không ai ngồi không:** sau mỗi báo cáo, điều phối điểm danh vai đang rảnh và giao việc làm được ngay (QA test khám phá/iOS/dark mode trong lúc chờ deploy, reviewer duyệt từng nhánh ngay khi dev xong, devops ghép sẵn + build trước, BA viết sẵn checklist retest, chia đủ dev khi còn bug). Chỉ được rảnh khi tài nguyên đang bị giữ, việc phụ thuộc bước chưa xong, hết việc, hoặc máy đang nặng — lý do ghi ở mục `Nhàn rỗi` trong `qa/STATE.md`.
 - **Không đứng máy:** trước khi giao, điều phối đo máy bằng `qa/bin/capacity.sh` (CPU, RAM trống, tải, máy ảo của dự án này/dự án khác) → số dev/agent tối đa theo cấu hình; máy nặng thì chỉ giao việc nhẹ, quá tải thì dừng giao. Mọi build/test (gradle, xcodebuild, flutter test, jest, tsc) chạy qua hàng đợi `qa/bin/heavy.sh` — 5 dev xong cùng lúc cũng chỉ chạy tối đa 1–4 build song song tùy máy (dùng chung giữa các dự án). Máy < 16 GB RAM chỉ bật một máy ảo một lúc. Khi quá tải, team chỉ tắt máy ảo của chính dự án.
+- **Điều phối gọn (0.6.0):** hook `pm-guard` chặn cứng điều phối tự làm tay (Chrome/máy ảo, build, sửa code, vòng lặp chờ file) — việc đó giao sub agent; tắt khi cần bằng `touch qa/.pm-guard-off`. Ngữ cảnh điều phối tự nén ở 200K (`autoCompactWindow`). `qa/STATE.md` giữ ≤16KB: nhật ký cũ tự chuyển sang `qa/STATE_LOG.md`.
+- **Chuyến to, model vừa sức:** mở chuyến khi ≥1 urgent / ≥3 high / ≥10 bug, mỗi dev tới 5 bug cùng vùng; bug UI/UX/low và nhánh chỉ sửa giao diện chạy Sonnet, bug logic/bảo mật/migration giữ Opus.
 - **Dùng lại agent:** retest được giao tiếp cho agent QA đang có (giữ đăng nhập, tab, app), agent đọc `qa/BRIEF.md` ngắn thay vì đọc lại toàn bộ tài liệu.
 
 ## Bug tracker nằm ngay trong repo
@@ -308,7 +310,7 @@ Bạn cần chuẩn bị một lần:
 | Kẹt OTP / tài khoản → quay sang hỏi bạn | QA ghi vào `qa/BLOCKERS.md`, test phần khác; điều phối giao `dev` vào server gỡ, rồi giao lại QA |
 | Hỏi quyền mỗi lệnh | `/team-setup` ghi allowlist |
 | Một phiên làm hết → đầy context → tóm tắt rồi nghỉ | việc nặng ở sub agent; điều phối chỉ đọc báo cáo ≤20 dòng |
-| Claude "thấy xong rồi" và kết thúc lượt | Stop hook chặn khi `qa/STATE.md` chưa `STATUS: DONE` |
+| Claude "thấy xong rồi" và kết thúc lượt | Stop hook chặn khi `qa/STATE.md` chưa `STATUS: DONE` và không còn agent nền nào chạy (còn agent chạy thì cho nghỉ, agent xong tự đánh thức) |
 | Phiên bị ngắt | `/team` đọc `qa/STATE.md` và chạy tiếp |
 
 **Nó chỉ dừng hỏi người thật khi:** chưa chọn được môi trường; repo không có thông tin server/DB/deploy; dịch vụ ngoài thật (thanh toán, SMS) không mock được và chặn luồng chính; một bug retest fail 3 lần; quá 8 vòng. Khi đó `qa/STATE.md` ghi `STATUS: NEED_HUMAN` kèm lý do.
@@ -362,8 +364,8 @@ plugins/izi-team/
   skills/team-office/                /team-office
   skills/qa-playbook/                checklist + TRACKER.md
   agents/                            ba · qa-mobile · qa-web · qa-e2e · designer · demo-data · dev · reviewer · devops · store-review · release
-  hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
-  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh · device.sh · archive.sh
+  hooks/hooks.json                   Stop (giữ vòng lặp) + pm-guard (chặn điều phối làm tay) + mọi tool/SubagentStart/Stop (văn phòng)
+  scripts/                           keep-going.sh · pm-guard.sh · state-trim.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh · device.sh · archive.sh · tests/
   office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/
 ```
 

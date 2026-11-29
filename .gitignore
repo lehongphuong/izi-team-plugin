@@ -7,3 +7,4 @@ qa/backups/
 qa/cleanup/deleted-*
 qa/.capacity
 .izi-wt/
+.claude/worktrees/
