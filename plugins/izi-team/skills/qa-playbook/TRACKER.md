@@ -16,16 +16,18 @@ qa/
     BUG-002/  ...
     screens/  mobile/<ten-man>.png   web/<ten-trang>.png     # ảnh review UI toàn bộ màn
   reviews/   BUG-001.md     # kết quả reviewer đọc diff
+  retest/    T3.md          # checklist retest của chuyến T3 (ba viết sẵn) + kết quả PASS/FAIL QA ghi vào
+  runs/      2026-11-29-dot1/   # lưu trữ một đợt đã xong (archive.sh) — xem mục LƯU TRỮ SAU MỖI ĐỢT
   auto/      api-smoke.sh  web/*.spec.ts   # test tự động chạy lại mỗi vòng (playbook "TEST TỰ ĐỘNG")
   .browser-mode            # headless (mặc định) | watch | headed — chế độ trình duyệt của QA
   .browser-port            # cổng Chrome dùng chung của dự án (chế độ watch, browser.sh ghi — không commit)
   .devices                 # máy ảo riêng của dự án: ANDROID_AVD/SERIAL/PORT, IOS_NAME/UDID (device.sh ghi — không commit)
-  bin/                     # heavy.sh · capacity.sh · device.sh (chép từ plugin mỗi lần /team chạy)
+  bin/                     # heavy.sh · capacity.sh · device.sh · archive.sh (chép từ plugin mỗi lần /team chạy — không commit)
   .playwright/             # file tạm của Playwright MCP (không commit)
   release/   RELEASE_NOTES.md  app-release.aab  web-<ver>.zip  store/ (có gì mới, ghi chú reviewer, kịch bản video)
   STORE.md   thông tin phát hành: package/bundle id, track, URL production, đường dẫn khoá (không chứa bí mật)
   TEST_DATA_MANIFEST.md    # server-live: mọi bản ghi test đã tạo (bảng, id, tạo lúc) để dọn
-  office/                  # events.jsonl + index.html của văn phòng theo dõi
+  office/                  # events.jsonl + index.html của văn phòng theo dõi (không commit)
   PROJECT_CONTEXT.md  TEST_PLAN.md  TEST_ACCOUNTS.md  TEST_CASES.md  ENV.md
   UI_REVIEW.md  UX_REVIEW.md  FINAL_REPORT.md
   DESIGN_SYSTEM.md         # designer: quy chuẩn màu/chữ/khoảng cách/thành phần + file theme gốc
@@ -39,6 +41,19 @@ qa/
   features/  FEAT-000-nen-mong.md  FEAT-001-dang-nhap.md ...
   reviews/   FEAT-001.md
 ```
+
+**Gốc `qa/` chỉ chứa các file có tên ở trên.** Việc/kết quả theo chuyến, theo vòng → thư mục con (`retest/T<n>.md`, `reviews/`, `evidence/`); không agent nào tạo file mới ở gốc (`RETEST_T21.md`, `NOTES_xxx.md`…). Cần loại file mới thì hỏi điều phối.
+
+## LƯU TRỮ SAU MỖI ĐỢT (`bash qa/bin/archive.sh`)
+Điều phối chạy ở cuối Bước 8 và đầu mỗi đợt mới (chạy lại trong cùng đợt thì tự bỏ qua). Mục tiêu: đợt sau chỉ đọc tài liệu còn dùng, không vấp `STATE`/retest/review cũ.
+| Nhóm | File | Xử lý |
+|---|---|---|
+| Tài liệu dùng lại | PROJECT_CONTEXT, BRIEF, ENV, TEST_ACCOUNTS, TEST_PLAN, TEST_CASES, DESIGN_SYSTEM, DESIGN_REVIEW, design/, auto/, BUGS.md, bugs/, evidence/screens/, STORE, STORE_REVIEW, DEMO_DATA, demo/, release/store/, SPEC/FEATURES/features/ | giữ ở `qa/`, commit |
+| Riêng của đợt | retest/, reviews/, UI_REVIEW, UX_REVIEW, cleanup/, blocker `- [x]`, TEST_DATA_MANIFEST (đã dọn hết) | chuyển vào `qa/runs/<ngày>-dot<n>/` |
+| Bản chụp | STATE.md, FINAL_REPORT.md, release/RELEASE_NOTES.md | chép vào `runs/…`; STATE ở gốc rút gọn mục Nhật ký, thêm `ARCHIVED_DOT` + `LAST_RUN` |
+| Bằng chứng bug đã đóng | evidence/BUG-xxx của bug done/wontfix/cannot_reproduce | nén `runs/…/evidence.tar.gz` (gitignore — chỉ ở máy), ghi một dòng Nhật ký vào file bug; bug đang mở giữ nguyên |
+| File tạm | .ids/, .playwright/ | xoá |
+Cần xem lại bằng chứng của bug đã đóng: `tar xzf qa/runs/<id>/evidence.tar.gz -C /tmp`. Bug đóng bị mở lại ở đợt sau → QA chụp bằng chứng mới vào `evidence/BUG-xxx/` như thường.
 
 ## Cấp ID
 `BUG-<3 chữ số>` tăng dần. Issue UI/UX cũng dùng BUG-xxx, phân biệt bằng `type`. Nhiều agent QA chạy song song nên phải giữ chỗ ID bằng `mkdir` (nguyên tử — hai agent không lấy trùng số):

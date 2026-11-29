@@ -198,6 +198,8 @@ qa/
   evidence/BUG-001/          screenshot đánh số, logcat, request/response
   evidence/screens/          ảnh review UI của MỌI màn mobile & web
   reviews/BUG-001.md         kết quả reviewer đọc diff
+  retest/T3.md               checklist retest của chuyến T3 + kết quả PASS/FAIL
+  runs/2026-11-29-dot1/      lưu trữ đợt đã xong: STATE + FINAL_REPORT + retest/reviews cũ + evidence.tar.gz
   BLOCKERS.md                QA đang kẹt gì → dev/devops gỡ
   STATE.md                   trạng thái vòng lặp, chuyến fix, phân thiết bị — phiên bị ngắt, gõ /team là chạy tiếp
   BRIEF.md                   tóm tắt ngắn cho agent dev/reviewer/retest
@@ -209,6 +211,8 @@ qa/
 ```
 
 Bug được ghi **ngay khi bắt được** (tái hiện 2 lần, có screenshot mới được tạo), không dồn cuối. Muốn đẩy thêm lên Plane: `/team plane`.
+
+**Xong một đợt, `qa/` tự gọn lại.** Cuối `/team` (và đầu mỗi đợt mới), `qa/bin/archive.sh` cất mọi thứ chỉ thuộc về đợt đó (retest, review, blocker đã gỡ, UI/UX review, bản chụp STATE/FINAL_REPORT) vào `qa/runs/<ngày>-dot<n>/`, nén bằng chứng của bug đã đóng thành `evidence.tar.gz` (chỉ giữ ở máy, không commit). Gốc `qa/` chỉ còn tài liệu đợt sau dùng lại — PROJECT_CONTEXT, TEST_PLAN, TEST_ACCOUNTS, ENV, DESIGN_SYSTEM, `bugs/`, `auto/` — nên lần `/team` sau đọc ít hơn và không nhầm việc cũ thành việc dở. File tạm (`qa/bin/`, `qa/office/`, `.ids`, `.playwright`) nằm trong `.gitignore`; script tự bổ sung dòng còn thiếu cho dự án đã cài bằng bản cũ. Cất tay bất cứ lúc nào: `bash qa/bin/archive.sh --dry-run` để xem trước.
 
 ## 🏢 Văn phòng theo dõi
 
@@ -332,7 +336,7 @@ plugins/izi-team/
   skills/qa-playbook/                checklist + TRACKER.md
   agents/                            ba · qa-mobile · qa-web · qa-e2e · designer · dev · reviewer · devops · release
   hooks/hooks.json                   Stop (giữ vòng lặp) + mọi tool/SubagentStart/Stop (văn phòng)
-  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh · device.sh
+  scripts/                           keep-going.sh · log-event.sh · office.sh · browser.sh · playwright-mcp.sh · capacity.sh · heavy.sh · device.sh · archive.sh
   office/                            src/ (mã nguồn) · index.html, hub.html (bản build) · server.py · fixtures/ · test/
 ```
 

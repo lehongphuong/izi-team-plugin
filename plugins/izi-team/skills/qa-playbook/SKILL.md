@@ -148,7 +148,7 @@ qa/auto/
   README.md               # cách chạy, biến môi trường, tài khoản dùng (tham chiếu TEST_ACCOUNTS.md)
 ```
 - `api-smoke.sh`: đăng nhập từng vai lấy token → kiểm mã HTTP + trường JSON cho các API chính, phân quyền (vai thấp gọi API vai cao phải 401/403), IDOR, các bug API đã fix (mỗi bug 1 case `BUG-xxx`). Đọc URL/tài khoản từ `qa/ENV.md`/biến môi trường, không hardcode mật khẩu thật.
-- `web/*.spec.ts`: đăng nhập từng vai, mở các trang chính (không lỗi console, không 4xx/5xx), luồng chính của web, các bug web đã fix. `playwright.config.ts` đặt `use: { headless: true, channel: 'chrome', viewport: { width: 1440, height: 900 } }`, `reporter: 'line'`, `retries: 0`.
+- `web/*.spec.ts`: đăng nhập từng vai, mở các trang chính (không lỗi console, không 4xx/5xx), luồng chính của web, các bug web đã fix. `playwright.config.ts` đặt `use: { headless: true, channel: 'chrome', viewport: { width: 1440, height: 900 } }`, `reporter: 'line'`, `retries: 0`, `outputDir: 'test-results'` (nằm trong `qa/auto/web/`, đã gitignore — không để Playwright đổ `test-results/` ra gốc repo).
 - Chạy: `bash qa/auto/api-smoke.sh` · `WEB_URL=… npx -y -p @playwright/test playwright test -c qa/auto/web` (headless, không bật cửa sổ).
 - Test fail mà UI thật vẫn đúng (selector đổi do redesign) → sửa test, không ghi bug. Fail thật → ghi bug như bình thường.
 
