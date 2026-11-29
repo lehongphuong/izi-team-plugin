@@ -22,7 +22,8 @@ qa/
   .devices                 # máy ảo riêng của dự án: ANDROID_AVD/SERIAL/PORT, IOS_NAME/UDID (device.sh ghi — không commit)
   bin/                     # heavy.sh · capacity.sh · device.sh (chép từ plugin mỗi lần /team chạy)
   .playwright/             # file tạm của Playwright MCP (không commit)
-  release/   RELEASE_NOTES.md  app-release.apk  web-build.zip
+  release/   RELEASE_NOTES.md  app-release.aab  web-<ver>.zip  store/ (có gì mới, ghi chú reviewer, kịch bản video)
+  STORE.md   thông tin phát hành: package/bundle id, track, URL production, đường dẫn khoá (không chứa bí mật)
   TEST_DATA_MANIFEST.md    # server-live: mọi bản ghi test đã tạo (bảng, id, tạo lúc) để dọn
   office/                  # events.jsonl + index.html của văn phòng theo dõi
   PROJECT_CONTEXT.md  TEST_PLAN.md  TEST_ACCOUNTS.md  TEST_CASES.md  ENV.md

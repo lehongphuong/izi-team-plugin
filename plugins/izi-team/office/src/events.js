@@ -65,7 +65,7 @@
     ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng'],
     // giai đoạn build (skill team-build): "Đợt build" không bị khóa "Đợt" bắt nhầm vì sau "Đợt" phải là dấu ':'
     ['phase', 'GIAI\\s*Đo[ạa]n'], ['base', 'BASE'], ['stack', 'STACK'], ['waveOf', 'Đ[ợo]t\\s*build'], ['strict', 'BUILD_STRICT'],
-    ['platform', 'N[ỀềEe]N\\s*T[ẢảAa]NG']];
+    ['platform', 'N[ỀềEe]N\\s*T[ẢảAa]NG'], ['release', 'PH[ÁáAa]T\\s*H[ÀàAa]NH']];
   // các mục nhiều dòng PM ghi trong STATE.md (team/SKILL.md › qa/STATE.md)
   const SECTIONS = [['train', 'Chuy[ếe]n hi[ệe]n t[ạa]i'], ['queue', 'H[àa]ng đ[ợo]i chuy[ếe]n sau'], ['agents', 'Agent đang ch[ạa]y'],
     ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i'],

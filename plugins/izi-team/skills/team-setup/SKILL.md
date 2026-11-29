@@ -20,9 +20,9 @@ Làm lần lượt, không hỏi người dùng trừ khi file settings đã t�
       "Bash(php *)", "Bash(python *)", "Bash(python3 *)", "Bash(node *)", "Bash(go *)",
       "Bash(ls *)", "Bash(cat *)", "Bash(grep *)", "Bash(find *)", "Bash(tail *)", "Bash(head *)",
       "Bash(mkdir *)", "Bash(cp *)", "Bash(mv *)", "Bash(chmod *)", "Bash(sed *)", "Bash(jq *)", "Bash(zip *)", "Bash(unzip *)",
-      "Bash(fvm *)", "Bash(pod *)", "Bash(composer *)", "Bash(pip *)", "Bash(pip3 *)", "Bash(nest *)", "Bash(bash qa/auto/*)", "Bash(bash qa/bin/*)", "Bash(./scripts/*)", "Bash(bash scripts/*)",
+      "Bash(fvm *)", "Bash(pod *)", "Bash(fastlane *)", "Bash(bundle exec fastlane *)", "Bash(firebase *)", "Bash(flutterfire *)", "Bash(keytool *)", "Bash(gh repo view *)", "Bash(composer *)", "Bash(pip *)", "Bash(pip3 *)", "Bash(nest *)", "Bash(bash qa/auto/*)", "Bash(bash qa/bin/*)", "Bash(./scripts/*)", "Bash(bash scripts/*)",
       "mcp__plugin_izi-team_mobile-mcp__*", "mcp__plugin_izi-team_playwright__*", "mcp__plugin_izi-team_e2e-playwright__*",
-      "mcp__mobile-mcp__*", "mcp__playwright__*", "mcp__plane__*"
+      "mcp__mobile-mcp__*", "mcp__playwright__*", "mcp__plane__*", "mcp__claude-in-chrome__*"
     ],
     "deny": [ "Bash(rm -rf /*)", "Bash(git push --force*)", "Bash(*DROP DATABASE*)" ]
   }

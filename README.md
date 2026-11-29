@@ -39,7 +39,7 @@ Bạn dùng Claude Code làm xong một app mobile + web admin. App chạy, như
           ├─ 👨‍💻 dev         fix theo nguyên nhân gốc; gỡ kẹt cho QA: tạo tài khoản, lấy OTP, seed, mock
           ├─ 🧐 reviewer    đọc diff trước khi deploy: APPROVE / REQUEST_CHANGES
           ├─ 🧑‍🔧 devops      dựng môi trường, deploy server dev, rebuild app, smoke test
-          └─ 🚀 release     build APK/AAB/TestFlight/web + RELEASE_NOTES khi sạch bug
+          └─ 🚀 release     sạch bug → web admin deploy production, app nộp CH Play + App Store (+ RELEASE_NOTES)
 ```
 
 Mỗi vai là một sub agent với context riêng. Điều phối chỉ giữ trạng thái trong `qa/STATE.md` nên không bao giờ "đầy đầu".
@@ -72,7 +72,7 @@ Bước 6   QA retest MỘT lượt song song → done / reopened (vào chuyến
          ↳ trong lúc chuyến T1 deploy/retest, chuyến T2 đã bắt đầu fix
 Bước 7   còn bug trong mức fix hoặc có bug mới? → quay lại (tối đa 8 vòng)
 Bước 7.5 còn bug ngoài mức fix (vd low)? → hỏi bạn: fix luôn hay dừng build bản phát hành
-Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → release build bản gửi khách
+Bước 8   server-live: dev DỌN DỮ LIỆU TEST → ba viết FINAL_REPORT → hỏi bạn phạm vi phát hành → release deploy web + nộp store
 ```
 
 ## 🏗 Làm dự án mới từ yêu cầu — `/team-build`
@@ -203,7 +203,8 @@ qa/
   BRIEF.md                   tóm tắt ngắn cho agent dev/reviewer/retest
   auto/                      test tự động chạy lại mỗi vòng (api-smoke.sh, web/*.spec.ts)
   TEST_DATA_MANIFEST.md      (server-live) mọi bản ghi test đã tạo, để dọn
-  release/                   APK/AAB/web build + RELEASE_NOTES.md
+  release/                   AAB/IPA/web build + RELEASE_NOTES.md + store/ (có gì mới, ghi chú reviewer)
+  STORE.md                   package/bundle id, track, URL production, đường dẫn khoá (không chứa bí mật)
   PROJECT_CONTEXT.md · TEST_PLAN.md · TEST_ACCOUNTS.md · TEST_CASES.md · UI_REVIEW.md · UX_REVIEW.md · FINAL_REPORT.md
 ```
 
@@ -247,11 +248,29 @@ Trên trang: click nhân vật → việc đang nhận, 20 tool gần nhất; ho
 | `/team quick` | chỉ fix Urgent + High (cần bản demo gấp) |
 | `/team all` | fix tất cả, kể cả Low |
 | `/team plane` | đồng bộ bug lên Plane (cần MCP `plane`) |
-| `/team no-release` | không build bản phát hành cuối |
+| `/team no-release` | không phát hành (không deploy production, không nộp store) |
 | `/team no-design` | không dùng designer (mặc định có designer khi dự án có app mobile) |
 | `/team build "…"` · `/team-build "…"` | làm dự án mới từ yêu cầu rồi test–fix (xem mục 🏗) |
 
-Có thể ghép: `/team server-live all no-release`. Đã chạy xong mà muốn fix thêm mức thấp hơn: gõ lại `/team all` — team mở đợt mới trên dữ liệu cũ, không khám phá/test lại từ đầu.
+Có thể ghép: `/team server-live all no-release`.
+
+**Phát hành.** Khi sạch bug, `/team` hỏi bạn một câu về phạm vi phát hành:
+- web admin: deploy production, staging, hay không deploy;
+- Android: track `internal` / `closed` / `production`, hoặc chỉ build;
+- iOS: TestFlight, gửi xét duyệt, hoặc chỉ build.
+
+Không ai trả lời thì mặc định: không deploy web, Android lên internal, iOS lên TestFlight. Release kiểm trước các lỗi hay bị store từ chối (xoá tài khoản trong app, báo cáo/chặn UGC, Sign in with Apple, chuỗi quyền, backend production), soạn sẵn "Có gì mới" và ghi chú cho reviewer.
+
+Bạn cần chuẩn bị một lần:
+- **App Store Connect API key:** đặt file `AuthKey_<ID>.p8` ở `~/.appstoreconnect/private_keys/`. Trong phiên Claude, Xcode không đọc được tài khoản Apple đã đăng nhập, nên phải dùng key.
+- **Service account JSON của Google Play.**
+- **Upload keystore.**
+
+Đường dẫn các khoá ghi trong `qa/STORE.md`.
+
+**Keystore Android được commit vào git** (quy định IZI): `upload-keystore.jks` và `key.properties` nằm trong repo để không bao giờ mất. Điều kiện là repo phải private; repo public thì team dừng lại và hỏi. App chưa có keystore thì release tự tạo.
+
+**Firebase.** App cần Firebase (push, đăng nhập SĐT/Google, Crashlytics) mà chưa có cấu hình thì devops tự tạo project bằng `firebase` CLI, hoặc mở Chrome của bạn (Claude in Chrome) trên Firebase console. Sau đó devops thêm app Android/iOS, tải file cấu hình, tích hợp vào code và build thử. Đã có cấu hình sẵn thì team hỏi bạn trước khi dùng hay sửa. Gói trả phí Blaze thì bạn tự bật. Lần ký iOS đầu, macOS hỏi mật khẩu keychain cho `codesign`: chọn **Always Allow**. Đã chạy xong mà muốn fix thêm mức thấp hơn: gõ lại `/team all` — team mở đợt mới trên dữ liệu cũ, không khám phá/test lại từ đầu.
 
 ## Vì sao nó không dừng giữa chừng
 

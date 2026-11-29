@@ -172,6 +172,7 @@
       if (kv.deploy) h += row('Deploy', esc(kv.deploy), /^no/i.test(kv.deploy) ? 'warn' : '');
       h += row('Đợt', esc(kv.batch || '')); h += row('Phạm vi', esc(kv.scope || '')); h += row('Tham số', esc(kv.params || ''));
       if (kv.platform) h += row('Nền tảng', esc(kv.platform));
+      if (kv.release) h += row('Phát hành', esc(kv.release));
       h += row('Designer', esc(kv.designer || ''));
     }
     put('#stateBox', h);

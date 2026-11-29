@@ -333,7 +333,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
     ['params', 'Tham s[ốo]'], ['designer', 'Designer'], ['stop', 'Đi[ềe]u ki[ệe]n d[ừu]ng'],
     // giai đoạn build (skill team-build): "Đợt build" không bị khóa "Đợt" bắt nhầm vì sau "Đợt" phải là dấu ':'
     ['phase', 'GIAI\\s*Đo[ạa]n'], ['base', 'BASE'], ['stack', 'STACK'], ['waveOf', 'Đ[ợo]t\\s*build'], ['strict', 'BUILD_STRICT'],
-    ['platform', 'N[ỀềEe]N\\s*T[ẢảAa]NG']];
+    ['platform', 'N[ỀềEe]N\\s*T[ẢảAa]NG'], ['release', 'PH[ÁáAa]T\\s*H[ÀàAa]NH']];
   // các mục nhiều dòng PM ghi trong STATE.md (team/SKILL.md › qa/STATE.md)
   const SECTIONS = [['train', 'Chuy[ếe]n hi[ệe]n t[ạa]i'], ['queue', 'H[àa]ng đ[ợo]i chuy[ếe]n sau'], ['agents', 'Agent đang ch[ạa]y'],
     ['devices', 'Ph[âa]n thi[ếe]t b[ịi]'], ['idle', 'Nh[àa]n r[ỗo]i'],
@@ -2124,7 +2124,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
 
   // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
   UI.prototype.version = function () {
-    const page = '0.5.3', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const page = '0.5.4', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
     const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
     let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
     if (team && base && team !== base) {
@@ -2218,6 +2218,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
       if (kv.deploy) h += row('Deploy', esc(kv.deploy), /^no/i.test(kv.deploy) ? 'warn' : '');
       h += row('Đợt', esc(kv.batch || '')); h += row('Phạm vi', esc(kv.scope || '')); h += row('Tham số', esc(kv.params || ''));
       if (kv.platform) h += row('Nền tảng', esc(kv.platform));
+      if (kv.release) h += row('Phát hành', esc(kv.release));
       h += row('Designer', esc(kv.designer || ''));
     }
     put('#stateBox', h);
