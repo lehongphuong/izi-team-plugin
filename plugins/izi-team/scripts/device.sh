@@ -162,8 +162,12 @@ android_create() { # name → 0 nếu tạo được
 
 capacity_guard() {
   [ "${IZI_FORCE:-0}" = 1 ] && return 0
-  local p; p=$(sed -n 's/^PRESSURE=//p' "$QA/.capacity" 2>/dev/null)
-  if [ "$p" = critical ]; then echo "IZI_BUSY: máy đang quá tải (qa/.capacity PRESSURE=critical) — không bật thêm máy ảo; thử lại sau (IZI_FORCE=1 để bỏ qua)"; exit 75; fi
+  # đo lại NGAY (qa/.capacity có thể đã cũ từ lúc máy đang nặng)
+  local cap="$(dirname "$0")/capacity.sh" p why
+  [ -f "$cap" ] && [ -d "$QA" ] && bash "$cap" "$QA" >/dev/null 2>&1
+  p=$(sed -n 's/^PRESSURE=//p' "$QA/.capacity" 2>/dev/null)
+  why=$(sed -n 's/^PRESSURE_WHY=//p' "$QA/.capacity" 2>/dev/null | tr -d '"')
+  if [ "$p" = critical ]; then echo "IZI_BUSY: máy đang quá tải (${why:-PRESSURE=critical}) — không bật thêm máy ảo; thử lại sau (IZI_FORCE=1 để bỏ qua)"; exit 75; fi
 }
 
 android_up() {

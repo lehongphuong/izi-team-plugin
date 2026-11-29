@@ -11,6 +11,8 @@ if [ "$OS" = Darwin ]; then
   FREE_PCT=$(memory_pressure -Q 2>/dev/null | awk -F': ' '/free percentage/{gsub(/%/,"",$2); print $2+0}')
   LOAD=$(sysctl -n vm.loadavg | awk '{print $3}')   # tải 5 phút
   SWAP_MB=$(sysctl -n vm.swapusage 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="used"){v=$(i+2); sub(/M/,"",v); print int(v)}}')
+  # % CPU đang dùng thật (tổng %cpu mọi tiến trình / số nhân) — load average của macOS tính cả luồng chờ đĩa nên hay cao ảo
+  CPU_BUSY=$(ps -A -o %cpu= 2>/dev/null | awk -v c="$(sysctl -n hw.ncpu)" '{s+=$1} END{v=int(s/c); print (v>100?100:v)}')
 else
   CORES=$(nproc 2>/dev/null || echo 4)
   RAM_GB=$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)
@@ -18,8 +20,11 @@ else
   FREE_PCT=$(awk -v a="$AVAIL_KB" '/MemTotal/{print int(a*100/$2)}' /proc/meminfo)
   LOAD=$(cut -d' ' -f2 /proc/loadavg)
   SWAP_MB=$(awk '/SwapTotal/{t=$2} /SwapFree/{f=$2} END{print int((t-f)/1024)}' /proc/meminfo)
+  # % CPU dùng trong 0,5 giây (đọc /proc/stat hai lần)
+  a=$(awk '/^cpu /{print $2+$3+$4+$6+$7+$8, $5}' /proc/stat); sleep 0.5; b=$(awk '/^cpu /{print $2+$3+$4+$6+$7+$8, $5}' /proc/stat)
+  CPU_BUSY=$(echo "$a $b" | awk '{u=$3-$1; i=$4-$2; print (u+i>0)? int(u*100/(u+i)) : 0}')
 fi
-FREE_PCT=${FREE_PCT:-50}; SWAP_MB=${SWAP_MB:-0}; RAM_GB=${RAM_GB:-8}; CORES=${CORES:-4}
+FREE_PCT=${FREE_PCT:-50}; SWAP_MB=${SWAP_MB:-0}; CPU_BUSY=${CPU_BUSY:-0}; RAM_GB=${RAM_GB:-8}; CORES=${CORES:-4}
 AVAIL_GB=$(( RAM_GB * FREE_PCT / 100 ))
 
 EMULATORS=$(pgrep -f 'qemu-system|emulator64-' 2>/dev/null | wc -l | tr -d ' ')
@@ -34,9 +39,14 @@ HEAVY_QUEUED=$(ls -d "${TMPDIR:-/tmp}/izi-heavy-$(id -u)"/slot-* 2>/dev/null | w
 
 # mức áp lực: critical → không giao gì mới; warn → chỉ việc nhẹ; normal → giao theo năng lực
 LOAD_INT=$(printf '%.0f' "$LOAD" 2>/dev/null || echo 0)
-PRESSURE=normal
-if [ "$FREE_PCT" -lt 30 ] || [ "$LOAD_INT" -gt "$CORES" ]; then PRESSURE=warn; fi
-if [ "$FREE_PCT" -lt 15 ] || [ "$LOAD_INT" -gt $(( CORES * 3 / 2 )) ] || [ "$SWAP_MB" -gt $(( RAM_GB * 1024 / 4 )) ]; then PRESSURE=critical; fi
+# CPU tính theo % dùng thật; load average chỉ tính khi CPU cũng gần kín (tránh "quá tải" ảo do chờ đĩa)
+PRESSURE=normal; WHY=""
+add_why() { WHY="${WHY:+$WHY, }$1"; }
+[ "$FREE_PCT" -lt 30 ] && { PRESSURE=warn; add_why "RAM trống ${FREE_PCT}%"; }
+[ "$CPU_BUSY" -ge 85 ] && { PRESSURE=warn; add_why "CPU ${CPU_BUSY}%"; }
+if [ "$FREE_PCT" -lt 15 ]; then PRESSURE=critical; WHY="RAM trống ${FREE_PCT}%"; fi
+if [ "$SWAP_MB" -gt $(( RAM_GB * 1024 / 4 )) ]; then PRESSURE=critical; add_why "swap ${SWAP_MB} MB"; fi
+if [ "$CPU_BUSY" -ge 95 ] && [ "$LOAD_INT" -gt $(( CORES * 2 )) ]; then PRESSURE=critical; add_why "CPU ${CPU_BUSY}% + tải $LOAD"; fi
 
 # một việc nặng ~3 GB RAM + ~4 nhân; giữ 4 GB cho người dùng và emulator đang chạy
 by_mem=$(( (RAM_GB - 4 - EMULATORS * 4 - SIMULATORS * 2) / 3 ))
@@ -67,6 +77,7 @@ RAM_GB=$RAM_GB
 FREE_PCT=$FREE_PCT
 AVAIL_GB=$AVAIL_GB
 LOAD=$LOAD
+CPU_BUSY=$CPU_BUSY
 SWAP_MB=$SWAP_MB
 EMULATORS=$EMULATORS
 SIMULATORS=$SIMULATORS
@@ -77,12 +88,13 @@ DEVICE_ROOM=$DEVICE_ROOM
 HEAVY_RUNNING=$HEAVY_RUNNING
 HEAVY_QUEUED=$HEAVY_QUEUED
 PRESSURE=$PRESSURE
+PRESSURE_WHY=\"$WHY\"
 HEAVY_SLOTS=$HEAVY_SLOTS
 MAX_DEV=$MAX_DEV
 MAX_AGENTS=$MAX_AGENTS
 BOTH_DEVICES=$BOTH_DEVICES
 ADVICE=\"$ADVICE\""
 [ -d "$QA" ] && printf '%s\n' "$OUT" > "$QA/.capacity"
-echo "🖥  $CORES nhân · RAM $RAM_GB GB (trống ${FREE_PCT}% ≈ ${AVAIL_GB} GB) · tải $LOAD · swap ${SWAP_MB} MB · emulator $EMULATORS · simulator $SIMULATORS (dự án này $MY_DEVICES · dự án khác $OTHER_DEVICES · bật tay $UNOWNED_DEVICES) · việc nặng đang chạy $HEAVY_RUNNING"
-echo "→ PRESSURE=$PRESSURE · HEAVY_SLOTS=$HEAVY_SLOTS · MAX_DEV=$MAX_DEV · MAX_AGENTS=$MAX_AGENTS · BOTH_DEVICES=$BOTH_DEVICES · DEVICE_ROOM=$DEVICE_ROOM"
+echo "🖥  $CORES nhân · RAM $RAM_GB GB (trống ${FREE_PCT}% ≈ ${AVAIL_GB} GB) · CPU ${CPU_BUSY}% · tải $LOAD · swap ${SWAP_MB} MB · emulator $EMULATORS · simulator $SIMULATORS (dự án này $MY_DEVICES · dự án khác $OTHER_DEVICES · bật tay $UNOWNED_DEVICES) · việc nặng đang chạy $HEAVY_RUNNING"
+echo "→ PRESSURE=$PRESSURE${WHY:+ ($WHY)} · HEAVY_SLOTS=$HEAVY_SLOTS · MAX_DEV=$MAX_DEV · MAX_AGENTS=$MAX_AGENTS · BOTH_DEVICES=$BOTH_DEVICES · DEVICE_ROOM=$DEVICE_ROOM"
 echo "→ $ADVICE"
