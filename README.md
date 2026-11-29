@@ -291,11 +291,11 @@ Bạn cần chuẩn bị một lần:
 
   | Vai | Model · effort | Giới hạn ngữ cảnh |
   |---|---|---|
-  | qa-mobile, qa-web | Sonnet 5.5 · medium | 150K |
-  | qa-e2e | Opus 5.5 · medium | 150K |
+  | qa-mobile, qa-web, qa-e2e | Sonnet 5.5 · medium | 150K |
   | designer | Opus 5.5 · high | 150K |
   | reviewer | Opus 5.5 · high | – |
-  | ba, dev, devops, release | Opus 5.5 · medium | – |
+  | devops, release | Sonnet 5.5 · medium (devops kẹt 2 lần → PM giao lại bằng Opus) | – |
+  | ba, dev | Opus 5.5 · medium (bug `ui` theo spec designer → PM giao dev bằng Sonnet) | – |
   | PM (phiên chính) | theo `/model` của bạn — khuyên Opus 5.5 medium | 200K (`/team-setup` ghi `autoCompactWindow`) |
 
   Đo trên một dự án thật: 55% chi phí là đọc lại ngữ cảnh, PM và ba vai QA chiếm 2/3 — nên giới hạn ngữ cảnh tiết kiệm ngang với đổi model. Bug bị mở lại được nâng dần: lần 1 dev chạy effort high, lần 2 reviewer phân tích vì sao 2 lần fix trước sai rồi dev (vẫn effort high) sửa theo đó, lần 3 dừng hỏi người — không dùng model đắt hơn cho đỡ tốn token. Muốn đổi: sửa `model:` / `effort:` / `autoCompactWindow:` trong file agent.

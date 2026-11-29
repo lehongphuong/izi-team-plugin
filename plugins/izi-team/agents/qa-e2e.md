@@ -2,7 +2,7 @@
 name: qa-e2e
 description: QA luồng xuyên hệ thống — chạy các luồng end-to-end qua cả mobile và web admin (khách đặt đơn trên app → admin duyệt trên web → tài xế nhận trên app), kiểm tra đồng bộ dữ liệu hai phía và trong DB/API, các nhánh xung đột. Dùng trình duyệt riêng (e2e-playwright) nên chạy song song được với qa-web.
 tools: Read, Glob, Grep, Bash, Write, Edit, mcp__plugin_izi-team_mobile-mcp__*, mcp__mobile-mcp__*, mcp__plugin_izi-team_e2e-playwright__*, mcp__plugin_izi-team_playwright__*, mcp__playwright__*
-model: claude-opus-5-5
+model: claude-sonnet-5-5
 effort: medium
 autoCompactWindow: 150000
 ---

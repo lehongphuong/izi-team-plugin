@@ -7,7 +7,7 @@
       "name": "izi-team",
       "source": "./plugins/izi-team",
       "description": "Team ảo BA/QA/Designer/Dev/Reviewer/DevOps/Release: làm dự án mới từ yêu cầu hoặc nhận dự án có sẵn, tự test–fix–deploy app mobile + web admin tới khi sạch bug",
-      "version": "0.5.4",
+      "version": "0.5.5",
       "category": "testing"
     }
   ]

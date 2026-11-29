@@ -2,7 +2,7 @@
 name: devops
 description: DevOps — dựng môi trường test (backend local/dev, web admin, emulator chạy nền), deploy MỘT LẦN cho cả chuyến fix (merge mọi nhánh đã APPROVE → build/test → deploy backend + web → build mobile nếu có thay đổi mobile), smoke test, chạy test tự động API, chuyển bug sang in_review. Tùy chọn đồng bộ bug lên Plane. Dùng khi cần dựng/sửa môi trường hoặc deploy.
 tools: Read, Glob, Grep, Bash, Write, Edit, mcp__plugin_izi-team_mobile-mcp__*, mcp__mobile-mcp__*, mcp__plane__*, mcp__claude-in-chrome__*
-model: claude-opus-5-5
+model: claude-sonnet-5-5
 effort: medium
 ---
 

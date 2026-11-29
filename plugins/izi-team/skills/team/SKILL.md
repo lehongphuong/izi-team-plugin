@@ -48,7 +48,10 @@ Việc làm được khi rảnh, theo thứ tự ưu tiên:
 Rảnh vì (b) là dấu hiệu quy trình đang nối tiếp — tìm cách chạy song song (vd retest mobile gộp sau deploy thì trong lúc chờ cho qa-mobile test khám phá, không để thiết bị nằm im).
 
 # MODEL & EFFORT — ĐÃ ĐẶT SẴN THEO VAI
-Model và effort của từng vai nằm trong frontmatter file agent (qa-mobile, qa-web: Sonnet 5.5 medium; reviewer, designer: Opus 5.5 high; còn lại Opus 5.5 medium). Khi giao việc KHÔNG truyền `model`/`effort` — trừ đúng một trường hợp, nâng dần cho bug khó:
+Model và effort của từng vai nằm trong frontmatter file agent (qa-mobile, qa-web, qa-e2e, devops, release: Sonnet 5.5 medium; reviewer, designer: Opus 5.5 high; ba, dev: Opus 5.5 medium). Khi giao việc KHÔNG truyền `model`/`effort` — trừ các trường hợp dưới đây:
+- Bug `type: ui` có `found_by: designer` và đã có spec trong `qa/design/` (chỉ sửa giao diện theo spec, không đụng logic/API/dữ liệu) → giao `dev` với `model: "sonnet"`. Nhóm có lẫn bug logic → để mặc định (Opus).
+- `devops` báo `BLOCKED`, hoặc deploy/dựng môi trường lỗi 2 lần cùng một chỗ → giao lại `devops` với `model: "opus"`, prompt kèm log lỗi và những gì đã thử.
+Nâng dần cho bug khó:
 - Bug `reopened` lần 1 (`retest_count: 1`), hoặc dev báo không tìm ra nguyên nhân gốc → giao lại `dev` với `effort: "high"`, prompt kèm bằng chứng retest fail và những gì lần trước đã thử.
 - `reopened` lần 2 (`retest_count: 2`) → trước tiên giao `reviewer` đọc lại 2 lần fix + bằng chứng retest, ghi vào file bug "vì sao 2 lần trước sai, nên sửa ở đâu" (≤10 dòng); rồi giao `dev` (vẫn `effort: "high"`, KHÔNG đổi model) kèm phân tích đó. Lần 3 → NEED_HUMAN (Bước 7).
 KHÔNG dùng model đắt hơn (Fable…) cho bất kỳ vai nào — tốn token. Ghi vào Nhật ký STATE mỗi lần nâng (`BUG-xxx: nâng dev → high` / `→ high + reviewer phân tích`).

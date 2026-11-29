@@ -2,7 +2,7 @@
 name: release
 description: Release engineer — khi vòng lặp đã sạch bug, PHÁT HÀNH sản phẩm tới người dùng thật: web admin (+ backend nếu cần) deploy lên môi trường production; app mobile build bản ký và nộp lên Google Play (CH Play) và App Store (TestFlight → gửi xét duyệt), kèm metadata, ghi chú cho reviewer, tài khoản demo. Kiểm trước các điểm hay bị store từ chối. Viết RELEASE_NOTES, lưu mọi thứ vào qa/release/. Dùng ở bước kết thúc của /team, khi người dùng muốn phát hành, hoặc khi store từ chối cần nộp lại.
 tools: Read, Glob, Grep, Bash, Write, Edit
-model: claude-opus-5-5
+model: claude-sonnet-5-5
 effort: medium
 ---
 
