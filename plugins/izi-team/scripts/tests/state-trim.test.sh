@@ -159,5 +159,17 @@ ok "archive: evidence lẻ + qa/ui vào evidence.tar.gz" '[ ! -e "$T/qa/evidence
 ok "archive: giữ screens/, store/, bằng chứng bug còn mở" '[ -f "$T/qa/evidence/screens/home.png" ] && [ -f "$T/qa/evidence/store/1.png" ] && [ -f "$T/qa/evidence/BUG-001/a.png" ]'
 ok "archive: builds chỉ còn bản mới nhất" '[ "$(ls "$T/qa/builds" | tr "\n" " ")" = "app-vc3.apk " ] && grep -qxF "qa/builds/" "$T/.gitignore"'
 
+# 11. archive.sh: qa/release giữ bản mới nhất, chứng chỉ chép ra trước khi xoá
+T=$ROOT/t11; make_state "$T" 5
+mkdir -p "$T/qa/release/1.0.1" "$T/qa/release/1.0.2-store" "$T/qa/release/1.0.3-store" "$T/qa/release/store"
+echo a > "$T/qa/release/1.0.1/app.apk"; echo c > "$T/qa/release/1.0.2-store/app.aab"; echo k > "$T/qa/release/1.0.2-store/upload_certificate.pem"
+echo i > "$T/qa/release/1.0.3-store/app.ipa"; echo s > "$T/qa/release/store/1.png"
+echo z > "$T/qa/release/web-1.zip"; echo z > "$T/qa/release/web-2.zip"
+touch -t 202601010101 "$T/qa/release/1.0.1" "$T/qa/release/web-1.zip"; touch -t 202601020101 "$T/qa/release/1.0.2-store"
+touch -t 202601030101 "$T/qa/release/1.0.3-store" "$T/qa/release/web-2.zip"
+(cd "$T" && git init -q . && bash "$ARCH" >/dev/null 2>&1)
+ok "archive: release chỉ giữ bản mới nhất + store/ + zip mới nhất" '[ -f "$T/qa/release/1.0.3-store/app.ipa" ] && [ ! -e "$T/qa/release/1.0.1" ] && [ ! -e "$T/qa/release/1.0.2-store" ] && [ -f "$T/qa/release/store/1.png" ] && [ -f "$T/qa/release/web-2.zip" ] && [ ! -e "$T/qa/release/web-1.zip" ]'
+ok "archive: chứng chỉ trong bản cũ được giữ ở qa/release/" '[ -f "$T/qa/release/upload_certificate.pem" ]'
+
 if [ $pass -eq $total ]; then echo "PASS $pass/$total"; exit 0; fi
 echo "FAIL $((total-pass))/$total (PASS $pass/$total)"; exit 1

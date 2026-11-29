@@ -12,7 +12,9 @@
 #   reviews/, UI_REVIEW, UX_REVIEW, cleanup/, blocker đã xong ([x] hoặc mục `## BLK-xx … RESOLVED`), TEST_DATA_MANIFEST
 #   (khi không còn dòng chưa dọn), evidence của bug đã đóng (done/wontfix/cannot_reproduce) + bằng chứng lẻ trong evidence/
 #   (mọi thứ trừ screens/, store/, BUG-xxx) + qa/ui/ → nén thành evidence.tar.gz.
-# XOÁ: qa/.ids/*, qa/.playwright/* (file tạm), bản build cũ trong qa/builds/ (mỗi loại apk/aab/ipa giữ bản mới nhất).
+# XOÁ: qa/.ids/*, qa/.playwright/* (file tạm), bản build cũ trong qa/builds/ (mỗi loại apk/aab/ipa giữ bản mới nhất),
+#   bản phát hành cũ trong qa/release/ (thư mục có apk/aab/ipa: giữ thư mục mới nhất; zip web: giữ bản mới nhất;
+#   chứng chỉ/khoá .pem .jks .keystore .p12 .p8 .mobileprovision key.properties chép ra qa/release/ trước khi xoá).
 # Ngoài qa/ chỉ đụng .gitignore (thêm dòng còn thiếu cho file tạm/lưu trữ nặng, không xoá dòng nào).
 # In dòng cuối `ARCHIVE: qa/runs/<id> · …` (hoặc `ARCHIVE: skip — …`).
 set -u
@@ -117,6 +119,27 @@ if [ -d qa/builds ]; then
   done
 fi
 
+# 5d. qa/release/: giữ bản phát hành mới nhất (thư mục chứa apk/aab/ipa), xoá bản cũ; zip web giữ bản mới nhất.
+#     Chứng chỉ/khoá trong thư mục cũ chép ra qa/release/ trước (không ghi đè file cùng tên).
+old_rel=0
+if [ -d qa/release ]; then
+  n=0
+  for d in $(ls -td qa/release/*/ 2>/dev/null); do
+    d=${d%/}
+    [ -n "$(find "$d" -maxdepth 1 \( -name '*.apk' -o -name '*.aab' -o -name '*.ipa' \) -print -quit 2>/dev/null)" ] || continue
+    n=$((n+1)); [ $n -eq 1 ] && continue
+    for k in $(find "$d" \( -name '*.pem' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' -o -name '*.p8' -o -name '*.mobileprovision' -o -name 'key.properties' \) -type f 2>/dev/null); do
+      run cp -n "$k" qa/release/
+    done
+    run rm -rf "$d"; old_rel=$((old_rel+1))
+  done
+  n=0
+  for f in $(ls -t qa/release/*.zip 2>/dev/null); do
+    n=$((n+1)); [ $n -eq 1 ] && continue
+    run rm -f "$f"; old_rel=$((old_rel+1))
+  done
+fi
+
 # 6. File tạm
 run rm -rf qa/.ids qa/.playwright
 run mkdir -p qa/.ids qa/retest qa/reviews
@@ -146,4 +169,4 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ $DRY = 0 ]; then
 fi
 
 size=$([ -d "$D" ] && du -sh "$D" 2>/dev/null | cut -f1)
-echo "ARCHIVE: $D · $moved mục · evidence nén $ev bug + $extra mục lẻ (giữ $kept_ev bug còn mở) · xoá $old_builds bản build cũ · ${size:-0}"
+echo "ARCHIVE: $D · $moved mục · evidence nén $ev bug + $extra mục lẻ (giữ $kept_ev bug còn mở) · xoá $old_builds bản build cũ + $old_rel bản phát hành cũ · ${size:-0}"
