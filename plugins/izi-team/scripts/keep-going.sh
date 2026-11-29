@@ -4,7 +4,7 @@
 # Claude Code gọi script này mỗi khi Claude định kết thúc lượt. Nếu in ra
 # {"decision":"block","reason":"..."} thì Claude phải tiếp tục làm theo reason.
 # Cho dừng khi:
-#   - không có qa/STATE.md, hoặc STATUS: DONE | NEED_HUMAN;
+#   - không có qa/STATE.md, hoặc STATUS: DONE | NEED_HUMAN (DONE → tắt máy ảo của dự án một lần);
 #   - có qa/.pm-sessions mà session_id không nằm trong đó (phiên phụ của người dùng);
 #   - có file trong qa/.agents/ (pm-guard.sh ghi ở SubagentStart, xoá ở SubagentStop) của phiên
 #     này, sửa trong 3 giờ qua. File cũ hơn 3 giờ là rác → xoá.
@@ -45,9 +45,19 @@ trim() {
   (cd "$ROOT" && bash "$DIR/state-trim.sh") </dev/null >/dev/null 2>&1 || true
 }
 
+# STATUS: DONE → tắt máy ảo của dự án MỘT lần (device.sh up xoá dấu qa/.devices-released). Chạy nền, im lặng.
+release_devices() {
+  [ -f "$DIR/device.sh" ] && [ -f "$ROOT/qa/.devices" ] || return 0
+  [ -e "$ROOT/qa/.devices-released" ] && return 0
+  : > "$ROOT/qa/.devices-released" 2>/dev/null || return 0
+  (cd "$ROOT" && IZI_PROJECT_DIR="$ROOT" nohup bash "$DIR/device.sh" down all </dev/null >/dev/null 2>&1 &) 2>/dev/null
+  return 0
+}
+
 # Đã xong hoặc cần người thật -> cho dừng
 if grep -qE '^STATUS:[[:space:]]*(DONE|NEED_HUMAN)' "$STATE" 2>/dev/null; then
   rm -f "$COUNTER"
+  grep -qE '^STATUS:[[:space:]]*DONE' "$STATE" 2>/dev/null && release_devices
   trim
   exit 0
 fi

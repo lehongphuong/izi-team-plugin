@@ -2130,7 +2130,7 @@ body.need-human #humanMsg{display:block}body.need-human #humanMsg>b{animation:bl
 
   // phiên bản: trang (lúc build) · server văn phòng (meta.pv) · plugin của phiên Claude Code (hook pv)
   UI.prototype.version = function () {
-    const page = '0.6.3', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
+    const page = '0.6.4', office = (this.app.meta || {}).pv || '', team = this.app.engine.teamVersion ? this.app.engine.teamVersion() : '';
     const base = office || (page.indexOf('IZI_PV') < 0 ? page : '');
     let txt = base ? 'v' + base : '', tip = base ? 'Văn phòng chạy plugin izi-team v' + base : '', warn = false;
     if (team && base && team !== base) {

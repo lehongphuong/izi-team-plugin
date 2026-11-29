@@ -123,12 +123,12 @@ Người dùng vẫn đang làm việc trên máy. Trình duyệt bật lên r�
 - Một server trình duyệt chỉ phục vụ MỘT agent tại một thời điểm (các agent cùng server dùng chung "tab hiện tại"). qa-web và qa-e2e chạy song song được vì dùng hai server khác nhau.
 - CẤM tự viết script `chromium.launch({headless:false})`, `channel:'chrome'` có cửa sổ, `open -a "Google Chrome"`. Cần chạy hàng loạt → spec trong `qa/auto/web/` chạy headless; hoặc ở chế độ watch: `chromium.connectOverCDP('http://127.0.0.1:' + <số trong qa/.browser-port>)` → `browser.newContext()` → xong `context.close()` (không `browser.close()`).
 
-# THIẾT BỊ — MÁY ẢO RIÊNG CỦA DỰ ÁN, CHẠY NỀN, CHIA CHO TỪNG AGENT
+# THIẾT BỊ — MÁY ẢO RIÊNG CỦA DỰ ÁN, HIỆN CỬA SỔ, CHIA CHO TỪNG AGENT
 Nhiều dự án có thể đang chạy `/team` cùng lúc trên một máy. `mobile_list_available_devices` và `adb devices` thấy CẢ máy ảo của dự án khác và máy người dùng tự bật — tuyệt đối không đụng.
 - **Bật/tắt chỉ qua `bash qa/bin/device.sh`** (không gọi `emulator -avd …` / `simctl boot` trực tiếp):
-  - `up android [n]` / `up ios [n]` — tạo (lần đầu) và bật máy ảo của dự án: AVD/simulator tên `izi-<dự án>-<hash>`, cổng Android cố định theo dự án → serial `emulator-<cổng>` giữ nguyên qua các phiên. Chạy nền (`-no-window`, không mở Simulator.app); `IZI_DEVICE_WINDOW=1` nếu người dùng muốn nhìn.
+  - `up android [n]` / `up ios [n]` — tạo (lần đầu) và bật máy ảo của dự án: AVD/simulator tên `izi-<dự án>-<hash>`, cổng Android cố định theo dự án → serial `emulator-<cổng>` giữ nguyên qua các phiên. Mặc định hiện cửa sổ emulator / Simulator.app (không giành focus) để người dùng xem và tự tắt được; chạy ẩn: `headless` trong `qa/.device-mode` hoặc `IZI_DEVICE_WINDOW=0`. Máy bị người dùng đóng giữa chừng → `up` lại, không ghi bug.
   - `mine` — máy ảo của dự án này · `list` — mọi máy ảo đang bật + dự án đang giữ · `env` — dòng `export ANDROID_SERIAL=…` / `IZI_IOS_UDID=…`.
-  - `down android|ios|all [n]` — chỉ tắt được máy của dự án này (máy dự án khác → script từ chối, mã 3). `delete …` xoá hẳn để lấy lại đĩa.
+  - `down android|ios|all [n]` — chỉ tắt được máy của dự án này (máy dự án khác → script từ chối, mã 3). `delete …` xoá hẳn để lấy lại đĩa. `reap [giờ]` — tắt máy ảo bị bỏ quên của dự án khác (đã `DONE` hoặc ngừng ≥3 giờ).
   - `adopt android <avd>` / `adopt ios <udid>` — dùng AVD/simulator người dùng đã tạo sẵn cho dự án này.
   - Mã 75 = máy quá tải, thử lại sau; mã 3 = thiết bị đang thuộc dự án khác → không lách, báo BLOCKED.
 - **Mọi lệnh chỉ định đúng máy**: `adb -s <serial>` (hoặc `export ANDROID_SERIAL=<serial>` — gradle `installDebug`, `flutter`, `react-native run-android` cũng theo biến này), `flutter run/install -d <id>`, `npx react-native run-android --deviceId <serial>`, `xcrun simctl install|launch|terminate <udid> …`. CẤM `simctl … booted`, CẤM lệnh cài/xoá data không có `-s`/`-d` (sẽ cài lên cả máy ảo của dự án khác).

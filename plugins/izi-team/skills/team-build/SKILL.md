@@ -32,7 +32,7 @@ Dòng đơn ở đầu: `GIAI ĐOẠN: BUILD | TEST`, `BASE: có — <stack tóm
 
 **B0 — Nhận yêu cầu + kiểm base (bạn tự làm, rẻ).**
 1. Không có yêu cầu trong `$ARGUMENTS`, không có `qa/REQUIREMENTS.md`, không tìm thấy tài liệu yêu cầu trong repo → hỏi người dùng đúng một câu: "Anh/chị dán yêu cầu dự án hoặc đường dẫn tài liệu" rồi dừng lượt (`STATUS: NEED_HUMAN`, `Lý do: chưa có yêu cầu`, `Cần làm: gõ /team-build <yêu cầu>`).
-2. Chép yêu cầu vào `qa/REQUIREMENTS.md`. Cài `qa/bin/heavy.sh` + `capacity.sh` + `device.sh` + `archive.sh` + `state-trim.sh`, quyết dòng `NỀN TẢNG` (mục NỀN TẢNG MOBILE của `team` — app Flutter/RN mới → `android-chính (iOS lượt riêng)`), bật văn phòng (như Bước 0b của `team`).
+2. Chép yêu cầu vào `qa/REQUIREMENTS.md`. Cài `qa/bin/heavy.sh` + `capacity.sh` + `device.sh` + `archive.sh` + `state-trim.sh` (rồi `device.sh reap` như team), quyết dòng `NỀN TẢNG` (mục NỀN TẢNG MOBILE của `team` — app Flutter/RN mới → `android-chính (iOS lượt riêng)`), bật văn phòng (như Bước 0b của `team`).
 3. Phát hiện base — một lệnh, không đọc code: liệt kê thư mục gốc 2 cấp và tìm manifest (`pubspec.yaml`, `package.json`, `composer.json`, `go.mod`, `pom.xml`/`build.gradle`, `requirements.txt`/`pyproject.toml`, `*.csproj`, `Podfile`, `docker-compose*`). Bỏ qua `node_modules`, `.git`, `qa`, `.izi-wt`.
    - **Có base** (có manifest + mã nguồn) → `BASE: có`. KHÔNG hỏi stack — BA đọc ra ở B1. Thành phần nào yêu cầu cần mà base CHƯA có (vd base chỉ có backend, yêu cầu cần thêm web admin) → hỏi stack riêng cho thành phần đó ở bước 4.
    - **Không có base** (repo rỗng, chỉ có tài liệu) → `BASE: mới`. Yêu cầu đã ghi rõ stack → dùng luôn, không hỏi.

@@ -1,6 +1,6 @@
 ---
 name: devops
-description: DevOps — dựng môi trường test (backend local/dev, web admin, emulator chạy nền), deploy MỘT LẦN cho cả chuyến fix (merge mọi nhánh đã APPROVE → build/test → deploy backend + web → build mobile nếu có thay đổi mobile), smoke test, chạy test tự động API, chuyển bug sang in_review. Tùy chọn đồng bộ bug lên Plane. Dùng khi cần dựng/sửa môi trường hoặc deploy.
+description: DevOps — dựng môi trường test (backend local/dev, web admin, emulator hiện cửa sổ để người dùng xem), deploy MỘT LẦN cho cả chuyến fix (merge mọi nhánh đã APPROVE → build/test → deploy backend + web → build mobile nếu có thay đổi mobile), smoke test, chạy test tự động API, chuyển bug sang in_review. Tùy chọn đồng bộ bug lên Plane. Dùng khi cần dựng/sửa môi trường hoặc deploy.
 tools: Read, Glob, Grep, Bash, Write, Edit, mcp__plugin_izi-team_mobile-mcp__*, mcp__mobile-mcp__*, mcp__plane__*, mcp__claude-in-chrome__*
 model: claude-sonnet-5-5
 effort: medium
@@ -25,7 +25,7 @@ Như Việc 2 nhưng nhánh là `feat/FEAT-xxx-*` và nhánh đích là `develop
 1. Đọc `ENV_MODE` trong phần đầu `qa/STATE.md` (`sed -n '1,/^## Nhật ký/p' qa/STATE.md`; local | server-new | server-live) và làm theo bảng "Chế độ môi trường" trong TRACKER.md. `server-live`: trước MỌI deploy phải dump DB ra `qa/backups/` (không commit), migration chỉ được thêm, lỗi smoke test → rollback ngay và báo. Không có ENV_MODE → trả BLOCKED yêu cầu điều phối hỏi người dùng.
 2. Backend: chạy local nếu có docker-compose/lệnh dev; không thì xác nhận URL dev/staging; health check OK.
 3. Web admin: dev server hoặc URL dev/staging mở được.
-4. Mobile — **máy ảo RIÊNG của dự án, chạy nền** (playbook mục "THIẾT BỊ"). Máy có thể đang chạy `/team` của dự án khác: KHÔNG gọi `emulator -avd`/`simctl boot` trực tiếp, KHÔNG đụng thiết bị ngoài `bash qa/bin/device.sh mine`.
+4. Mobile — **máy ảo RIÊNG của dự án, hiện cửa sổ** (người dùng đóng cửa sổ = máy tắt → `device.sh up` lại) (playbook mục "THIẾT BỊ"). Máy có thể đang chạy `/team` của dự án khác: KHÔNG gọi `emulator -avd`/`simctl boot` trực tiếp, KHÔNG đụng thiết bị ngoài `bash qa/bin/device.sh mine`.
    - Bật theo dòng `NỀN TẢNG` trong STATE: `android-chính` → `bash qa/bin/device.sh up android` (+ `up android 2` nếu điều phối cần 2 shard và `qa/.capacity` có `DEVICE_ROOM` ≥1); `ios-chính` → `up ios`; `cả hai` → `up android` + `up ios`. Script tự tạo AVD/simulator `izi-<dự án>-…` lần đầu (vài phút), các lần sau dùng lại. Người dùng đã có AVD muốn dùng → `device.sh adopt android <avd>`. Mã 75 → máy quá tải, báo điều phối; mã 3 → thiết bị thuộc dự án khác, không lách.
    - Build debug MỘT lần cho mỗi nền tảng đang bật, cài và clear data **đúng từng máy**: `adb -s <serial> install -r …` / `ANDROID_SERIAL=<serial> ./gradlew installDebug` / `flutter install -d <id>` / `xcrun simctl install <udid> …`. CẤM lệnh cài không chỉ định thiết bị và `simctl … booted`. Lưu lệnh build + cài chính xác (kèm serial/udid lấy từ `device.sh env`).
 5. Tạo cấu trúc `qa/` theo TRACKER.md nếu chưa có (bugs/, evidence/screens/mobile, evidence/screens/web, reviews/, release/, auto/, BUGS.md có header bảng, BLOCKERS.md).

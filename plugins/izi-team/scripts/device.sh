@@ -14,11 +14,16 @@
 #   bash qa/bin/device.sh plan             in tên/cổng/image sẽ dùng, không làm gì (để kiểm tra)
 #   bash qa/bin/device.sh count            MY_DEVICES / OTHER_DEVICES / UNOWNED_DEVICES (capacity.sh đọc)
 #   bash qa/bin/device.sh gc               dọn đăng ký của máy ảo đã tắt hoặc dự án đã mất
+#   bash qa/bin/device.sh reap [giờ]       tắt máy ảo bị BỎ QUÊN của dự án KHÁC: dự án đã STATUS: DONE, hoặc không
+#                                          hoạt động ≥ giờ (mặc định 3; IZI_REAP_HOURS). Không đụng dự án hiện tại,
+#                                          máy ảo không đăng ký, dự án còn agent chạy.
 #
 # Tên máy: izi-<tên thư mục>-<hash 4 ký tự của đường dẫn> (n≥2 thêm -n). Cổng Android cố định theo dự án
 # (5554–5680, chẵn) → serial emulator-<cổng> giữ nguyên qua nhiều phiên. Lưu cấu hình dự án ở qa/.devices
 # (KEY=VALUE, không commit). Sổ đăng ký chung: ~/.izi-team/devices/<id>.env.
-# Biến: IZI_PROJECT_DIR (gốc dự án), IZI_DEVICE_WINDOW=1 (hiện cửa sổ emulator), IZI_ANDROID_IMAGE
+# Cửa sổ: mặc định HIỆN cửa sổ emulator / Simulator.app để người dùng xem và tự tắt được (tên cửa sổ = tên AVD
+# izi-<dự án>-…). Chạy ẩn: IZI_DEVICE_WINDOW=0 hoặc ghi `headless` vào qa/.device-mode.
+# Biến: IZI_PROJECT_DIR (gốc dự án), IZI_DEVICE_WINDOW (1 hiện / 0 ẩn), IZI_ANDROID_IMAGE
 # (vd "system-images;android-36;google_apis;arm64-v8a"), IZI_ANDROID_DEVICE (mặc định pixel_7),
 # IZI_IOS_MODEL (mặc định "iPhone 17"), IZI_FORCE=1 (bật dù máy đang quá tải).
 # Mã thoát: 0 ok · 1 lỗi · 2 sai cú pháp · 3 máy ảo đang thuộc dự án khác · 75 máy quá tải (thử lại sau).
@@ -50,6 +55,11 @@ conf_set() {
 }
 conf_del() { [ -f "$CONF" ] && { grep -v "^$1=" "$CONF" > "$CONF.tmp"; mv "$CONF.tmp" "$CONF"; }; }
 key() { [ "${2:-1}" = 1 ] && echo "$1" || echo "$1$2"; }   # key ANDROID 2 → ANDROID2
+show_window() { # 0 = chạy ẩn
+  case "${IZI_DEVICE_WINDOW:-}" in 0|no|false) return 1;; 1|yes|true) return 0;; esac
+  grep -qi headless "$QA/.device-mode" 2>/dev/null && return 1
+  return 0
+}
 
 # ---------- sổ đăng ký chung ----------
 reg_file() { echo "$REG/$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_').env"; }
@@ -194,7 +204,8 @@ android_up() {
   port=$(android_port "$n"); [ -z "$port" ] && { unlock; echo "device: hết cổng emulator trống (5554–5680)"; exit 1; }
   serial="emulator-$port"
   log="${TMPDIR:-/tmp}/izi-devices-$(id -u)"; mkdir -p "$log"; log="$log/$name.log"
-  local win="-no-window"; [ "${IZI_DEVICE_WINDOW:-0}" = 1 ] && win=""
+  local win=""; show_window || win="-no-window"
+  rm -f "$QA/.devices-released"
   # shellcheck disable=SC2086
   nohup "$EMU" -avd "$name" -port "$port" $win -no-audio -no-boot-anim $mode >"$log" 2>&1 &
   pid=$!
@@ -274,7 +285,10 @@ ios_up() {
     udid=$(xcrun simctl create "$name" "$ty" "$rt" 2>&1) || { unlock; echo "device: simctl create lỗi: $udid"; exit 1; }
     echo "device: tạo simulator $name ($ty, $rt)"
   fi
-  xcrun simctl boot "$udid" >/dev/null 2>&1   # KHÔNG open -a Simulator — chạy nền, không cửa sổ
+  xcrun simctl boot "$udid" >/dev/null 2>&1
+  rm -f "$QA/.devices-released"
+  # hiện cửa sổ Simulator (-g: không giành focus); chạy ẩn thì không mở Simulator.app
+  show_window && open -g -a Simulator --args -CurrentDeviceUDID "$udid" >/dev/null 2>&1
   reg_put "$udid" ios "$name"; conf_set "${K}_NAME" "$name"; conf_set "${K}_UDID" "$udid"
   unlock
   echo "device: bật ios#$n $name ($udid)…"
@@ -305,6 +319,32 @@ gc() {
     id=$(sed -n 's/^ID=//p' "$f"); p=$(sed -n 's/^PROJECT=//p' "$f")
     if [ ! -d "$p" ] || ! alive "$id"; then rm -f "$f"; fi
   done
+}
+
+mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0; }
+
+reap() { # [giờ] — tắt máy ảo bị bỏ quên của dự án khác
+  local hrs=${1:-${IZI_REAP_HOURS:-3}} now p st last t f n=0 why
+  case "$hrs" in ''|*[!0-9]*) hrs=3;; esac
+  gc; now=$(date +%s)
+  for p in $(sed -n 's/^PROJECT=//p' "$REG"/*.env 2>/dev/null | sort -u); do
+    [ "$p" = "$PROJ" ] && continue
+    [ -d "$p" ] || continue
+    st=$(sed -n 's/^STATUS:[[:space:]]*//p' "$p/qa/STATE.md" 2>/dev/null | head -1 | awk '{print $1}')
+    last=0
+    for f in "$p/qa/STATE.md" "$p/qa/.devices" "$p/qa/.pm-sessions" "$p/qa/.agents"/*; do
+      [ -e "$f" ] || continue; t=$(mtime "$f"); [ "$t" -gt "$last" ] && last=$t
+    done
+    why=""
+    if [ "$st" = DONE ]; then why="đợt đã xong (STATUS: DONE)"
+    elif [ $(( now - last )) -ge $(( hrs * 3600 )) ]; then why="không hoạt động $(( (now - last) / 3600 )) giờ"
+    fi
+    [ -z "$why" ] && continue
+    echo "device: reap $p — $why"
+    IZI_PROJECT_DIR="$p" bash "$0" down all 2>&1 | sed 's/^/  /'
+    : > "$p/qa/.devices-released" 2>/dev/null; n=$((n+1))
+  done
+  echo "REAP: $n dự án"
 }
 
 slots() { # platform → danh sách n đã cấu hình
@@ -416,5 +456,6 @@ case "$cmd" in
   plan)   plan;;
   count)  count;;
   gc)     gc; echo "device: đã dọn sổ đăng ký";;
+  reap)   reap "${1:-}";;
   *) sed -n '2,20p' "$0"; exit 2;;
 esac
