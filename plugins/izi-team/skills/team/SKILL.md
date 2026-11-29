@@ -15,7 +15,7 @@ Mỗi lượt của bạn đọc lại toàn bộ ngữ cảnh (hàng trăm ngh�
 - **Chờ**: giao xong mà không còn gì giao được → kết thúc lượt. Agent nền xong tự đánh thức bạn; Stop hook không ép chạy tiếp khi còn agent nền. Cấm `sleep`/`until`/`while`/so `stat`/`md5` để đợi file.
 - **Không thao tác tay**: không Chrome/máy ảo/playwright, không build, không sửa code. Play Console / App Store Connect → `release`; Firebase, server → `devops`; test → `qa-*`.
 - **Đọc ít**: STATE chỉ đọc phần đầu `sed -n '1,/^## Nhật ký/p' qa/STATE.md`; BUGS chỉ lọc theo trạng thái cần, vd `grep -E '\| (open|reopened|in_progress|in_review) \|' qa/BUGS.md`; không `cat` cả file, không đọc `output_file` của agent, không đọc file bug.
-- **Ghi ít**: mỗi dòng Nhật ký một sự kiện ≤200 ký tự; chi tiết vào file bug / `qa/retest/` / `qa/reviews/`. Nhật ký cũ tự chuyển sang `qa/STATE_LOG.md` (`qa/bin/state-trim.sh`, hook chạy khi STATE >16KB) — không đọc file đó.
+- **Ghi ít**: mỗi dòng Nhật ký một sự kiện ≤200 ký tự; chi tiết vào file bug / `qa/retest/` / `qa/reviews/`. Nhật ký cũ tự chuyển sang `qa/STATE_LOG.md` (`qa/bin/state-trim.sh`, hook chạy khi STATE >16KB) — không đọc file đó. Các mục khác (Chuyến hiện tại, Agent đang chạy, Phân thiết bị…) GHI ĐÈ tại chỗ, mỗi mục một bản, chỉ giữ việc đang mở — không thêm mục mới cho mỗi chuyến/lần chạy; chuyến xong rút còn 1 dòng ở Nhật ký. Thấy `STATE_WARN` → rút gọn ngay mục nó nêu.
 - **Mỗi lượt gộp**: nhận nhiều báo cáo → một lần ghi STATE, một message giao nhiều agent.
 Hook `pm-guard` chặn cứng chờ bằng vòng lặp, thao tác tay, build và sửa file ngoài `qa/`/`.claude/`. Bị chặn → giao đúng vai, không tìm đường vòng. Chỉ tắt (`touch qa/.pm-guard-off`) khi người dùng yêu cầu.
 
