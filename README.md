@@ -226,6 +226,7 @@ qa/
   retest/T3.md               checklist retest của chuyến T3 + kết quả PASS/FAIL
   runs/2026-11-29-dot1/      lưu trữ đợt đã xong: STATE + FINAL_REPORT + retest/reviews cũ + evidence.tar.gz
   BLOCKERS.md                QA đang kẹt gì → dev/devops gỡ
+  FEEDBACK_INTAKE.md         phản hồi người dùng (FB-xxx của izi-marketing) đã nhận → BUG-xxx / gợi ý / bỏ qua
   STATE.md                   trạng thái vòng lặp, chuyến fix, phân thiết bị — phiên bị ngắt, gõ /team là chạy tiếp
   BRIEF.md                   tóm tắt ngắn cho agent dev/reviewer/retest
   auto/                      test tự động chạy lại mỗi vòng (api-smoke.sh, web/*.spec.ts)
@@ -267,6 +268,18 @@ Dữ liệu: hook bắt mọi tool của phiên chính và từng sub agent (`Pr
 
 Trên trang: click nhân vật → việc đang nhận, 20 tool gần nhất; hover thẻ Kanban → bug, click mở file bug; 🔊 âm thanh (tắt mặc định), 🔔 thông báo NEED_HUMAN/bug urgent, 🌓 sáng/tối, 📺 chế độ TV, 📷 chụp ảnh, ⏺/💾 xuất GIF 30 giây gần nhất (lưu vào `qa/office/exports/`).
 
+## Nối với izi-scout và izi-marketing
+
+izi-team chạy độc lập, nhưng khi trong dự án có file của hai plugin anh em thì tự dùng:
+
+| File | Từ đâu | izi-team làm gì |
+|---|---|---|
+| `handoff/REQUIREMENTS.md` (hoặc `scout/handoff/IDEA-xxx/`) | [izi-scout](https://github.com/lehongphuong/izi-scout-plugin) | đầu vào của `/team-build` |
+| `MARKETING_BRIEF.md` mục Store listing, `mkt/aso/listing-*.md`, `mkt/aso/KEYWORDS.md` | izi-scout, [izi-marketing](https://github.com/lehongphuong/izi-marketing-plugin) | `store-review` lấy làm bản gốc cho `qa/release/store/listing.md`, chỉ soát luật và sửa chỗ vi phạm |
+| `mkt/PRODUCT_FEEDBACK.md` | izi-marketing | `ba` triage: lỗi → bug, yêu cầu tính năng → *Gợi ý ngoài yêu cầu*; kết quả ở `qa/FEEDBACK_INTAKE.md` |
+
+Chiều ngược lại, izi-marketing đọc `qa/SPEC.md`, `qa/FEATURES.md`, ảnh `qa/evidence/screens/`, `qa/release/RELEASE_NOTES.md` và `qa/FEEDBACK_INTAKE.md`. izi-team không ghi vào `mkt/` hay `scout/`.
+
 ## Tham số `/team`
 
 | | |
@@ -280,6 +293,7 @@ Trên trang: click nhân vật → việc đang nhận, 20 tool gần nhất; ho
 | `/team all` | fix tất cả, kể cả Low |
 | `/team plane` | đồng bộ bug lên Plane (cần MCP `plane`) |
 | `/team no-release` | không phát hành (không deploy production, không nộp store) |
+| `/team feedback` | chỉ xử lý phản hồi người dùng thật trong `mkt/PRODUCT_FEEDBACK.md` (izi-marketing): lỗi → bug, yêu cầu tính năng → gợi ý trong báo cáo |
 | `/team no-design` | không dùng designer (mặc định có designer khi dự án có app mobile) |
 | `/team build "…"` · `/team-build "…"` | làm dự án mới từ yêu cầu rồi test–fix (xem mục 🏗) |
 
