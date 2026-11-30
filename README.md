@@ -329,6 +329,10 @@ Bạn cần chuẩn bị một lần:
 
 **Nó chỉ dừng hỏi người thật khi:** chưa chọn được môi trường; repo không có thông tin server/DB/deploy; dịch vụ ngoài thật (thanh toán, SMS) không mock được và chặn luồng chính; một bug retest fail 3 lần; quá 8 vòng. Khi đó `qa/STATE.md` ghi `STATUS: NEED_HUMAN` kèm lý do.
 
+### Chạy không người
+
+Đặt `IZI_UNATTENDED=1` (cron, `claude -p`) hoặc để [izi-company](https://github.com/lehongphuong/izi-company-plugin) mở phiên (`IZI_COMPANY=1`): hook `unattended.sh` chặn mọi hộp hỏi, và điều phối lấy câu trả lời từ tham số lệnh, rồi mục `## Trả lời sẵn` trong `CLAUDE.md` của dự án, rồi phương án được khuyên (ghi giả định vào `qa/STATE.md`). Việc chỉ người thật làm được thì ghi `STATUS: NEED_HUMAN` kèm `Lý do` và `Cần làm` rồi dừng. Ví dụ: `IZI_UNATTENDED=1 claude -p "/team-build auto handoff/REQUIREMENTS.md"`.
+
 ## ⚠️ Nên biết trước khi bật
 
 - Agent `dev` và `devops` **có quyền SSH/DB/deploy** theo đúng thông tin trong `.env`/docs của repo. Prompt có cấm chạm dữ liệu thật, nhưng hàng rào thật là của bạn: chỉ để thông tin dev/staging trong repo mà team chạy; với `server-live` hãy đảm bảo đã có backup độc lập.

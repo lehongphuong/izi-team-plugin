@@ -7,6 +7,7 @@
       ] }
     ],
     "PreToolUse": [
+      { "matcher": "AskUserQuestion", "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/unattended.sh\"" } ] },
       { "matcher": "*", "hooks": [
         { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/log-event.sh\"" },
         { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/pm-guard.sh\"" }

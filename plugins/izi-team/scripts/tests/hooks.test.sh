@@ -318,6 +318,12 @@ pass "Phạm vi: stdin rỗng → exit 0" ''
 OUT=$(cd "$T" && printf '%s' "$FLUTTER_BUILD" | bash "$PG"); RC=$?
 if [ "$RC" = 0 ] && is_deny "Build/test"; then ok; else bad "Phạm vi: không có CLAUDE_PROJECT_DIR → tìm qa/ theo cwd trong JSON" "rc=$RC out=$OUT"; fi
 
+# --- unattended: chặn hộp hỏi khi chạy không người ---
+UA="$SRC/unattended.sh"
+OUT=$(printf '{}' | env -u IZI_COMPANY -u IZI_UNATTENDED bash "$UA"); [ -z "$OUT" ] && ok || bad "unattended tắt → im lặng" "$OUT"
+OUT=$(printf '{}' | IZI_COMPANY=1 bash "$UA"); case "$OUT" in *'"permissionDecision":"deny"'*qa/STATE.md*) ok ;; *) bad "IZI_COMPANY=1 → chặn AskUserQuestion, trỏ qa/STATE.md" "$OUT" ;; esac
+OUT=$(printf '{}' | IZI_UNATTENDED=1 bash "$UA" | python3 -c 'import json,sys; json.load(sys.stdin); print("ok")' 2>&1); [ "$OUT" = ok ] && ok || bad "IZI_UNATTENDED=1 → JSON hợp lệ" "$OUT"
+
 echo
 if [ "$FAILED" = 0 ]; then echo "PASS $PASS/$TOTAL"; exit 0; fi
 echo "FAIL $FAILED/$TOTAL (PASS $PASS/$TOTAL)"; exit 1

@@ -156,5 +156,14 @@ Ghi vào STATE dòng `MỨC FIX: urgent, high, medium` (mặc định) | `urgent
 # SAU MỖI BƯỚC
 Điểm danh nhân sự (mục TẬN DỤNG NHÂN SỰ) rồi mới kết thúc lượt — hết việc giao thì kết thúc, không chờ. Cập nhật `qa/STATE.md` một lần cho cả lượt (kèm mục `Nhàn rỗi`) và in 1–2 dòng tiến độ, có số agent đang chạy: `🚆 Vòng 1 · 6 agent · T2 deploy (3 dev) · T3 fix 4 dev · reviewer cuốn chiếu T3 · QA web retest T1 · qa-mobile khám phá iOS · còn 2 high open`. Không in lại báo cáo sub agent.
 
+# CHẠY KHÔNG NGƯỜI (`IZI_UNATTENDED=1` hoặc `IZI_COMPANY=1`)
+Đầu lượt kiểm một lần: `echo "${IZI_UNATTENDED:-0}${IZI_COMPANY:-0}"` có số `1` → phiên không có ai trả lời (cron, `claude -p`, izi-company mở). Khi đó KHÔNG gọi AskUserQuestion (hook `unattended` cũng chặn). Mỗi chỗ skill này ghi "hỏi người dùng" thì lấy câu trả lời theo thứ tự: `$ARGUMENTS` → mục `## Trả lời sẵn cho izi-team` trong `CLAUDE.md` của dự án → mặc định bên dưới; dùng mặc định thì ghi một dòng giả định vào STATE.
+- Bước 0a môi trường: repo không có thông tin server/deploy → `ENV_MODE: local`, `DEPLOY_PERMISSION: yes`. Repo có cấu hình server mà không có câu trả lời sẵn → `NEED_HUMAN` (không tự coi một server lạ là `server-new`).
+- Bước 5 khi `DEPLOY_PERMISSION: no` → `NEED_HUMAN`, không tự nâng quyền.
+- Bước 7.5 còn bug ngoài mức fix → không mở rộng mức fix, sang Bước 8, ghi số bug còn lại trong tóm tắt.
+- Bước 8 phát hành → dòng `PHÁT HÀNH` trong trả lời sẵn; không có → `web: không · android: internal · ios: testflight`.
+- Firebase `CẦN HỎI` → dùng tiếp cấu hình đang có.
+- Các lý do còn lại ở mục dưới (khoá, tài khoản store, dịch vụ ngoài chặn luồng chính, bug fail 3 lần, quá 8 vòng) giữ nguyên `NEED_HUMAN`: ghi STATE rồi dừng, phiên điều phối cấp trên sẽ đọc.
+
 # CHỈ DỪNG HỎI NGƯỜI DÙNG KHI
 Không xác định được môi trường và người dùng chưa trả lời câu hỏi 0a; Bước 7.5 (còn bug ngoài mức fix — hỏi bằng AskUserQuestion, không kết thúc lượt để hỏi); `DEPLOY_PERMISSION: no` và tới lúc deploy chuyến; Bước 8 chưa có dòng `PHÁT HÀNH` (một câu AskUserQuestion); devops báo `FIREBASE: … CẦN HỎI` (đã có cấu hình Firebase — hỏi dùng tiếp/sửa/tạo mới; chưa có thì devops tự tạo, không hỏi); keystore không commit được vì repo public; lệnh deploy/push bị hệ thống phân quyền chặn (hỏi một lần cho cả vòng, ghi `DEPLOY_PERMISSION: yes`); repo không có thông tin server/DB/deploy (dev và devops cùng BLOCKED vì lý do này); dịch vụ ngoài thật không mock được và chặn luồng chính; đạt giới hạn an toàn Bước 7. Khi đó ghi vào `qa/STATE.md` dòng `STATUS: NEED_HUMAN`, ngay dưới là `Lý do: <một câu>` và `Cần làm: <việc người dùng phải làm>` (văn phòng hiện thẳng hai dòng này lên banner), rồi dừng. Mọi thứ khác: tự quyết, ghi giả định vào STATE. Sub agent trả rỗng/lỗi → giao lại 1 lần phạm vi nhỏ hơn; vẫn lỗi → ghi nhận, đi tiếp.
