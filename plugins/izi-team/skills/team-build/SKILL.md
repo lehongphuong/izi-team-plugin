@@ -67,5 +67,13 @@ Dòng đơn ở đầu: `GIAI ĐOẠN: BUILD | TEST`, `BASE: có — <stack tóm
 **B5 — Bàn giao sang TEST.** Giao song song: `ba` hoàn thiện `qa/PROJECT_CONTEXT.md` (từ SPEC + BASE_CONTEXT, không khám phá lại từ đầu), `qa/TEST_PLAN.md` (mỗi AC-xx của SPEC thành ≥1 test case, luồng E2E chính, chia shard) và `qa/BRIEF.md` ∥ `dev` tạo tài khoản + dữ liệu test mọi vai → `qa/TEST_ACCOUNTS.md` ∥ `demo-data` nạp đủ dữ liệu demo cho mọi màn chính (`qa/DEMO_DATA.md` `STATUS: READY`) — dự án mới không có dữ liệu thật, thiếu bước này thì màn nào cũng rỗng. Ghi `GIAI ĐOẠN: TEST`, `Vòng: 0`, `MỨC FIX` theo tham số vào STATE, rồi **làm tiếp theo skill `team` từ Bước 0d** (bỏ 0a nếu ENV_MODE/DEPLOY_PERMISSION đã có, bỏ 0c khám phá). Ở giai đoạn TEST, QA đối chiếu với `qa/SPEC.md`: thiếu hoặc làm sai so với AC là bug (type `bug`, Kết quả mong đợi trích AC-xx); góp ý ngoài AC → `low`. Designer ở giai đoạn TEST chỉ so màn thật với `qa/DESIGN_SYSTEM.md` + mockup đã duyệt — KHÔNG thiết kế lại trang chủ/màn (Việc 3) cho dự án vừa build. Ghi thêm `BUILD_STRICT: yes` vào STATE để skill `team` biết.
 Báo cáo cuối (`qa/FINAL_REPORT.md`) thêm phần BUILD: số tính năng làm/bỏ, số đợt (so với ước lượng), danh sách `Gợi ý ngoài yêu cầu` để người dùng chọn làm đợt sau, giả định chưa được người dùng xác nhận, AC chưa đạt.
 
+# CHẠY KHÔNG NGƯỜI (`IZI_UNATTENDED=1` hoặc `IZI_COMPANY=1`)
+Đầu lượt kiểm một lần: `echo "${IZI_UNATTENDED:-0}${IZI_COMPANY:-0}"` có số `1` → phiên không có ai trả lời (cron, `claude -p`, izi-company mở). Khi đó KHÔNG gọi AskUserQuestion (hook `unattended` cũng chặn). Mỗi chỗ skill này ghi "hỏi người dùng" thì lấy câu trả lời theo thứ tự: `$ARGUMENTS` → mục `## Trả lời sẵn cho izi-team` trong `CLAUDE.md` của dự án → mặc định bên dưới; dùng mặc định thì ghi một dòng giả định vào STATE.
+- B0 bước 1 chưa có yêu cầu → `NEED_HUMAN` như đã ghi.
+- B0 bước 4 thành phần và stack (`BASE: mới`): chỉ làm thành phần mà yêu cầu nhắc tới; stack lấy lựa chọn ghi "khuyên" (Flutter · NestJS + PostgreSQL · React + Vite + Ant Design), trừ khi trả lời sẵn hoặc yêu cầu ghi stack khác (vd dùng Firebase/BaaS, không backend riêng).
+- B2 câu hỏi mở của BA → xử lý như có tham số `auto`: lấy giả định BA khuyên, bỏ mục tùy chọn, ghi `Giả định cần người dùng xác nhận` trong STATE.
+- Vượt số đợt BA ước + 2 → `NEED_HUMAN`.
+- Sang giai đoạn TEST: theo mục cùng tên trong skill `team`.
+
 # TIẾN ĐỘ
 Sau mỗi bước in 1–2 dòng: `🏗 Build đợt B2/4 · 5 agent · 3 dev (FEAT-004, 005, 007) · reviewer FEAT-003 · QA test FEAT-001..002 · 9/14 tính năng merged`.
