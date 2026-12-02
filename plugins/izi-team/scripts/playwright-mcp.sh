@@ -17,8 +17,11 @@ MODE="${MODE:-headless}"
 VIEW="${IZI_BROWSER_VIEWPORT:-1440x900}"
 PORT="${IZI_BROWSER_PORT:-$(IZI_PROJECT_DIR="$PROJ" bash "$HERE/browser.sh" port 2>/dev/null)}"
 PORT="${PORT:-9222}"
-OUT="$PROJ/qa/.playwright/$NAME"
-mkdir -p "$OUT" 2>/dev/null || OUT="${TMPDIR:-/tmp}/izi-playwright-$NAME"
+# chỉ ghi vào qa/ khi dự án đã có qa/ (đã /team-setup): plugin cài toàn máy nên MCP này khởi động ở MỌI thư mục,
+# không được tự tạo qa/ trong repo không dùng izi-team (workspace izi-company, lab của izi-scout…)
+OUT="${TMPDIR:-/tmp}/izi-playwright-$NAME-$(printf '%s' "$PROJ" | cksum | cut -d' ' -f1)"
+if [ -d "$PROJ/qa" ]; then OUT="$PROJ/qa/.playwright/$NAME"; fi
+mkdir -p "$OUT" 2>/dev/null || OUT="${TMPDIR:-/tmp}/izi-playwright-$NAME"; mkdir -p "$OUT" 2>/dev/null
 
 COMMON=(--isolated --viewport-size "$VIEW" --output-dir "$OUT")
 case "$MODE" in

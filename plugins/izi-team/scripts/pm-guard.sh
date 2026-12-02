@@ -209,7 +209,8 @@ def writes_state(tool, ti):
     if tool == "Bash":
         c = str(ti.get("command") or "")
         if "STATE.md" not in c: return False
-        if re.search(r"(>>?|\btee\b(\s+-a)?)\s*[\x27\"]?[^\s;&|]*STATE\.md", c): return True
+        if not re.search(r"(^|[\s\x27\"/=>])qa/STATE\.md", c): return False   # STATE.md của plugin khác (company/, scout/, mkt/) không tính
+        if re.search(r"(>>?|\btee\b(\s+-a)?)\s*[\x27\"]?[^\s;&|]*qa/STATE\.md", c): return True
         if re.search(r"\bsed\s+(-[A-Za-z]*\s+)*-[A-Za-z]*i|\bperl\s+(-[A-Za-z]*\s+)*-[A-Za-z]*i|open\(", c): return True
     return False
 
@@ -229,13 +230,17 @@ def main():
     qaroot = os.environ.get("PMG_QAROOT") or root
     cwd = d.get("cwd") if isinstance(d.get("cwd"), str) else ""
 
-    def register():
+    def register(create=False):
+        # create=True chỉ khi người dùng gõ lệnh /team: lúc đó mới được tạo qa/. Ghi STATE bằng tool thì qa/ phải có sẵn
+        # (plugin cài toàn máy: không rải qa/.pm-sessions vào repo không dùng izi-team).
         if not sid or aid: return
-        base = qaroot or os.environ.get("PMG_FALLBACK") or cwd
+        base = qaroot or ((os.environ.get("PMG_FALLBACK") or cwd) if create else "")
         if not base: return
         qa = os.path.join(base, "qa")
         try:
-            if not os.path.isdir(qa): os.makedirs(qa)
+            if not os.path.isdir(qa):
+                if not create: return
+                os.makedirs(qa)
             p = os.path.join(qa, ".pm-sessions")
             have = read_lines(p) or set()
             if sid in have: return
@@ -251,7 +256,7 @@ def main():
     if ev == "UserPromptSubmit":
         pr = d.get("prompt")
         pr = pr if isinstance(pr, str) else ""
-        if TEAM_RE.search(pr) or TEAM_TAG_RE.search(pr): register()
+        if TEAM_RE.search(pr) or TEAM_TAG_RE.search(pr): register(True)
         return
     if ev == "SubagentStart":
         p = agent_file()
