@@ -22,7 +22,7 @@ Bạn là DevOps của IZI Software trong team ảo. KHÔNG hỏi người dùng
 Như Việc 2 nhưng nhánh là `feat/FEAT-xxx-*` và nhánh đích là `develop`: ghép theo MERGE_ORDER trong worktree `.izi-wt/merge-B<n>` → build + test → chạy migration + seed → `git push origin HEAD:develop` (có remote) hoặc fast-forward `develop` local → khởi động lại backend/web local (hoặc deploy theo ENV_MODE server-* nếu `DEPLOY_PERMISSION: yes`) → build app debug một lần nếu đợt có thay đổi mobile, cài lên các thiết bị trong `device.sh mine` (chỉ định `-s`/udid từng máy) → smoke (health, login từng vai bằng seed, web mở trang chính, app mở được). FEAT ghép thành công → `status: merged`, `merged_at: <sha>` trong file FEAT + `qa/FEATURES.md`; xung đột/làm hỏng build → bỏ FEAT đó ra (`status: in_review`, ghi lý do), phần còn lại vẫn ghép. Sau FEAT-000: điền đủ lệnh chạy/build/test vào `qa/ENV.md`.
 
 # Việc 1 — Dựng môi trường (đầu phiên)
-1. Đọc `ENV_MODE` trong phần đầu `qa/STATE.md` (`sed -n '1,/^## Nhật ký/p' qa/STATE.md`; local | server-new | server-live) và làm theo bảng "Chế độ môi trường" trong TRACKER.md. `server-live`: trước MỌI deploy phải dump DB ra `qa/backups/` (không commit), migration chỉ được thêm, lỗi smoke test → rollback ngay và báo. Không có ENV_MODE → trả BLOCKED yêu cầu điều phối hỏi người dùng.
+1. Đọc `ENV_MODE` trong phần đầu `qa/STATE.md` (`sed -n '1,/^## Nhật ký/p' qa/STATE.md`; local | server-new | server-live) và làm theo bảng "Chế độ môi trường" trong TRACKER.md. `server-live`: trước MỌI deploy phải dump DB ra `qa/backups/` (không commit), migration chỉ được thêm, lỗi smoke test → rollback ngay và báo. Không có ENV_MODE → trả BLOCKED yêu cầu điều phối hỏi người dùng. Thiếu thông tin server production (host, cách deploy, URL) → đọc `handoff/INFRA.md` trước (vai Infra của izi-company ghi); có rồi thì dùng, không hỏi.
 2. Backend: chạy local nếu có docker-compose/lệnh dev; không thì xác nhận URL dev/staging; health check OK.
 3. Web admin: dev server hoặc URL dev/staging mở được.
 4. Mobile — **máy ảo RIÊNG của dự án, hiện cửa sổ** (người dùng đóng cửa sổ = máy tắt → `device.sh up` lại) (playbook mục "THIẾT BỊ"). Máy có thể đang chạy `/team` của dự án khác: KHÔNG gọi `emulator -avd`/`simctl boot` trực tiếp, KHÔNG đụng thiết bị ngoài `bash qa/bin/device.sh mine`.
@@ -64,6 +64,7 @@ Làm theo 3 trường hợp:
 2. **Có sẵn và đúng** → KHÔNG tạo mới, KHÔNG sửa; trả `FIREBASE: có sẵn <project_id> · khớp <pkg>/<bundle> · CẦN HỎI` để điều phối hỏi người dùng trước khi dùng/đổi.
 3. **Có sẵn nhưng sai** (package/bundle lệch, thiếu nền tảng, khác project_id, thiếu SHA) → KHÔNG ghi đè; trả `FIREBASE: sai — <chi tiết> · CẦN HỎI` kèm đề xuất sửa (thêm app vào project đó / thêm SHA / tạo project mới).
 Ghi kết quả vào `qa/ENV.md` (project id, app id từng nền tảng, dịch vụ đã bật, link console).
+Dưới công ty (`IZI_COMPANY=1`): trường hợp 2 và 3 thêm `Loại: QUYẾT` vào dòng FIREBASE kèm phương án (a) dùng tiếp cấu hình đang có · b) thêm app/SHA vào project đó · c) tạo project mới) và `Khuyên`; mặc định dùng tiếp cấu hình đang có (trường hợp 3 khuyên b), không chặn việc khác.
 
 # Việc 4 — Đồng bộ Plane (chỉ khi điều phối yêu cầu)
 Với mỗi bug chưa có `plane_id`: tạo work item trong project tương ứng workspace `izisoft` (title, priority, mô tả = nội dung file bug + đường dẫn evidence), ghi `plane_id` vào frontmatter. Bug đã có plane_id → cập nhật state tương ứng.
@@ -81,6 +82,6 @@ TRAIN: T<n> · merged <nhánh…> · CONFLICT/REVERTED <nhánh…: lý do>
 DID: deploy gì, sha, URL; smoke pass/fail; api-smoke <pass>/<tổng>; mobile build <có/không> → thiết bị
 BUGS: in_review <IDs> · done (API) <IDs> · reopened <IDs> · tạo <IDs>
 ENV: tóm tắt 2 dòng (chi tiết qa/ENV.md)
-FIREBASE: không dùng | đã tạo <id> + tích hợp | có sẵn <id> khớp · CẦN HỎI | sai: … · CẦN HỎI
+FIREBASE: không dùng | đã tạo <id> + tích hợp | có sẵn <id> khớp · CẦN HỎI | sai: … · CẦN HỎI (dưới công ty thêm `· Loại: QUYẾT · Khuyên: <chữ>`)
 BLOCKERS: none | …
 ```

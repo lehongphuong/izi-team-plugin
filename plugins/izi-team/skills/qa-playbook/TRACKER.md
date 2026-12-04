@@ -54,6 +54,16 @@ qa/
 - **Nhật ký ≤40 dòng**, mỗi dòng một sự kiện ≤200 ký tự (ai · làm gì · kết quả). Chi tiết (danh sách bug, lý do, lệnh đã chạy) để trong file bug / `qa/retest/` / `qa/reviews/`, Nhật ký chỉ trỏ tới.
 - Nhật ký cũ do `state-trim.sh` chuyển sang cuối `qa/STATE_LOG.md` (hook tự chạy khi STATE > 16KB; tay: `bash qa/bin/state-trim.sh`). Đầu mục Nhật ký còn dòng `- (nhật ký cũ: qa/STATE_LOG.md — tổng <k> dòng)`; dòng > 300 ký tự bị cắt còn 200 + `…`, bản đầy đủ ở STATE_LOG. Script in `STATE_WARN` → mục khác quá dài, điều phối tự rút gọn mục đó.
 - Sub agent chỉ đọc phần đầu: `sed -n '1,/^## Nhật ký/p' qa/STATE.md`. Không đọc `qa/STATE_LOG.md`, trừ ba khi viết FINAL_REPORT.
+- Khi dừng chờ người: dòng `STATUS` ở đầu file kèm khối dưới (văn phòng và izi-company đọc). Bốn dòng cuối (`Loại`…`Dự phòng`) chỉ ghi khi `NEED_HUMAN` và chạy dưới công ty (`IZI_COMPANY=1`); hết `NEED_HUMAN` thì xoá cả khối.
+```
+STATUS: NEED_HUMAN
+Lý do: <một câu>
+Cần làm: <việc>
+Loại: QUYẾT | TAY
+Phương án: a) <…> · b) <…> · c) <…>        (bắt buộc khi QUYẾT; khuyến khích khi TAY)
+Khuyên: <chữ cái> — <một câu vì sao>
+Dự phòng: <chữ cái tự làm được nếu phương án khuyên cần tay người>   (bắt buộc khi TAY)
+```
 
 ## LƯU TRỮ SAU MỖI ĐỢT (`bash qa/bin/archive.sh`)
 Điều phối chạy ở cuối Bước 8 và đầu mỗi đợt mới (chạy lại trong cùng đợt thì tự bỏ qua). Mục tiêu: đợt sau chỉ đọc tài liệu còn dùng, không vấp `STATE`/retest/review cũ.
