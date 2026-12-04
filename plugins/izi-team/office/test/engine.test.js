@@ -176,6 +176,20 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
   ok(P('STATUS: NEED_HUMAN — thiếu quyền deploy\nCần làm: chạy /team và trả lời câu hỏi deploy').human.reason === 'thiếu quyền deploy' &&
      P('STATUS: NEED_HUMAN\nCần làm: cấp SSH').human.todo === 'cấp SSH', 'lý do NEED_HUMAN cùng dòng + cần làm');
   ok(P('STATUS: NEED_HUMAN\nLý do: BUG-009 retest fail 3 lần').human.reason === 'BUG-009 retest fail 3 lần', 'lý do NEED_HUMAN dòng riêng');
+  // izi-company: khối Loại/Phương án/Khuyên/Dự phòng
+  {
+    const q = P('STATUS: NEED_HUMAN\nLý do: còn 3 bug medium ngoài mức fix\nCần làm: chọn mở rộng mức fix hay phát hành\nLoại: QUYẾT\nPhương án: a) mở rộng · b) phát hành, ghi tồn\nKhuyên: b — không chặn ngày ra mắt\n\n## Nhật ký\n- x').human;
+    ok(q.kind === 'QUYẾT' && q.advice === 'b — không chặn ngày ra mắt' && q.reason === 'còn 3 bug medium ngoài mức fix' && q.todo === 'chọn mở rộng mức fix hay phát hành', 'NEED_HUMAN Loại QUYẾT + Khuyên: ' + JSON.stringify(q));
+    const h = P('**STATUS**: NEED_HUMAN\n**Lý do**: thiếu Paid Apps Agreement\n**Loại**: TAY\nDự phòng: c').human;
+    ok(h.kind === 'TAY' && h.advice === '', 'NEED_HUMAN Loại TAY in đậm: ' + JSON.stringify(h));
+    const o = P('STATUS: NEED_HUMAN\nLý do: thiếu SSH').human;
+    ok(o.kind === '' && o.advice === '', 'NEED_HUMAN cũ không có Loại');
+    ok(P('STATUS: NEED_HUMAN\nLoại: QUYẾT\nKhuyên: a').human.reason === '', 'dòng Loại không bị lấy làm lý do');
+    ok(P('STATUS: NEED_HUMAN\nLoại: quyet').human.kind === 'QUYẾT', 'Loại không dấu/chữ thường');
+    ok(P('STATUS: NEED_HUMAN\nLúc: 2026-12-04 09:30\nthiếu SSH server production\nLoại: TAY').human.reason === 'thiếu SSH server production', 'dòng Lúc không bị lấy làm lý do');
+    const at = P('STATUS: NEED_HUMAN\nLý do: chọn host\nCần làm: chọn a/b\nLúc: 2026-12-04 09:30\nLoại: QUYẾT\nKhuyên: a').human;
+    ok(at.reason === 'chọn host' && at.todo === 'chọn a/b' && at.kind === 'QUYẾT', 'khối có Lúc: ' + JSON.stringify(at));
+  }
   // đếm bug theo mức fix
   const eng = new Engine({});
   eng.ingest({ v: 2, ts: 1, ev: 'fs:change', source: 'fs', file: 'STATE.md', text: 'MỨC FIX: urgent, high\nVòng: 1', init: true });

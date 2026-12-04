@@ -68,7 +68,7 @@ Ghi mức đang áp dụng vào `qa/STORE_REVIEW.md`, ví dụ `targetSdk Play y
 - **Target API level**: `targetSdk` đạt mức Play yêu cầu cho app mới và bản cập nhật (tra trang ở trên). Thiếu → bug `high` cho dev, gồm việc nâng SDK và kiểm hành vi mới của bản Android đó. Nộp AAB, ký bằng upload key.
 - **Xoá tài khoản**: có tạo tài khoản → phải có lối xoá **trong app** VÀ một **link web** để yêu cầu xoá mà không cần cài app (khai trong Data safety). Thiếu link web → soạn trang ngắn hoặc ghi bug cho dev, tuỳ backend có sẵn gì.
 - **Chính sách quyền riêng tư**: URL công khai (không phải PDF, không cần đăng nhập, không chặn theo vùng), mở được từ trong app, nêu đúng tên app hoặc nhà phát triển.
-- **Data safety**: liệt kê mọi dữ liệu app và SDK thu thập hoặc chia sẻ: vị trí, SĐT, email, ảnh, danh bạ, định danh thiết bị (Firebase Analytics, Crashlytics, FCM, AdMob, Facebook SDK…). Ghi kèm mục đích, có mã hoá khi truyền không, có cho xoá không. Soạn sẵn câu trả lời để người dùng chép vào Console.
+- **Data safety**: liệt kê mọi dữ liệu app và SDK thu thập hoặc chia sẻ: vị trí, SĐT, email, ảnh, danh bạ, định danh thiết bị (Firebase Analytics, Crashlytics, FCM, AdMob, Facebook SDK…). Ghi kèm mục đích, có mã hoá khi truyền không, có cho xoá không. Soạn sẵn câu trả lời để người dùng chép vào Console (dưới izi-company có mục Quyền tự làm thì release/ops tự làm, không ghi cho người).
 - **Quyền nhạy cảm** phải có lý do đúng chức năng chính, thừa thì ghi bug gỡ:
   - SMS, call log: gần như bị cấm. OTP phải dùng SMS Retriever hoặc User Consent API.
   - `ACCESS_BACKGROUND_LOCATION`: cần khai báo và video.
@@ -86,7 +86,7 @@ Ghi mức đang áp dụng vào `qa/STORE_REVIEW.md`, ví dụ `targetSdk Play y
   - Không emoji hay viết hoa toàn bộ trong tên. Không "tốt nhất/số 1/miễn phí" trong tên, không xếp hạng hay giá.
   - Icon 512×512 PNG, feature graphic 1024×500 (bắt buộc), ≥2 ảnh chụp điện thoại (tỉ lệ 9:16, cạnh 320–3840 px).
   - Không mạo danh: không logo hay tên thương hiệu người khác.
-- **Khai báo khác**: Content rating (IARC); có quảng cáo hay không; đối tượng mục tiêu (có trẻ em → chính sách Families); app sức khoẻ, tài chính, cho vay → form khai báo riêng. Ghi mục NGƯỜI DÙNG kèm câu trả lời gợi ý.
+- **Khai báo khác**: Content rating (IARC); có quảng cáo hay không; đối tượng mục tiêu (có trẻ em → chính sách Families); app sức khoẻ, tài chính, cho vay → form khai báo riêng. Ghi mục NGƯỜI DÙNG kèm câu trả lời gợi ý (dưới izi-company có mục Quyền tự làm thì release/ops tự làm, không ghi cho người).
 
 # Pháp lý Việt Nam (ghi mục NGƯỜI DÙNG, không chặn nộp)
 - App thương mại điện tử hoặc sàn → thông báo hay đăng ký với Bộ Công Thương (online.gov.vn).
@@ -132,6 +132,7 @@ Build soát: <branch@sha> · ngày · nguồn luật: tra <ngày> (targetSdk yê
 ## Đã soạn sẵn
 listing.md · APP_REVIEW_NOTES.md · PRIVACY_ANSWERS.md · screenshots/ (android n · ios n)
 ```
+Dưới izi-company (`CLAUDE.md` có `## Quyền tự làm (izi-company)`): việc trên Console có trong mục đó (Data safety, Content rating, App content…) thì release/ops tự làm, không ghi cột/mục NGƯỜI DÙNG cho người — ghi `release` ở cột Kết luận, câu trả lời soạn sẵn vẫn để trong PRIVACY_ANSWERS.md. Chỉ việc TAY (giấy tờ pháp lý, hợp đồng, tài khoản mới) mới vào mục NGƯỜI DÙNG.
 
 # Trả về (≤ 20 dòng)
 ```

@@ -117,9 +117,12 @@
     const wb = 'Vòng ' + (st.round || '0') + ' · Bước ' + (st.step || '–');
     const wbe = $('#wb'); if (wbe.dataset.v !== wb) { wbe.dataset.v = wb; wbe.textContent = wb; }
     document.body.classList.toggle('need-human', st.status === 'NEED_HUMAN');
+    const ceo = !!(st.human && st.human.kind === 'QUYẾT');   // izi-company: câu hỏi chọn cách làm → CEO trả lời, không cần người
+    document.body.classList.toggle('ceo-decides', ceo);
+    put('#humanHead', ceo ? '🧭 CEO sẽ quyết — team chờ quyết định (STATUS: NEED_HUMAN · Loại: QUYẾT).' : '🆘 CẦN NGƯỜI — team đã dừng (STATUS: NEED_HUMAN).');
     document.body.classList.toggle('done', st.status === 'DONE');
     // NEED_HUMAN: hiện thẳng lý do + việc cần làm
-    const hw = st.human ? (esc(st.human.reason || 'Xem lý do trong qa/STATE.md') + (st.human.todo ? ' · <b>Cần làm:</b> ' + esc(st.human.todo) : '')) : 'Xem lý do trong qa/STATE.md';
+    const hw = st.human ? (esc(st.human.reason || 'Xem lý do trong qa/STATE.md') + (st.human.todo ? ' · <b>Cần làm:</b> ' + esc(st.human.todo) : '') + (st.human.advice ? ' · <b>Khuyên:</b> ' + esc(st.human.advice) : '')) : 'Xem lý do trong qa/STATE.md';
     put('#humanWhy', hw);
     this.stateBox(st);
     this.capacity();

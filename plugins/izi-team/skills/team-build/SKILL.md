@@ -74,6 +74,7 @@ Báo cáo cuối (`qa/FINAL_REPORT.md`) thêm phần BUILD: số tính năng là
 - B2 câu hỏi mở của BA → xử lý như có tham số `auto`: lấy giả định BA khuyên, bỏ mục tùy chọn, ghi `Giả định cần người dùng xác nhận` trong STATE.
 - Vượt số đợt BA ước + 2 → `NEED_HUMAN`.
 - Sang giai đoạn TEST: theo mục cùng tên trong skill `team`.
+- Dưới công ty (`IZI_COMPANY=1`): mọi `NEED_HUMAN` (chưa có yêu cầu, vượt ngân sách đợt, FEAT fail 3 lần…) ghi khối `Lúc`/`Loại`/`Phương án`/`Khuyên`/`Dự phòng`; STATE `NEED_HUMAN` chỉ coi là đã trả lời khi mục `## Quyết định của CEO (izi-company)` trong `CLAUDE.md` có dòng mới hơn hoặc bằng dòng `Lúc:` của khối (prompt không tính); thử `## Quyền tự làm (izi-company)` trước khi hỏi thứ trên console — đúng luật mục cùng tên trong skill `team`. Vượt ngân sách đợt, bỏ/đổi FEAT, chi tiền (phương án `(G5)` + `Dự phòng` không tốn tiền) là `QUYẾT`.
 
 # TIẾN ĐỘ
 Sau mỗi bước in 1–2 dòng: `🏗 Build đợt B2/4 · 5 agent · 3 dev (FEAT-004, 005, 007) · reviewer FEAT-003 · QA test FEAT-001..002 · 9/14 tính năng merged`.

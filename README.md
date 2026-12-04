@@ -333,6 +333,8 @@ Bạn cần chuẩn bị một lần:
 
 Đặt `IZI_UNATTENDED=1` (cron, `claude -p`) hoặc để [izi-company](https://github.com/lehongphuong/izi-company-plugin) mở phiên (`IZI_COMPANY=1`): hook `unattended.sh` chặn mọi hộp hỏi, và điều phối lấy câu trả lời từ tham số lệnh, rồi mục `## Trả lời sẵn` trong `CLAUDE.md` của dự án, rồi phương án được khuyên (ghi giả định vào `qa/STATE.md`). Việc chỉ người thật làm được thì ghi `STATUS: NEED_HUMAN` kèm `Lý do` và `Cần làm` rồi dừng. Ví dụ: `IZI_UNATTENDED=1 claude -p "/team-build auto handoff/REQUIREMENTS.md"`.
 
+**Dưới công ty (0.7.0):** mỗi `NEED_HUMAN` ghi thêm `Loại: QUYẾT | TAY`, `Phương án`, `Khuyên`, `Dự phòng`. `QUYẾT` (chọn cách làm) do CEO của izi-company trả lời ngay trong lượt — văn phòng hiện "CEO sẽ quyết" thay cho "CẦN NGƯỜI"; team đọc lại mục `## Quyết định của CEO (izi-company)` trong `CLAUDE.md` rồi chạy tiếp. Khi `CLAUDE.md` có `## Quyền tự làm (izi-company)`, `release`/`devops` tự tạo app record App Store Connect, app Google Play, service account, APNs key qua Chrome đã đăng nhập trước khi báo thiếu; URL production và cách deploy lấy từ `handoff/INFRA.md`.
+
 ## ⚠️ Nên biết trước khi bật
 
 - Agent `dev` và `devops` **có quyền SSH/DB/deploy** theo đúng thông tin trong `.env`/docs của repo. Prompt có cấm chạm dữ liệu thật, nhưng hàng rào thật là của bạn: chỉ để thông tin dev/staging trong repo mà team chạy; với `server-live` hãy đảm bảo đã có backup độc lập.

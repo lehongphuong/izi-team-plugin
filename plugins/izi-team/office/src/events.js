@@ -98,14 +98,25 @@
     return lv.length ? lv : ['urgent', 'high', 'medium'];
   }
   // STATUS: NEED_HUMAN — lý do: phần sau trên cùng dòng, dòng "Lý do:", hoặc dòng không trống kế tiếp; "Cần làm:" nếu có
+  // Dưới izi-company thêm khối "Loại: QUYẾT|TAY", "Khuyên: …" (SPEC công ty §2) → kind 'QUYẾT' | 'TAY' | '', advice
+  const HUMAN_LABEL = /^[-*]?\s*\**\s*(?:L[ýy] do|Reason|(?:Vi[ệe]c\s+)?C[ầa]n l[àa]m|Lo[ạa]i|Ph[ưu][ơo]ng [áa]n|Khuy[êe]n|D[ựu] ph[òo]ng)\s*\**\s*[:：]/i;
+  const HUMAN_AT = /^[-*]?\s*\**\s*L[úu]c\s*\**\s*[:：]/i;   // "Lúc: <giờ ghi NEED_HUMAN>" (SPEC công ty §12.2) — bỏ qua khi tìm lý do
+  function humanField(t, L, i, re) {
+    const lr = new RegExp('^\\s*[-*]?\\s*\\**\\s*(?:' + re + ')\\s*\\**\\s*[:：]\\s*(.+)$', 'i');
+    if (i >= 0) for (let j = i + 1; j < L.length && j <= i + 12; j++) { if (/^\s*#/.test(L[j])) break; const m = L[j].match(lr); if (m) return m[1].trim(); }
+    const m = t.match(new RegExp(lr.source, 'mi')); return m ? m[1].trim() : '';
+  }
   function needHuman(t) {
     const L = t.split('\n'), i = L.findIndex(l => /^\s*\**\s*STATUS\s*\**\s*:\s*\**\s*NEED_HUMAN/.test(l));
     const same = i >= 0 ? L[i].replace(/^.*NEED_HUMAN\**/, '').replace(/^[\s—–:\-(]+/, '').replace(/\)\s*$/, '').trim() : '';
     const lab = t.match(/^\s*[-*]?\s*\**\s*(?:L[ýy] do|Reason)\s*\**\s*[:：—–-]\s*(.+)$/mi);
     const todo = t.match(/^\s*[-*]?\s*\**\s*(?:Vi[ệe]c\s+)?C[ầa]n l[àa]m\s*\**\s*[:：]\s*(.+)$/mi);
     let reason = same || (lab ? lab[1].trim() : '');
-    if (!reason && i >= 0) for (let j = i + 1; j < L.length; j++) { const l = L[j].trim(); if (!l) continue; if (/^#/.test(l) || ANY_LABEL.test(l)) break; reason = l.replace(/^[-*+]\s+/, ''); break; }
-    return { reason: reason.slice(0, 240), todo: todo ? todo[1].trim().slice(0, 200) : '' };
+    if (!reason && i >= 0) for (let j = i + 1; j < L.length; j++) { const l = L[j].trim(); if (!l || HUMAN_AT.test(l)) continue; if (/^#/.test(l) || ANY_LABEL.test(l) || HUMAN_LABEL.test(l)) break; reason = l.replace(/^[-*+]\s+/, ''); break; }
+    const k = humanField(t, L, i, 'Lo[ạa]i').replace(/[*`]/g, '').trim();
+    const kind = /^QUY[ẾếEe]T/i.test(k) ? 'QUYẾT' : /^TAY\b/i.test(k) ? 'TAY' : '';
+    const advice = humanField(t, L, i, 'Khuy[êe]n').replace(/\*\*/g, '').slice(0, 200);
+    return { reason: reason.slice(0, 240), todo: todo ? todo[1].trim().slice(0, 200) : '', kind, advice };
   }
   // "Chuyến hiện tại" → T<n> đầu tiên trong mục đó (cắt ở mục kế tiếp, không lấy nhầm "Hàng đợi chuyến sau")
   function parseTrain(t) {
