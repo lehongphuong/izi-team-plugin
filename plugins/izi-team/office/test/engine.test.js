@@ -186,6 +186,9 @@ const evs = load(path.join(ROOT, 'fixtures', 'sample-events.jsonl'));
     ok(o.kind === '' && o.advice === '', 'NEED_HUMAN cũ không có Loại');
     ok(P('STATUS: NEED_HUMAN\nLoại: QUYẾT\nKhuyên: a').human.reason === '', 'dòng Loại không bị lấy làm lý do');
     ok(P('STATUS: NEED_HUMAN\nLoại: quyet').human.kind === 'QUYẾT', 'Loại không dấu/chữ thường');
+    ok(P('STATUS: NEED_HUMAN\nLúc: 2026-12-04 09:30\nthiếu SSH server production\nLoại: TAY').human.reason === 'thiếu SSH server production', 'dòng Lúc không bị lấy làm lý do');
+    const at = P('STATUS: NEED_HUMAN\nLý do: chọn host\nCần làm: chọn a/b\nLúc: 2026-12-04 09:30\nLoại: QUYẾT\nKhuyên: a').human;
+    ok(at.reason === 'chọn host' && at.todo === 'chọn a/b' && at.kind === 'QUYẾT', 'khối có Lúc: ' + JSON.stringify(at));
   }
   // đếm bug theo mức fix
   const eng = new Engine({});
