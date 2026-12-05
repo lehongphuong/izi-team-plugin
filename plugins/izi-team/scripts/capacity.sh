@@ -47,6 +47,15 @@ add_why() { WHY="${WHY:+$WHY, }$1"; }
 if [ "$FREE_PCT" -lt 15 ]; then PRESSURE=critical; WHY="RAM trống ${FREE_PCT}%"; fi
 if [ "$SWAP_MB" -gt $(( RAM_GB * 1024 / 4 )) ]; then PRESSURE=critical; add_why "swap ${SWAP_MB} MB"; fi
 if [ "$CPU_BUSY" -ge 95 ] && [ "$LOAD_INT" -gt $(( CORES * 2 )) ]; then PRESSURE=critical; add_why "CPU ${CPU_BUSY}% + tải $LOAD"; fi
+# đĩa: < IZI_DISK_MIN_GB (30) → warn + tự dọn (worktree/DerivedData của dự án này); < 10 GB → critical
+DISK_FREE_GB=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2{print int($4/1048576)}'); DISK_FREE_GB=${DISK_FREE_GB:-999}
+DISK_SH="$(dirname "$0")/disk.sh"
+if [ "$DISK_FREE_GB" -lt "${IZI_DISK_MIN_GB:-30}" ] && [ -f "$DISK_SH" ] && [ ! -e "${TMPDIR:-/tmp}/izi-disk-auto-$(id -u)" ] ; then
+  : > "${TMPDIR:-/tmp}/izi-disk-auto-$(id -u)"   # chạy nền, tối đa một lần mỗi lúc
+  ( nohup bash "$DISK_SH" auto </dev/null >"${TMPDIR:-/tmp}/izi-disk-auto.log" 2>&1; rm -f "${TMPDIR:-/tmp}/izi-disk-auto-$(id -u)" ) >/dev/null 2>&1 &
+fi
+if [ "$DISK_FREE_GB" -lt 10 ]; then PRESSURE=critical; add_why "đĩa trống ${DISK_FREE_GB} GB"
+elif [ "$DISK_FREE_GB" -lt "${IZI_DISK_MIN_GB:-30}" ]; then [ "$PRESSURE" = normal ] && PRESSURE=warn; add_why "đĩa trống ${DISK_FREE_GB} GB (đang tự dọn)"; fi
 
 # một việc nặng ~3 GB RAM + ~4 nhân; giữ 4 GB cho người dùng và emulator đang chạy
 by_mem=$(( (RAM_GB - 4 - EMULATORS * 4 - SIMULATORS * 2) / 3 ))
@@ -87,6 +96,7 @@ UNOWNED_DEVICES=$UNOWNED_DEVICES
 DEVICE_ROOM=$DEVICE_ROOM
 HEAVY_RUNNING=$HEAVY_RUNNING
 HEAVY_QUEUED=$HEAVY_QUEUED
+DISK_FREE_GB=$DISK_FREE_GB
 PRESSURE=$PRESSURE
 PRESSURE_WHY=\"$WHY\"
 HEAVY_SLOTS=$HEAVY_SLOTS
@@ -95,6 +105,6 @@ MAX_AGENTS=$MAX_AGENTS
 BOTH_DEVICES=$BOTH_DEVICES
 ADVICE=\"$ADVICE\""
 [ -d "$QA" ] && printf '%s\n' "$OUT" > "$QA/.capacity"
-echo "🖥  $CORES nhân · RAM $RAM_GB GB (trống ${FREE_PCT}% ≈ ${AVAIL_GB} GB) · CPU ${CPU_BUSY}% · tải $LOAD · swap ${SWAP_MB} MB · emulator $EMULATORS · simulator $SIMULATORS (dự án này $MY_DEVICES · dự án khác $OTHER_DEVICES · bật tay $UNOWNED_DEVICES) · việc nặng đang chạy $HEAVY_RUNNING"
+echo "🖥  $CORES nhân · RAM $RAM_GB GB (trống ${FREE_PCT}% ≈ ${AVAIL_GB} GB) · CPU ${CPU_BUSY}% · tải $LOAD · swap ${SWAP_MB} MB · emulator $EMULATORS · simulator $SIMULATORS (dự án này $MY_DEVICES · dự án khác $OTHER_DEVICES · bật tay $UNOWNED_DEVICES) · việc nặng đang chạy $HEAVY_RUNNING · đĩa trống ${DISK_FREE_GB} GB"
 echo "→ PRESSURE=$PRESSURE${WHY:+ ($WHY)} · HEAVY_SLOTS=$HEAVY_SLOTS · MAX_DEV=$MAX_DEV · MAX_AGENTS=$MAX_AGENTS · BOTH_DEVICES=$BOTH_DEVICES · DEVICE_ROOM=$DEVICE_ROOM"
 echo "→ $ADVICE"

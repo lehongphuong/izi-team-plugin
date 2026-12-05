@@ -158,7 +158,7 @@ if [ -f "$S" ] && [ $DRY = 0 ]; then
 fi
 
 # 8. .gitignore của dự án: bổ sung dòng còn thiếu (dự án cài /team-setup bản cũ)
-GI_LINES="qa/bin/ qa/office/ qa/.ids/ qa/.playwright/ qa/.capacity qa/.devices qa/.browser-port qa/.agents/ qa/.pm-sessions qa/.pm-guard-off qa/.devices-released qa/.device-mode qa/release/ qa/builds/ qa/backups/ qa/cleanup/deleted-* qa/runs/*/evidence.tar.gz qa/runs/*/cleanup/deleted-* qa/auto/web/test-results/ qa/evidence/ test-results/ playwright-report/ .izi-wt/"
+GI_LINES="qa/bin/ qa/office/ qa/.ids/ qa/.playwright/ qa/.capacity qa/.devices qa/.browser-port qa/.agents/ qa/.pm-sessions qa/.pm-guard-off qa/.devices-released qa/.disk-cleaned qa/.device-mode qa/release/ qa/builds/ qa/backups/ qa/cleanup/deleted-* qa/runs/*/evidence.tar.gz qa/runs/*/cleanup/deleted-* qa/auto/web/test-results/ qa/evidence/ test-results/ playwright-report/ .izi-wt/"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ $DRY = 0 ]; then
   add=""; set -f   # không để shell bung dấu * thành tên file thật
   for l in $GI_LINES; do grep -qxF "$l" .gitignore 2>/dev/null || add="$add$l"$'\n'; done; set +f
@@ -168,5 +168,6 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ $DRY = 0 ]; then
   fi
 fi
 
+[ $DRY = 0 ] && rm -f qa/.disk-cleaned   # đợt sau DONE thì hook dọn đĩa lại
 size=$([ -d "$D" ] && du -sh "$D" 2>/dev/null | cut -f1)
 echo "ARCHIVE: $D · $moved mục · evidence nén $ev bug + $extra mục lẻ (giữ $kept_ev bug còn mở) · xoá $old_builds bản build cũ + $old_rel bản phát hành cũ · ${size:-0}"
