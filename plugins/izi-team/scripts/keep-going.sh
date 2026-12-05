@@ -54,10 +54,20 @@ release_devices() {
   return 0
 }
 
+# STATUS: DONE → dọn đĩa MỘT lần mỗi đợt: gỡ worktree đã merge/đã push, DerivedData mồ côi; đĩa thấp thì
+# thêm máy ảo izi-* bỏ quên + cache. Chạy nền, im lặng (log qa/.disk-cleaned). /team đợt mới xoá dấu này.
+cleanup_disk() {
+  [ -f "$DIR/disk.sh" ] || return 0
+  [ -e "$ROOT/qa/.disk-cleaned" ] && return 0
+  : > "$ROOT/qa/.disk-cleaned" 2>/dev/null || return 0
+  (cd "$ROOT" && IZI_PROJECT_DIR="$ROOT" IZI_WT_MIN_AGE_MIN=5 nohup bash "$DIR/disk.sh" auto </dev/null >"$ROOT/qa/.disk-cleaned" 2>&1 &) 2>/dev/null
+  return 0
+}
+
 # Đã xong hoặc cần người thật -> cho dừng
 if grep -qE '^STATUS:[[:space:]]*(DONE|NEED_HUMAN)' "$STATE" 2>/dev/null; then
   rm -f "$COUNTER"
-  grep -qE '^STATUS:[[:space:]]*DONE' "$STATE" 2>/dev/null && release_devices
+  grep -qE '^STATUS:[[:space:]]*DONE' "$STATE" 2>/dev/null && { release_devices; cleanup_disk; }
   trim
   exit 0
 fi

@@ -66,6 +66,23 @@ reg_file() { echo "$REG/$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_').env"; }
 reg_get() { [ -f "$(reg_file "$1")" ] && sed -n "s/^$2=//p" "$(reg_file "$1")"; }
 reg_put() { # id platform name
   printf 'ID=%s\nPLATFORM=%s\nNAME=%s\nPROJECT=%s\nSINCE=%s\n' "$1" "$2" "$3" "$PROJ" "$(date '+%Y-%m-%d %H:%M')" > "$(reg_file "$1")"
+  owner_put "$3"
+}
+owner_put() { # sổ chủ máy (giữ cả khi máy tắt) — disk.sh dùng để biết máy izi-* thuộc dự án nào, dự án DONE chưa
+  mkdir -p "$REG/owners" && printf 'PROJECT=%s\nLAST=%s\n' "$PROJ" "$(date '+%Y-%m-%d %H:%M')" > "$REG/owners/$1"
+}
+disk_guard() { # trước khi TẠO máy ảo mới (~6 GB): đĩa thấp → dọn máy ảo izi-* bỏ quên; vẫn < 10 GB → từ chối
+  local ds="$(dirname "$0")/disk.sh" free
+  [ -f "$ds" ] || return 0
+  free=$(bash "$ds" free 2>/dev/null); case "$free" in ''|*[!0-9]*) return 0;; esac
+  if [ "$free" -lt "${IZI_DISK_MIN_GB:-30}" ]; then
+    echo "device: đĩa trống ${free} GB — dọn máy ảo/worktree bỏ quên trước khi tạo máy mới"
+    IZI_PROJECT_DIR="$PROJ" bash "$ds" devices 2 2>&1 | sed 's/^/  /'
+    IZI_PROJECT_DIR="$PROJ" bash "$ds" wt 2>&1 | sed 's/^/  /'
+    free=$(bash "$ds" free 2>/dev/null)
+  fi
+  [ "${free:-99}" -ge 10 ] && return 0
+  echo "IZI_DISK: đĩa chỉ còn ${free} GB — không tạo máy ảo mới (chạy: bash qa/bin/disk.sh caches, hoặc adopt máy có sẵn)"; return 1
 }
 reg_del() { rm -f "$(reg_file "$1")"; }
 owner_of() { reg_get "$1" PROJECT; }
@@ -194,6 +211,7 @@ android_up() {
   fi
   capacity_guard
   if ! avd_exists "$name"; then
+    disk_guard || { unlock; exit 1; }
     if ! android_create "$name"; then
       # không tạo được AVD riêng → chạy AVD có sẵn ở chế độ read-only (nhiều bản song song, không lưu dữ liệu)
       name=$("$EMU" -list-avds 2>/dev/null | grep -v '^izi-' | head -1)
@@ -280,6 +298,7 @@ ios_up() {
   fi
   capacity_guard
   if [ -z "$udid" ]; then
+    disk_guard || { unlock; exit 1; }
     rt=$(ios_runtime); ty=$(ios_type)
     [ -z "$rt" ] || [ -z "$ty" ] && { unlock; echo "device: không tìm thấy iOS runtime/device type (Xcode → Settings → Components)"; exit 1; }
     udid=$(xcrun simctl create "$name" "$ty" "$rt" 2>&1) || { unlock; echo "device: simctl create lỗi: $udid"; exit 1; }

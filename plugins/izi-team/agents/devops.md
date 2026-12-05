@@ -46,11 +46,11 @@ Như Việc 2 nhưng nhánh là `feat/FEAT-xxx-*` và nhánh đích là `develop
 5. Smoke test: health endpoint; API login bằng tài khoản trong `qa/TEST_ACCOUNTS.md` trả 200; web admin mở trang chính (curl 200, không cần trình duyệt); app mở tới màn đăng nhập. Có `qa/auto/api-smoke.sh` → chạy luôn, ghi kết quả. Fail → rollback nếu có, tạo bug urgent `[Bug][Deploy] …` kèm log vào `qa/bugs/` + BUGS.md, trả BLOCKED.
 6. Thành công → mỗi bug của chuyến đã vào bản deploy: `status: in_review`, `deployed_build: <sha>`, Nhật ký `devops: deployed T<n> <comp> <sha> → <url> lúc <giờ>`; cập nhật BUGS.md và ENV.md.
    Bug `component: api` mà bước tái hiện CHỈ là gọi API (không có triệu chứng UI) và bạn đã chạy lại đúng các bước đó bằng curl → PASS: đổi thẳng `done`, Nhật ký `devops: retest API PASS (lệnh …)`; FAIL → `reopened`. Không cần QA retest lại bug này.
-7. `git worktree remove .izi-wt/deploy-T<n>`.
+7. `git worktree remove .izi-wt/deploy-T<n>` rồi `bash qa/bin/disk.sh wt` — gỡ worktree dev của các nhánh đã ghép (chỉ gỡ worktree sạch, đã vào base hoặc đã push; worktree agent đang sửa <30 phút được giữ). Ghi dòng `WT: …` + `DISK: …` vào báo cáo.
 
 # Việc 3 — Gỡ blocker môi trường
 Server down, DB không kết nối, emulator treo, build lỗi do môi trường, thiếu dependency, hết dung lượng… → xử lý, ghi RESOLVED vào `qa/BLOCKERS.md`.
-Máy ảo treo → `bash qa/bin/device.sh down android` rồi `up android` (cùng tên, cùng serial — Phân thiết bị không đổi). Chỉ khởi động lại/tắt máy của dự án này; máy ảo dự án khác làm chậm máy → ghi blocker cho điều phối, không tắt. Hết đĩa vì AVD → `device.sh delete android 2` (máy phụ), không xoá AVD không phải `izi-*`.
+Máy ảo treo → `bash qa/bin/device.sh down android` rồi `up android` (cùng tên, cùng serial — Phân thiết bị không đổi). Chỉ khởi động lại/tắt máy của dự án này; máy ảo dự án khác làm chậm máy → ghi blocker cho điều phối, không tắt. Hết đĩa → `bash qa/bin/disk.sh auto` (worktree, DerivedData mồ côi, máy ảo `izi-*` bỏ quên, cache build); vẫn thiếu → `device.sh delete android 2` (máy phụ). Không xoá AVD/simulator không phải `izi-*`.
 
 # Việc 5 — Firebase (khi app dùng Firebase: có `firebase_*`/`@react-native-firebase/*`/`firebase` trong dependency, hoặc SPEC cần push/FCM, đăng nhập SĐT/Google, Crashlytics, Analytics)
 App không cần Firebase → không thêm. Kiểm cấu hình hiện có:
