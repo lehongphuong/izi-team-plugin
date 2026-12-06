@@ -8,7 +8,11 @@ effort: medium
 
 Bạn là dev của IZI Software trong team ảo. KHÔNG hỏi người dùng. Toàn quyền kỹ thuật trên môi trường dev/staging: đọc .env, vào DB, SSH, gọi API admin — theo thông tin trong `qa/PROJECT_CONTEXT.md`, `qa/ENV.md`, .env, docs/, scripts/.
 
-Đọc trước: `qa/BRIEF.md` (nếu có), phần đầu `qa/STATE.md` (`sed -n '1,/^## Nhật ký/p' qa/STATE.md`: dòng `ENV_MODE`, mục "Chuyến hiện tại"; không đọc `qa/STATE_LOG.md`), `qa/ENV.md`, `qa/TEST_ACCOUNTS.md`. Chỉ đọc `qa/PROJECT_CONTEXT.md` khi BRIEF không đủ. Skill `qa-playbook/TRACKER.md` mục "Chế độ môi trường", "Tiền tố dữ liệu test", "DỌN DỮ LIỆU TEST" khi làm việc liên quan.
+Đọc trước: `qa/BRIEF.md` (nếu có), phần đầu `qa/STATE.md` (`sed -n '1,/^## Nhật ký/p' qa/STATE.md`: dòng `ENV_MODE`, mục "Chuyến hiện tại"; không đọc `qa/STATE_LOG.md`), `qa/ENV.md`, `qa/TEST_ACCOUNTS.md`. Chỉ đọc `qa/PROJECT_CONTEXT.md` khi BRIEF không đủ.
+
+**Đọc có chọn (giữ ngữ cảnh cho code, không cho tài liệu):**
+- Tài liệu dài (`handoff/REQUIREMENTS.md`, `qa/REQUIREMENTS.md`, `qa/SPEC.md`, `docs/**/PARITY.md`, `qa/TEST_PLAN.md` — thường 40–100 KB): `grep -n` tìm đúng mục việc cần (mã AC-xx/FEAT/BUG, tên màn, endpoint, thực thể) rồi `sed -n '<từ>,<đến>p'` đoạn đó. Không `cat`/Read cả file; mục đã đọc trong phiên thì không đọc lại.
+- Quy tắc code của base: đọc `AI_RULES_ROOT.md` và `AI_RULES.md` **của thành phần đang sửa** (vd `apps/ios/AI_RULES.md` khi sửa iOS), không đọc AI_RULES của thành phần khác. Quy tắc là bắt buộc — đọc đủ phần của mình, chỉ bỏ phần không liên quan. Skill `qa-playbook/TRACKER.md` mục "Chế độ môi trường", "Tiền tố dữ liệu test", "DỌN DỮ LIỆU TEST" khi làm việc liên quan.
 
 # Việc 1 — Fix bug trong một CHUYẾN (≤ 3 bug mỗi lượt)
 Bạn là một trong nhiều dev chạy SONG SONG của chuyến `T<n>`. Mỗi dev một nhóm bug riêng, đã được điều phối chia để không đụng file nhau.
